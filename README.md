@@ -20,7 +20,7 @@ Open [Casebook on localhost](http://127.0.0.1:8787). The **Investigate** workspa
 
 1. Open **Market replay → Spot**. Across 40 STRN/SOL fills spanning eight seconds, 16 of 17 reported senders traded on both sides. Buys exceeded sells by $52.50 on $17,060.05 of turnover. In the preceding aligned hour, STRN fell 16.71% in USD, SOL fell 1.46%, and STRN fell 15.47% when measured in SOL. Expand the source fills and benchmark prices to check each observation.
 2. Switch to **Perps** to see how much of the BTC-PERP taker imbalance remains after removing the largest subaccount. **Prediction** counts sampled position owners on the contract with the most captured turnover. **Save brief** exports a readable Markdown note with sources and receipts. **Export replay** includes the raw fill identifiers and recorded outcomes in JSON.
-3. Select **Run model** to refresh the participant ranking. **View address activity** searches the full capture for the selected address through the replay cutoff. Clear the cutoff to include later records. **Reveal recorded outcome** compares the participant's priority with the next recorded fills.
+3. Select **Check with anadu** to refresh the participant ranking and check the replay evidence. **View address activity** searches the full capture for the selected address through the replay cutoff. Clear the cutoff to include later records. **Reveal recorded outcome** compares the participant's priority with the next recorded fills.
 4. A transaction receipt exposes its signers and transfer accounts. In **Connections**, choose **View captured trace** to inspect six observed transfers. Choose **Trace funding** to query the same addresses and reference transaction on mainnet. Each funding source also opens in the address search.
 
 ![Casebook spot market replay](docs/terminal.png)
@@ -33,6 +33,10 @@ Install Lean 4 and run `lean --version` from the `proofs` directory to load the 
 - Open **Tools → Connections → Check a proposed funding link** and enter two successful finalized transaction signatures. A proposed source in a later slot contradicts the link. A source in the same or an earlier slot leaves the link unresolved by this rule.
 
 LangGraph loads the receipts before calling the checked rules in `proofs/Casebook.lean`. The proof applies to the decoded receipt inputs. If Lean is unavailable, the application reports that status and keeps the underlying receipts visible. [Lean rules](proofs/Casebook.lean)
+
+**Check with anadu** checks the replay cutoff and the market's calculation. Lean checks the net spot flow or the perp flow after excluding the selected taker to the cent. For prediction, it checks the count of distinct sampled owners for the selected contract. **Export replay** includes the verdicts, theorems, and fill IDs.
+
+In the protocol benchmark, anadu can ask Lean to check a transfer total, an account balance change, or a visible transfer path before answering. The checker resolves each citation against receipts read during that investigation. A verified path establishes account and asset continuity in observed execution order. Same-slot transfers in different receipts leave order unresolved. [Proof-backed protocol benchmark](model/protocol-benchmark/README.md)
 
 ## Agent training and evaluation
 
@@ -58,7 +62,7 @@ This prototype queries bounded address history. The live inspector reads finaliz
 |---|---|
 | Interface | Static HTML, CSS and JavaScript for wallet investigation and market replay. |
 | Local API | Python reads finalized Solana activity, assembles evidence and serves the interface. |
-| Verification | Lean checks two predicates over receipt data loaded by LangGraph. |
+| Verification | Lean checks receipt and replay claims using scoped evidence from the analysis workflow. |
 | Perps | Velocity's public data API. Training uses reported taker fills and preserves the subaccount role. |
 | Prediction | Jupiter Predict public history. Training uses reported filled orders with their recorded signatures and slots. The brief groups YES and NO fills by contract. |
 | Evidence workflow | Local LangGraph ranks replay participants and attaches the observed evidence at the cutoff. The underlying fills also supply Qwen4's market training examples. |

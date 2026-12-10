@@ -471,7 +471,7 @@ find("#run-ranking").addEventListener("click", async event => {
   const button = event.currentTarget;
   const requested = market;
   button.disabled = true;
-  showStatus("#ranking-status", "Running the local model…");
+  showStatus("#ranking-status", "Checking the replay with anadu…");
   try {
     const result = await query("/api/replay", {market: requested});
     if (market !== requested) return;
@@ -479,7 +479,10 @@ find("#run-ranking").addEventListener("click", async event => {
     selected = current.candidates[0];
     revealed = false;
     paintReplay();
-    showStatus("#ranking-status", "Scored by the local LangGraph workflow.");
+    const proofs = result.proofs || [];
+    const findings = proofs.map(proof => proof.claim + " " + proof.status);
+    const checker = proofs.some(proof => proof.checker) ? "Lean 4" : "Proof checks";
+    showStatus("#ranking-status", findings.length ? [checker, ...findings].join(" · ") : "Replay ranking ready.");
   } catch (error) {
     if (market === requested) showStatus("#ranking-status", error.message);
   } finally {

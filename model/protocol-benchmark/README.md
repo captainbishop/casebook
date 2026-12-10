@@ -20,6 +20,8 @@ The evidence, tool loop and grader passed local tests with scripted responses. T
 
 Save an adapter with the Qwen4 training workflow, then run the comparison from the repository root. The report records the model's evidence reads, findings and grade for each question. [Training setup](../qwen4/README.md)
 
+The repository runner gives both models anadu's proof tools. Each case allows five reads and up to two Lean checks. Transfer totals, balance changes, and paths are grounded in receipts read during the case. The model receives the verdict before answering, and the trace records the theorem and cited evidence. Case grades use the same answer key and required reads. Install the app dependencies and pinned Lean to run the proof checks. [App dependencies and Lean setup](../../README.md#verify-evidence-with-lean)
+
 ```sh
 python scripts/train_qwen4.py evaluate --adapter ../casebook-fit/adapter --output ../casebook-eval --protocol
 ```

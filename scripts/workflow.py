@@ -9,6 +9,8 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
+from anadu import verify_replay
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKETS = ("Spot", "Perps", "Prediction")
@@ -19,6 +21,7 @@ class Review(TypedDict, total=False):
     case: dict
     weights: dict
     ranked: list[dict]
+    proofs: list[dict]
     steps: list[str]
 
 
@@ -50,20 +53,25 @@ def attach_receipts(state):
     return {"ranked": ranked, "steps": [*state["steps"], "attach_receipts"]}
 
 
+def check_replay_evidence(state):
+    return {"proofs": verify_replay(state["case"]), "steps": [*state["steps"], "check_replay_evidence"]}
+
+
 builder = StateGraph(Review)
-for node in (load_tape, rank, attach_receipts):
+for node in (load_tape, rank, attach_receipts, check_replay_evidence):
     builder.add_node(node.__name__, node)
 builder.add_edge(START, "load_tape")
 builder.add_edge("load_tape", "rank")
 builder.add_edge("rank", "attach_receipts")
-builder.add_edge("attach_receipts", END)
+builder.add_edge("attach_receipts", "check_replay_evidence")
+builder.add_edge("check_replay_evidence", END)
 graph = builder.compile()
 
 
 def review(market):
     with tracing_context(enabled=False):
         run = graph.invoke({"market": market})
-    return {**run["case"], "candidates": run["ranked"], "steps": run["steps"]}
+    return {**run["case"], "agent": "anadu", "candidates": run["ranked"], "steps": run["steps"], "proofs": run["proofs"]}
 
 
 if __name__ == "__main__":
@@ -71,4 +79,5 @@ if __name__ == "__main__":
     parser.add_argument("market", choices=MARKETS)
     args = parser.parse_args()
     run = review(args.market)
-    print(json.dumps({"market": run["market"], "steps": run["steps"], "candidates": len(run["candidates"]), "top": run["candidates"][:2]}, indent=2))
+    print(json.dumps({"agent": run["agent"], "market": run["market"], "steps": run["steps"],
+                      "candidates": len(run["candidates"]), "top": run["candidates"][:2], "proofs": run["proofs"]}, indent=2))

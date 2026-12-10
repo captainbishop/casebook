@@ -215,8 +215,12 @@ def evaluate(model, tokenizer, questions, key, suites, output, provenance, proto
     for name in ("base", "adapter"):
         print(f"{name}: {comparison[name]['all_three_correct']}/{len(questions)} matched all checks.")
     if protocol:
+        from anadu import verify_agent_claim
+
         benchmark = runpy.run_path(str(ROOT / "model/protocol-benchmark/casebook-protocol-benchmark.py"))
-        benchmark["run_casebook_protocol_benchmark"](model, tokenizer, output / "casebook-protocol-benchmark.json")
+        benchmark["run_casebook_protocol_benchmark"](
+            model, tokenizer, output / "casebook-protocol-benchmark.json", verifier=verify_agent_claim,
+        )
 
 
 def main():

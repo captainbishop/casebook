@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 TOOL_LIMIT = 5
+PROOF_LIMIT = 2
 BASE_PROMPT = """You are an onchain investigator. Start from the seed and use the read tools.
 Return one JSON object per turn. A tool call has exactly "tool" and "key" fields.
 Use "protocol" with a program address to read the published instruction definitions.
@@ -17,6 +18,13 @@ For a claimed link, use "linked" when publicly supported, "contradicted" when th
 rules it out, and "unresolved" when the evidence is insufficient.
 For an entry, use "not_applicable" for the entry link.
 Treat the results as evidence. Leave particular deposit ownership unresolved when public proof is unavailable."""
+PROOF_PROMPT = """
+You are anadu. After reading receipts, you can request a Lean check before answering:
+{"verify":{"kind":"route","edges":[["signature","path"],["signature","path"]]}}
+{"verify":{"kind":"transfer_total","edges":[["signature","path"]],"value":123}}
+{"verify":{"kind":"balance_delta","signature":"signature","account":"7","value":123}}
+Use actual signatures, paths and signed atomic quantities. A route verifies visible continuity and order.
+Only receipts you have read can be checked. You have two proof checks in addition to five reads."""
 
 
 def parse_message(text):
@@ -29,9 +37,9 @@ def parse_message(text):
         return None
 
 
-def exercise(case, choose, fixture):
+def exercise(case, choose, fixture, verifier=None):
     messages = [
-        {"role": "system", "content": BASE_PROMPT},
+        {"role": "system", "content": BASE_PROMPT + (PROOF_PROMPT if verifier else "")},
         {"role": "user", "content": case["task"] + "\nSeed: " + json.dumps(case["seed"], separators=(",", ":"))},
     ]
     tools = {
@@ -42,9 +50,12 @@ def exercise(case, choose, fixture):
                    for sig, row in fixture["receipts"].items()},
     }
     trace = []
+    observed = {}
+    reads, proof_calls = 0, 0
     answer = None
     status = "tool_limit"
-    for step in range(TOOL_LIMIT + 1):
+    proof_budget = PROOF_LIMIT if verifier else 0
+    for _ in range(TOOL_LIMIT + proof_budget + 1):
         try:
             reply = choose(messages)
         except ContextLimit as error:
@@ -57,16 +68,29 @@ def exercise(case, choose, fixture):
             trace.append({"raw": reply, "answer": answer})
             status = "answered"
             break
+        if verifier and isinstance(decision, dict) and set(decision) == {"verify"}:
+            if proof_calls == proof_budget:
+                trace.append({"raw": reply, "error": "Proof budget exhausted."})
+                break
+            proof_calls += 1
+            verdict = verifier(decision["verify"], observed)
+            trace.append({"raw": reply, "proof": verdict})
+            messages.extend([{"role": "assistant", "content": json.dumps(decision)},
+                             {"role": "user", "content": "Lean check: " + json.dumps(verdict, separators=(",", ":"))}])
+            continue
         if (not isinstance(decision, dict) or set(decision) != {"tool", "key"}
                 or not all(isinstance(decision[k], str) for k in ("tool", "key"))):
             trace.append({"raw": reply, "error": "Expected one JSON tool call or final answer."})
             status = "invalid_reply"
             break
         tool, key = decision["tool"], decision["key"]
-        if step == TOOL_LIMIT:
+        if reads == TOOL_LIMIT:
             trace.append({"raw": reply, "tool": tool, "key": key, "error": "Tool budget exhausted."})
             break
+        reads += 1
         result = tools.get(tool, {}).get(key)
+        if tool == "receipt" and result is not None:
+            observed[key] = result
         trace.append({"raw": reply, "tool": tool, "key": key, "found": result is not None})
         payload = result if result is not None else {"error": "This read is unavailable in the benchmark scope."}
         messages.extend([{"role": "assistant", "content": json.dumps(decision)},
@@ -86,8 +110,8 @@ def grade(trial, gold):
     return {**trial, "checks": checks, "correct": all(checks.values())}
 
 
-def run_trials(choose, fixture):
-    trials = [exercise(case, choose, fixture) for case in fixture["cases"]]
+def run_trials(choose, fixture, verifier=None):
+    trials = [exercise(case, choose, fixture, verifier) for case in fixture["cases"]]
     scored = [grade(trial, fixture["expected"][trial["case"]]) for trial in trials]
     return {"fully_correct": sum(trial["correct"] for trial in scored), "cases": scored}
 
@@ -96,7 +120,7 @@ class ContextLimit(ValueError):
     """A tool conversation exceeded the context window used by the training notebook."""
 
 
-def run_casebook_protocol_benchmark(model, tokenizer, output="casebook-protocol-benchmark.json"):
+def run_casebook_protocol_benchmark(model, tokenizer, output="casebook-protocol-benchmark.json", *, verifier=None):
     """Compare the loaded Qwen4 checkpoint with and without its LoRA adapter."""
     import torch
 
@@ -117,10 +141,11 @@ def run_casebook_protocol_benchmark(model, tokenizer, output="casebook-protocol-
         return tokenizer.decode(outputs[0, size:], skip_special_tokens=True)
 
     with model.disable_adapter():
-        baseline = run_trials(choose, FIXTURE)
-    tuned = run_trials(choose, FIXTURE)
+        baseline = run_trials(choose, FIXTURE, verifier)
+    tuned = run_trials(choose, FIXTURE, verifier)
     report = {"protocol": FIXTURE["name"], "number_of_cases": len(FIXTURE["cases"]),
-              "tool_limit": TOOL_LIMIT, "base": baseline, "adapter": tuned,
+              "tool_limit": TOOL_LIMIT, "proof_limit": PROOF_LIMIT if verifier else 0,
+              "base": baseline, "adapter": tuned,
               "source_manifest": FIXTURE["sources"]}
     Path(output).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Fully correct out of {report['number_of_cases']}: "

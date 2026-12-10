@@ -44,7 +44,7 @@ class CasebookTests(unittest.TestCase):
     def test_saved_weights_reproduce_all_three_replays(self):
         for case in review_cases():
             checked = review(case["market"])
-            self.assertEqual(checked["steps"], ["load_tape", "rank", "attach_receipts"])
+            self.assertEqual(checked["steps"], ["load_tape", "rank", "attach_receipts", "check_replay_evidence"])
             self.assertTrue(checked["candidates"])
             for stored, computed in zip(case["candidates"], checked["candidates"], strict=True):
                 self.assertEqual(stored["actor"], computed["actor"])

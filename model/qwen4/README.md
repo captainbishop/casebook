@@ -28,6 +28,8 @@ python scripts/train_qwen4.py evaluate --adapter ../casebook-fit/adapter --outpu
 
 The fit saves the adapter and verifies the saved tensor fingerprint. Evaluation starts from the saved checkpoint and writes answers as it goes. Rerun the same command to continue from the last complete answer. Omit `--protocol` to run the evidence cards alone. Put `--pilot` before `verify-data`, `fit` or `evaluate` to select the original market-only dataset. [Protocol benchmark](../protocol-benchmark/README.md)
 
+For the proof-backed protocol exercises, also install the root `requirements.txt` and set up the pinned Lean toolchain. The checker uses receipts the model reads during the exercise and returns its verdict before the model answers. [Lean setup](../../README.md#verify-evidence-with-lean)
+
 ## Recorded results
 
 | Run | Training examples | Held-out questions | Optimizer steps | Base matched all checks | Adapter matched all checks |
