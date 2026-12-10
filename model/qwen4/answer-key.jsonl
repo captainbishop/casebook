@@ -1,0 +1,16 @@
+{"id": "spot:8nLYWB1q3aAHuMJznxQJpGgazyWo6uxEKxQchmuypump/0/flow", "verdict": "supported", "citations": ["E1"], "value": 3.91, "explanation": "Subtracting reported sales from purchases gives USD 3.91 of signed flow."}
+{"id": "spot:8nLYWB1q3aAHuMJznxQJpGgazyWo6uxEKxQchmuypump/0/scope", "verdict": "insufficient", "citations": ["E1"], "value": null, "explanation": "Trade direction and a reported sender do not establish common control."}
+{"id": "spot:8nLYWB1q3aAHuMJznxQJpGgazyWo6uxEKxQchmuypump/1/flow", "verdict": "supported", "citations": ["E2"], "value": 59.01, "explanation": "Subtracting reported sales from purchases gives USD 59.01 of signed flow."}
+{"id": "spot:8nLYWB1q3aAHuMJznxQJpGgazyWo6uxEKxQchmuypump/1/scope", "verdict": "insufficient", "citations": ["E2"], "value": null, "explanation": "Trade direction and a reported sender do not establish common control."}
+{"id": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG/0/flow", "verdict": "supported", "citations": ["E1"], "value": 9.02, "explanation": "Subtracting reported sales from purchases gives USD 9.02 of signed flow."}
+{"id": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG/0/scope", "verdict": "insufficient", "citations": ["E2"], "value": null, "explanation": "Trade direction and a reported sender do not establish common control."}
+{"id": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG/1/flow", "verdict": "contradicted", "citations": ["E1"], "value": -6.27, "explanation": "Subtracting reported sales from purchases gives USD -6.27 of signed flow."}
+{"id": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG/1/scope", "verdict": "insufficient", "citations": ["E2"], "value": null, "explanation": "Trade direction and a reported sender do not establish common control."}
+{"id": "perps:BTC-PERP/0/flow", "verdict": "contradicted", "citations": ["E1", "E2"], "value": 0.0, "explanation": "Removing that taker's signed contribution leaves USD 0.00."}
+{"id": "perps:BTC-PERP/0/scope", "verdict": "insufficient", "citations": ["E2"], "value": null, "explanation": "Opening versus closing a position requires position state around the fills."}
+{"id": "perps:BTC-PERP/1/flow", "verdict": "supported", "citations": ["E1", "E2"], "value": 4777.63, "explanation": "Removing that taker's signed contribution leaves USD 4,777.63."}
+{"id": "perps:BTC-PERP/1/scope", "verdict": "insufficient", "citations": ["E1"], "value": null, "explanation": "Opening versus closing a position requires position state around the fills."}
+{"id": "prediction:2/0/flow", "verdict": "supported", "citations": ["E1", "E2"], "value": 1, "explanation": "The two lists contain 1 distinct position owner."}
+{"id": "prediction:2/0/scope", "verdict": "insufficient", "citations": ["E1"], "value": null, "explanation": "The sampled history leaves the total number of traders on the venue unknown."}
+{"id": "prediction:2/1/flow", "verdict": "contradicted", "citations": ["E1", "E2"], "value": 1, "explanation": "The two lists contain 1 distinct position owner."}
+{"id": "prediction:2/1/scope", "verdict": "insufficient", "citations": ["E2"], "value": null, "explanation": "The sampled history leaves the total number of traders on the venue unknown."}

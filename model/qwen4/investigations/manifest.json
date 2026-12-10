@@ -1,0 +1,712 @@
+{
+  "additional_signer_overlap_across_splits": [],
+  "candidate_receipts": 40,
+  "decoder_sources": {
+    "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD": "https://github.com/Kamino-Finance/klend-sdk/blob/6a26d6f1b5afb29953ffd139ee8c0c4ca5f26ce6/src/idl/klend.json",
+    "role_indices_zero_based": {
+      "borrow_obligation_liquidity_v2": {
+        "borrow_reserve": 4,
+        "lending_market": 2,
+        "obligation": 1,
+        "owner": 0
+      },
+      "close_position_with_token_extensions": {
+        "position": 2,
+        "position_authority": 0,
+        "receiver": 1
+      },
+      "collect_fees_v2": {
+        "position": 2,
+        "position_authority": 1,
+        "whirlpool": 0
+      },
+      "decrease_liquidity_v2": {
+        "position": 5,
+        "position_authority": 4,
+        "whirlpool": 0
+      },
+      "deposit_reserve_liquidity_and_obligation_collateral_v2": {
+        "lending_market": 2,
+        "obligation": 1,
+        "owner": 0,
+        "reserve": 4
+      },
+      "increase_liquidity_by_token_amounts_v2": {
+        "position": 5,
+        "position_authority": 4,
+        "whirlpool": 0
+      },
+      "increase_liquidity_v2": {
+        "position": 5,
+        "position_authority": 4,
+        "whirlpool": 0
+      },
+      "open_position_with_token_extensions": {
+        "funder": 0,
+        "owner": 1,
+        "position": 2,
+        "position_mint": 3,
+        "whirlpool": 5
+      },
+      "repay_obligation_liquidity_v2": {
+        "lending_market": 2,
+        "obligation": 1,
+        "owner": 0,
+        "repay_reserve": 3
+      },
+      "swap": {
+        "token_authority": 1,
+        "whirlpool": 2
+      },
+      "swap_v2": {
+        "token_authority": 3,
+        "whirlpool": 4
+      },
+      "withdraw_obligation_collateral_and_redeem_reserve_collateral_v2": {
+        "lending_market": 2,
+        "obligation": 1,
+        "owner": 0,
+        "withdraw_reserve": 4
+      }
+    },
+    "rpc_jsonParsed": "https://solana.com/docs/rpc/json-structures",
+    "spl_program_ids": [
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ],
+    "system": "11111111111111111111111111111111",
+    "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc": "https://github.com/orca-so/whirlpools/tree/044d08286c12eff1948b78f8cb692bb9e05ebdcd/ts-sdk/client/src/generated/instructions/"
+  },
+  "distinct_transaction_signers": 32,
+  "excluded": [
+    {
+      "reasons": [
+        "fee payer was an original pilot actor"
+      ],
+      "signature": "34aXg61LtGuLWRC7H3yL6YwHcPHNApqWNyy6zKTgLn1oXSRv2h4grAht7pJzf3NKbrpfb8yEyqm7GLM4jx1Xr28E"
+    },
+    {
+      "reasons": [
+        "fee payer was an original pilot actor"
+      ],
+      "signature": "4Gp5EZuGz5cAfPBVGjVWwJBiM77hSysTfwgiXT2CE32MK5PsWRCtuxeE7qDvz8CiRYtRFaK5znjbfEtvhwapESLR"
+    }
+  ],
+  "fee_payers": 29,
+  "finality_check": "getSignatureStatuses with searchTransactionHistory=true, matching slot, finalized, err=null.",
+  "format": "solana-investigation-receipts/1",
+  "hashes": {
+    "answer-key.jsonl": "317e0eca98fd1cd423e15e321fdb408b3b828ff14f8b659651a3b0d338bced41",
+    "corpus.json": "e42bd19792a713f305e9d6410e5a0239aa90e7c2ea85614218a3fbb7bc1ce621",
+    "questions.jsonl": "bba27cce4321d33c0c3c0f5c8e8249c7c6371e59ee76d1c87998c6a62557f4ba",
+    "train.jsonl": "d1c0a99670347f37e92f8929326b5fc3caf61a75f946dc0a3101b37137ceb165"
+  },
+  "instruction_matches": 37,
+  "limits": [
+    "Fee payers and ABI roles are onchain keys. Other signers, shared programs, vaults and token mints can recur.",
+    "Examples reuse receipts within their assigned partition. Treat receipt and payer counts as independent sampling units, not question counts.",
+    "Transfers cover supported parsed instructions. A selected nominal transfer sum omits fees, mint/burn, withheld amounts and changes at other accounts.",
+    "Decoder coverage is a subset of each protocol. An unmatched discriminator or absence of a scoped match does not establish inactivity.",
+    "The public Kamino position snapshot was mutable and provides no receipt-time state. It is excluded from these labels.",
+    "Labels are deterministic assessments of public receipts. No training run, model quality, identities or intent are measured here."
+  ],
+  "original_pilot": {
+    "distinct_reported_actor_keys": 1367,
+    "fill_artifact_sha256": "717357854dd94df27b4df0c460e30351a8f080cb389d2b71c262b920269d0661",
+    "retained_payer_to_actor_overlap": 0,
+    "retained_signature_overlap": 0,
+    "unique_signatures": 3019
+  },
+  "parsed_transfers": 175,
+  "proof": "Each corpus row includes the canonical sorted compact UTF-8 JSON SHA-256 of the original getTransaction result. Target program calls preserve raw base58 data, discriminator and path. Unmatched calls retain null instruction.",
+  "receipt_index": {
+    "21xeGmAyz5TjtCfmVrAWSMV4NCW96BmoShGE5zkkWdgEeEnszxeQNBBFnV9vRNZBVRW3yy7JcG7PqzNTbjFYCD2v": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_other_decoded"
+    },
+    "2FeJtYVt8RiZJ3E32T2KkThtoJ5DSTsbFmYL8LuYrMnHa3aGJMwXgApWWwGk31DjrgVmjZNabkCTGo7o8ncFVf8t": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_other_decoded"
+    },
+    "2SYwy3BYDjqFxW1Wpj1XrxCmk9zPXwH5e55zkvGDhrzLdKZspUXKgwCjmhYyAYajXWhvE21RQ9JoHRa2hEQ59pFY": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "2fyXrkZ7iteHJgobrKNmMaSevPkPotrqS98W2jwRT5UxmNKUuwL4bJaSu4kd8sxs531j9hVZBDQah6mrTwB3Sdd3": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "orca-lp-lifecycle",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_lp_exit"
+    },
+    "2vGuysAmsmZw5273Xgz9Q6GgY7u9hUvWbhrnAukfLPcYvdAYaJKniUfgTtx9x2C1MmNShDbvs2nEF5znHpEPr1zo": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "2wszYhGxtjCVXqb3bWTs69BH8fSd7nrPUdcC7QNBseC6u6UydomnmWtJwXsRdPV5uXNq5JTMVfFBndW8ZRqf1jk1": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "orca-lp-lifecycle",
+        "control-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "orca_lp_exit"
+    },
+    "31etEw63xS5giawbs4dwqSiZLunmmXwKyiwbD8hdBV3jNn7Tv714Q1YizjWSpWLSwJ9ocHvP8qVM9dsSVfCJW6V3": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "33i92dnRNvf8gWAjCKFqgBCCDY8d5WkT2DvEMbct9tNapHM312WrhDkAGYNCCYuyE9JLC84PKiiwzn8yTBZkwAU6": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_borrow"
+    },
+    "3FUvVWWNJ5rEPBqf6XLqMnEwCAAXiws2yqHufUyrHy5zC6XwLzHTBQCvnm3wCbZQtiS8f3ByFfqPpujVomDR3AVP": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "evaluation",
+      "stratum": "no_registry_match"
+    },
+    "3GFQPkA6iAdompyUuk9WbC1TGLaqWS1vQxzwcvmAsPfJi1WdGMstXfgbBcUUXFMEE8WGsyZ1jXDcf6tLFsvSe5sm": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_other_decoded"
+    },
+    "3JLUg1oxeXREmQ6QirC1SCQVoA8cRDkCzMFiWoFddxEUJynTGShYBB9e7FWMRYsBUdyD7etHaW56RsoC3wvfu2Wq": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "3UVhzHLxonnpHBycbEzVHmebD2aYVCr5XJ3uiE7xcZJvuh2bw1kVcsEx9g3TsdZGX4ghDeqv4aaszDnqyeoxFLjy": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "evaluation",
+      "stratum": "no_registry_match"
+    },
+    "3ajoTXqadqRpCugeKUad4BLHPXaJNKSCLjz7KJVYffHqajd9WYtv3nwA2YQotyJNyUZbS4cWWYMeU7Bc6TsCBUbD": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "orca-lp-lifecycle",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_lp_entry"
+    },
+    "3bGtLYT7aQ7F1GTtK2FbiTdCiaJ9fRLU6yWWazEHEVA5Lhs6ea2PhyuYwv4PYFSxawEMg7gcurvwjtk59sYb68nJ": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "3jf8agJihqiw5dnTDqCpqPc9GQEiqTAmLRCJW3TBySJksJfzXNGvquHT9LhC9g1feQvuoJ4YbCemTa3cRri2bwFC": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "evaluation",
+      "stratum": "no_registry_match"
+    },
+    "3tB4ymMtXYTY8KNbSjhBRVFdyrp5yHYbzgepwVF1Pz7rj1kXfZbscQtZK41y11n346oDWmsCmpn6WLpxTnpMEukK": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "orca-lp-lifecycle",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_lp_entry"
+    },
+    "3xyRsGZRHjSDah3Rb3dXGhksCvZbygzJf1o7x9ovCXb46qVxk4Zk32PXXjmYAYhQXYZUVu5X5UxnkwP4sNsvNTdU": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "4BHHxQLkgQouXvcwRXvCcikqERNt28deNXQMFADMneW7RF2AAEhHLpzadPquUenET4ZfY5VJKXM7cESJrF7YeA6g": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "control-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "kamino_other_decoded"
+    },
+    "4LPBT5Skz7CZtbCMCvtZgKxPHDVevEab9oMaHz55kB3DPiGcgdLCK9YzooSHxMgXV2ty89CTBKhCngku9Sa9Susb": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "4PgPn72qDTD9cK9nKo47e8j3dtENrs5CjYfGk2y6xYFNHfEj7jsH5G1GNLoywSGhahexXjdCUJXsSCQZVhU9MkLg": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "4VUhKxZFrFJKef7wFnxFV2D7BseAmefne4An9nZkhUxWhJ4Toh2Fuh1CMbFTw2X2nDzHnRzBRN4CURUMpYHpbU8j": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "4YgcW5BrAa7evCFWEFwuQNXoLBboby9zByNLhTRx3DfPndDD5vozxdktRbwzk5xMZjMqfygv6jZVGUZxoMvB5YBC": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "evaluation",
+      "stratum": "no_registry_match"
+    },
+    "4aL8np4ZhXg8VD4tCRjK6o11asqGJ9PWXP4r6RxzNo6XBiir7zVasxy7pCUaWzCSYcmUam5u7ACv8oRPrxF51DK2": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_borrow"
+    },
+    "4fsPXjqSgupE4FAnhDDmxmJyCmk9ADuXhm9Do6akqZAVoSjSfs8Db5ntp6kiMcRUiXppfqQY1kp2p5rMVEr4eX9n": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "4mPwwmbj338LGm4qkPErYoqQG4mwwDfeDqaKdu5fAevV1aTH4a9MTXLgBRw9maVjCP7mCbEARJz5NxMwbY2RzLxP": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "kamino_other_decoded"
+    },
+    "4p13bYdx6FJnMHF46BmVZCCT7Nm3fK2En5PFu3FekJLJHpNakLZwbUbDYSu5KeAZku1bnLRDATUFwY8zxvnij5C2": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "evaluation",
+      "stratum": "no_registry_match"
+    },
+    "4zHBbxn84PDiEJzSfU51Xsx17G3vJMzGM9uSpwZDLK7fKHq5cpYVc23HyCj7KucL8MhpWqyCt9RkvP9heLjtZnqc": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "orca-lp-lifecycle",
+        "control-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "orca_lp_entry"
+    },
+    "5Ed39crP7imzPEj1Fss5i7QYbbyNc7UStrHAtbcgknwC5EsJAKvbhfsfcBJ9PMrn9iJJymVttRNcHx2BMEL2N3B4": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "evaluation",
+      "stratum": "no_registry_match"
+    },
+    "5F2cs5bBTAsC6PwZzyh3Ar9xmxcbSh6BWw5sj8m4G3qKCttNHpP9x8SYYgbVmYfGch9SiGzTBUhLQVsmvM2DWRFN": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "intent-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "orca_swap"
+    },
+    "5WVuX7MYMCDjUHBHYLmDKEhdcumgSoJEwNznn3gEFGjZmtss2iXenWKNM3tfWAAWfNX56RkvG4vKFfnM4kpeCfJs": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "5fDvfqvP81kc8YXi6JvE1KZog768RYHHdMDJEmShLf8pDdPS19Ms2dHpoTpadKRVXYinNx2VjmjDwnRecDLP8Me2": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_other_decoded"
+    },
+    "61YeRy6SVd6EfnTTem6skpph6DEd7n1hxbQYaJnnnq9MGK8MLpL2ezKk6Rh1d7d1uU7GDzULFWF1tr5uV2fHe6xJ": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "kamino_other_decoded"
+    },
+    "AP6dwHEGqJdb4tqWDTukGefELx3tr5TkpCKSmE5pq41D24sPfkiEnb5HhVGyf7Gubzp5eoeo5CMgMp24eHRjyQT": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "intent-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "orca_swap"
+    },
+    "ATynT7dv7B6J7Af34CTC6mgHA9vbiJ2iiSGiA14asxUtTMm6rkffsnw7fdc6Jc2G8ZWRPH9ZQqJxyA3BsG953pa": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    },
+    "BZufuBUaR8BMCsDFN4BXnqtBaSBLjDJkjwn4JPskhJz95VoATE2ThJTfJpDnxBXo173mdjWAc74BK3BCExss9g4": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "control-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "WrKrx4TUT4dTef3yu38xvd4oCT8iQF85is56DU4EXsQLEo2yzFzKEYLa1pDGQz1dWoEBvt3JyHW6qUuUQ1cbwMd": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "kamino-debt-collateral",
+        "intent-limit"
+      ],
+      "split": "evaluation",
+      "stratum": "kamino_borrow"
+    },
+    "enSBdnRGbcU4j3YLMaRhzuZcvCCitAE2nWxhqznQUj3fgDebdXH98Hjy1zQ5Qjmf5YiA7s6dGwYzRa9WZHacMms": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "instruction-role",
+        "intent-limit"
+      ],
+      "split": "train",
+      "stratum": "orca_swap"
+    },
+    "vgQPqod37vfBJx1ckjjL48aFvkqZTZXMEPMo6ToYmkH7UouTCzZM6qRoiJwB7Wugtfy6phi5gn9bVrwtADhSr3G": {
+      "families": [
+        "transfer-net",
+        "discriminator-match",
+        "unresolved-invocation"
+      ],
+      "split": "train",
+      "stratum": "no_registry_match"
+    }
+  },
+  "receipt_query": {
+    "commitment": "finalized",
+    "encoding": "jsonParsed",
+    "maxSupportedTransactionVersion": 1,
+    "method": "getTransaction"
+  },
+  "receipts": 38,
+  "receipts_by_examples_reusing_receipt": {
+    "3": 14,
+    "4": 9,
+    "5": 15
+  },
+  "rpc": "https://api.mainnet-beta.solana.com",
+  "sampling": "Protocol-address history windows on 2026-12-10 and targeted Orca position-account lookups on 2026-09-26 and 2026-12-10. Convenience sample.",
+  "source": "Solana mainnet-beta",
+  "split_policy": "Fee-payer groups stay intact. One third of fee payers per primary stratum, rounded, are held out where the stratum has multiple groups. Stable SHA-256 ordering selects groups.",
+  "splits": {
+    "evaluation": {
+      "fee_payers": 10,
+      "matched_instructions": {
+        "borrow_obligation_liquidity_v2": 1,
+        "close_position_with_token_extensions": 1,
+        "collect_fees_v2": 1,
+        "decrease_liquidity_v2": 1,
+        "deposit_reserve_liquidity_and_obligation_collateral_v2": 1,
+        "increase_liquidity_by_token_amounts_v2": 1,
+        "open_position_with_token_extensions": 1,
+        "repay_obligation_liquidity_v2": 1,
+        "swap_v2": 2
+      },
+      "parsed_transfers": 43,
+      "question_families": {
+        "control-limit": 3,
+        "discriminator-match": 13,
+        "instruction-role": 7,
+        "intent-limit": 4,
+        "kamino-debt-collateral": 3,
+        "orca-lp-lifecycle": 2,
+        "transfer-net": 13,
+        "unresolved-invocation": 6
+      },
+      "questions": 51,
+      "receipt_strata": {
+        "kamino_borrow": 1,
+        "kamino_other_decoded": 2,
+        "no_registry_match": 6,
+        "orca_lp_entry": 1,
+        "orca_lp_exit": 1,
+        "orca_swap": 2
+      },
+      "receipts": 13,
+      "transaction_signers": 11,
+      "verdicts": {
+        "contradicted": 21,
+        "insufficient": 13,
+        "supported": 17
+      }
+    },
+    "train": {
+      "fee_payers": 19,
+      "matched_instructions": {
+        "borrow_obligation_liquidity_v2": 2,
+        "close_position_with_token_extensions": 1,
+        "collect_fees_v2": 1,
+        "decrease_liquidity_v2": 1,
+        "deposit_reserve_liquidity_and_obligation_collateral_v2": 1,
+        "increase_liquidity_v2": 2,
+        "open_position_with_token_extensions": 2,
+        "repay_obligation_liquidity_v2": 4,
+        "swap": 1,
+        "swap_v2": 7,
+        "withdraw_obligation_collateral_and_redeem_reserve_collateral_v2": 5
+      },
+      "parsed_transfers": 132,
+      "question_families": {
+        "control-limit": 8,
+        "discriminator-match": 25,
+        "instruction-role": 17,
+        "intent-limit": 9,
+        "kamino-debt-collateral": 7,
+        "orca-lp-lifecycle": 3,
+        "transfer-net": 25,
+        "unresolved-invocation": 8
+      },
+      "questions": 102,
+      "receipt_strata": {
+        "kamino_borrow": 2,
+        "kamino_other_decoded": 5,
+        "no_registry_match": 8,
+        "orca_lp_entry": 2,
+        "orca_lp_exit": 1,
+        "orca_swap": 7
+      },
+      "receipts": 25,
+      "transaction_signers": 21,
+      "verdicts": {
+        "contradicted": 45,
+        "insufficient": 25,
+        "supported": 32
+      }
+    }
+  },
+  "training_row_ids_in_file_order": [
+    "investigation/3GFQPkA6iAdompyUuk9WbC1TGLaqWS1vQxzwcvmAsPfJi1WdGMstXfgbBcUUXFMEE8WGsyZ1jXDcf6tLFsvSe5sm/kamino-debt-collateral",
+    "investigation/4PgPn72qDTD9cK9nKo47e8j3dtENrs5CjYfGk2y6xYFNHfEj7jsH5G1GNLoywSGhahexXjdCUJXsSCQZVhU9MkLg/transfer-net",
+    "investigation/5fDvfqvP81kc8YXi6JvE1KZog768RYHHdMDJEmShLf8pDdPS19Ms2dHpoTpadKRVXYinNx2VjmjDwnRecDLP8Me2/transfer-net",
+    "investigation/3tB4ymMtXYTY8KNbSjhBRVFdyrp5yHYbzgepwVF1Pz7rj1kXfZbscQtZK41y11n346oDWmsCmpn6WLpxTnpMEukK/orca-lp-lifecycle",
+    "investigation/3GFQPkA6iAdompyUuk9WbC1TGLaqWS1vQxzwcvmAsPfJi1WdGMstXfgbBcUUXFMEE8WGsyZ1jXDcf6tLFsvSe5sm/instruction-role",
+    "investigation/33i92dnRNvf8gWAjCKFqgBCCDY8d5WkT2DvEMbct9tNapHM312WrhDkAGYNCCYuyE9JLC84PKiiwzn8yTBZkwAU6/intent-limit",
+    "investigation/3tB4ymMtXYTY8KNbSjhBRVFdyrp5yHYbzgepwVF1Pz7rj1kXfZbscQtZK41y11n346oDWmsCmpn6WLpxTnpMEukK/control-limit",
+    "investigation/4VUhKxZFrFJKef7wFnxFV2D7BseAmefne4An9nZkhUxWhJ4Toh2Fuh1CMbFTw2X2nDzHnRzBRN4CURUMpYHpbU8j/transfer-net",
+    "investigation/2SYwy3BYDjqFxW1Wpj1XrxCmk9zPXwH5e55zkvGDhrzLdKZspUXKgwCjmhYyAYajXWhvE21RQ9JoHRa2hEQ59pFY/transfer-net",
+    "investigation/BZufuBUaR8BMCsDFN4BXnqtBaSBLjDJkjwn4JPskhJz95VoATE2ThJTfJpDnxBXo173mdjWAc74BK3BCExss9g4/transfer-net",
+    "investigation/3tB4ymMtXYTY8KNbSjhBRVFdyrp5yHYbzgepwVF1Pz7rj1kXfZbscQtZK41y11n346oDWmsCmpn6WLpxTnpMEukK/instruction-role",
+    "investigation/3tB4ymMtXYTY8KNbSjhBRVFdyrp5yHYbzgepwVF1Pz7rj1kXfZbscQtZK41y11n346oDWmsCmpn6WLpxTnpMEukK/discriminator-match",
+    "investigation/BZufuBUaR8BMCsDFN4BXnqtBaSBLjDJkjwn4JPskhJz95VoATE2ThJTfJpDnxBXo173mdjWAc74BK3BCExss9g4/instruction-role",
+    "investigation/3bGtLYT7aQ7F1GTtK2FbiTdCiaJ9fRLU6yWWazEHEVA5Lhs6ea2PhyuYwv4PYFSxawEMg7gcurvwjtk59sYb68nJ/discriminator-match",
+    "investigation/ATynT7dv7B6J7Af34CTC6mgHA9vbiJ2iiSGiA14asxUtTMm6rkffsnw7fdc6Jc2G8ZWRPH9ZQqJxyA3BsG953pa/discriminator-match",
+    "investigation/4fsPXjqSgupE4FAnhDDmxmJyCmk9ADuXhm9Do6akqZAVoSjSfs8Db5ntp6kiMcRUiXppfqQY1kp2p5rMVEr4eX9n/transfer-net",
+    "investigation/5WVuX7MYMCDjUHBHYLmDKEhdcumgSoJEwNznn3gEFGjZmtss2iXenWKNM3tfWAAWfNX56RkvG4vKFfnM4kpeCfJs/unresolved-invocation",
+    "investigation/2SYwy3BYDjqFxW1Wpj1XrxCmk9zPXwH5e55zkvGDhrzLdKZspUXKgwCjmhYyAYajXWhvE21RQ9JoHRa2hEQ59pFY/unresolved-invocation",
+    "investigation/4aL8np4ZhXg8VD4tCRjK6o11asqGJ9PWXP4r6RxzNo6XBiir7zVasxy7pCUaWzCSYcmUam5u7ACv8oRPrxF51DK2/kamino-debt-collateral",
+    "investigation/2fyXrkZ7iteHJgobrKNmMaSevPkPotrqS98W2jwRT5UxmNKUuwL4bJaSu4kd8sxs531j9hVZBDQah6mrTwB3Sdd3/transfer-net",
+    "investigation/61YeRy6SVd6EfnTTem6skpph6DEd7n1hxbQYaJnnnq9MGK8MLpL2ezKk6Rh1d7d1uU7GDzULFWF1tr5uV2fHe6xJ/instruction-role",
+    "investigation/enSBdnRGbcU4j3YLMaRhzuZcvCCitAE2nWxhqznQUj3fgDebdXH98Hjy1zQ5Qjmf5YiA7s6dGwYzRa9WZHacMms/instruction-role",
+    "investigation/BZufuBUaR8BMCsDFN4BXnqtBaSBLjDJkjwn4JPskhJz95VoATE2ThJTfJpDnxBXo173mdjWAc74BK3BCExss9g4/discriminator-match",
+    "investigation/33i92dnRNvf8gWAjCKFqgBCCDY8d5WkT2DvEMbct9tNapHM312WrhDkAGYNCCYuyE9JLC84PKiiwzn8yTBZkwAU6/discriminator-match",
+    "investigation/5WVuX7MYMCDjUHBHYLmDKEhdcumgSoJEwNznn3gEFGjZmtss2iXenWKNM3tfWAAWfNX56RkvG4vKFfnM4kpeCfJs/transfer-net",
+    "investigation/31etEw63xS5giawbs4dwqSiZLunmmXwKyiwbD8hdBV3jNn7Tv714Q1YizjWSpWLSwJ9ocHvP8qVM9dsSVfCJW6V3/control-limit",
+    "investigation/vgQPqod37vfBJx1ckjjL48aFvkqZTZXMEPMo6ToYmkH7UouTCzZM6qRoiJwB7Wugtfy6phi5gn9bVrwtADhSr3G/transfer-net",
+    "investigation/31etEw63xS5giawbs4dwqSiZLunmmXwKyiwbD8hdBV3jNn7Tv714Q1YizjWSpWLSwJ9ocHvP8qVM9dsSVfCJW6V3/discriminator-match",
+    "investigation/3GFQPkA6iAdompyUuk9WbC1TGLaqWS1vQxzwcvmAsPfJi1WdGMstXfgbBcUUXFMEE8WGsyZ1jXDcf6tLFsvSe5sm/discriminator-match",
+    "investigation/4fsPXjqSgupE4FAnhDDmxmJyCmk9ADuXhm9Do6akqZAVoSjSfs8Db5ntp6kiMcRUiXppfqQY1kp2p5rMVEr4eX9n/discriminator-match",
+    "investigation/ATynT7dv7B6J7Af34CTC6mgHA9vbiJ2iiSGiA14asxUtTMm6rkffsnw7fdc6Jc2G8ZWRPH9ZQqJxyA3BsG953pa/transfer-net",
+    "investigation/4aL8np4ZhXg8VD4tCRjK6o11asqGJ9PWXP4r6RxzNo6XBiir7zVasxy7pCUaWzCSYcmUam5u7ACv8oRPrxF51DK2/instruction-role",
+    "investigation/33i92dnRNvf8gWAjCKFqgBCCDY8d5WkT2DvEMbct9tNapHM312WrhDkAGYNCCYuyE9JLC84PKiiwzn8yTBZkwAU6/instruction-role",
+    "investigation/2FeJtYVt8RiZJ3E32T2KkThtoJ5DSTsbFmYL8LuYrMnHa3aGJMwXgApWWwGk31DjrgVmjZNabkCTGo7o8ncFVf8t/discriminator-match",
+    "investigation/2vGuysAmsmZw5273Xgz9Q6GgY7u9hUvWbhrnAukfLPcYvdAYaJKniUfgTtx9x2C1MmNShDbvs2nEF5znHpEPr1zo/discriminator-match",
+    "investigation/5fDvfqvP81kc8YXi6JvE1KZog768RYHHdMDJEmShLf8pDdPS19Ms2dHpoTpadKRVXYinNx2VjmjDwnRecDLP8Me2/kamino-debt-collateral",
+    "investigation/21xeGmAyz5TjtCfmVrAWSMV4NCW96BmoShGE5zkkWdgEeEnszxeQNBBFnV9vRNZBVRW3yy7JcG7PqzNTbjFYCD2v/control-limit",
+    "investigation/4aL8np4ZhXg8VD4tCRjK6o11asqGJ9PWXP4r6RxzNo6XBiir7zVasxy7pCUaWzCSYcmUam5u7ACv8oRPrxF51DK2/intent-limit",
+    "investigation/3JLUg1oxeXREmQ6QirC1SCQVoA8cRDkCzMFiWoFddxEUJynTGShYBB9e7FWMRYsBUdyD7etHaW56RsoC3wvfu2Wq/discriminator-match",
+    "investigation/21xeGmAyz5TjtCfmVrAWSMV4NCW96BmoShGE5zkkWdgEeEnszxeQNBBFnV9vRNZBVRW3yy7JcG7PqzNTbjFYCD2v/discriminator-match",
+    "investigation/61YeRy6SVd6EfnTTem6skpph6DEd7n1hxbQYaJnnnq9MGK8MLpL2ezKk6Rh1d7d1uU7GDzULFWF1tr5uV2fHe6xJ/intent-limit",
+    "investigation/2FeJtYVt8RiZJ3E32T2KkThtoJ5DSTsbFmYL8LuYrMnHa3aGJMwXgApWWwGk31DjrgVmjZNabkCTGo7o8ncFVf8t/intent-limit",
+    "investigation/4LPBT5Skz7CZtbCMCvtZgKxPHDVevEab9oMaHz55kB3DPiGcgdLCK9YzooSHxMgXV2ty89CTBKhCngku9Sa9Susb/unresolved-invocation",
+    "investigation/4LPBT5Skz7CZtbCMCvtZgKxPHDVevEab9oMaHz55kB3DPiGcgdLCK9YzooSHxMgXV2ty89CTBKhCngku9Sa9Susb/transfer-net",
+    "investigation/3xyRsGZRHjSDah3Rb3dXGhksCvZbygzJf1o7x9ovCXb46qVxk4Zk32PXXjmYAYhQXYZUVu5X5UxnkwP4sNsvNTdU/instruction-role",
+    "investigation/2fyXrkZ7iteHJgobrKNmMaSevPkPotrqS98W2jwRT5UxmNKUuwL4bJaSu4kd8sxs531j9hVZBDQah6mrTwB3Sdd3/discriminator-match",
+    "investigation/3JLUg1oxeXREmQ6QirC1SCQVoA8cRDkCzMFiWoFddxEUJynTGShYBB9e7FWMRYsBUdyD7etHaW56RsoC3wvfu2Wq/unresolved-invocation",
+    "investigation/4PgPn72qDTD9cK9nKo47e8j3dtENrs5CjYfGk2y6xYFNHfEj7jsH5G1GNLoywSGhahexXjdCUJXsSCQZVhU9MkLg/discriminator-match",
+    "investigation/31etEw63xS5giawbs4dwqSiZLunmmXwKyiwbD8hdBV3jNn7Tv714Q1YizjWSpWLSwJ9ocHvP8qVM9dsSVfCJW6V3/instruction-role",
+    "investigation/BZufuBUaR8BMCsDFN4BXnqtBaSBLjDJkjwn4JPskhJz95VoATE2ThJTfJpDnxBXo173mdjWAc74BK3BCExss9g4/control-limit",
+    "investigation/21xeGmAyz5TjtCfmVrAWSMV4NCW96BmoShGE5zkkWdgEeEnszxeQNBBFnV9vRNZBVRW3yy7JcG7PqzNTbjFYCD2v/instruction-role",
+    "investigation/3bGtLYT7aQ7F1GTtK2FbiTdCiaJ9fRLU6yWWazEHEVA5Lhs6ea2PhyuYwv4PYFSxawEMg7gcurvwjtk59sYb68nJ/control-limit",
+    "investigation/3ajoTXqadqRpCugeKUad4BLHPXaJNKSCLjz7KJVYffHqajd9WYtv3nwA2YQotyJNyUZbS4cWWYMeU7Bc6TsCBUbD/transfer-net",
+    "investigation/3ajoTXqadqRpCugeKUad4BLHPXaJNKSCLjz7KJVYffHqajd9WYtv3nwA2YQotyJNyUZbS4cWWYMeU7Bc6TsCBUbD/control-limit",
+    "investigation/3GFQPkA6iAdompyUuk9WbC1TGLaqWS1vQxzwcvmAsPfJi1WdGMstXfgbBcUUXFMEE8WGsyZ1jXDcf6tLFsvSe5sm/intent-limit",
+    "investigation/3GFQPkA6iAdompyUuk9WbC1TGLaqWS1vQxzwcvmAsPfJi1WdGMstXfgbBcUUXFMEE8WGsyZ1jXDcf6tLFsvSe5sm/transfer-net",
+    "investigation/2FeJtYVt8RiZJ3E32T2KkThtoJ5DSTsbFmYL8LuYrMnHa3aGJMwXgApWWwGk31DjrgVmjZNabkCTGo7o8ncFVf8t/kamino-debt-collateral",
+    "investigation/33i92dnRNvf8gWAjCKFqgBCCDY8d5WkT2DvEMbct9tNapHM312WrhDkAGYNCCYuyE9JLC84PKiiwzn8yTBZkwAU6/transfer-net",
+    "investigation/5WVuX7MYMCDjUHBHYLmDKEhdcumgSoJEwNznn3gEFGjZmtss2iXenWKNM3tfWAAWfNX56RkvG4vKFfnM4kpeCfJs/discriminator-match",
+    "investigation/3JLUg1oxeXREmQ6QirC1SCQVoA8cRDkCzMFiWoFddxEUJynTGShYBB9e7FWMRYsBUdyD7etHaW56RsoC3wvfu2Wq/transfer-net",
+    "investigation/3xyRsGZRHjSDah3Rb3dXGhksCvZbygzJf1o7x9ovCXb46qVxk4Zk32PXXjmYAYhQXYZUVu5X5UxnkwP4sNsvNTdU/discriminator-match",
+    "investigation/ATynT7dv7B6J7Af34CTC6mgHA9vbiJ2iiSGiA14asxUtTMm6rkffsnw7fdc6Jc2G8ZWRPH9ZQqJxyA3BsG953pa/unresolved-invocation",
+    "investigation/4fsPXjqSgupE4FAnhDDmxmJyCmk9ADuXhm9Do6akqZAVoSjSfs8Db5ntp6kiMcRUiXppfqQY1kp2p5rMVEr4eX9n/control-limit",
+    "investigation/3ajoTXqadqRpCugeKUad4BLHPXaJNKSCLjz7KJVYffHqajd9WYtv3nwA2YQotyJNyUZbS4cWWYMeU7Bc6TsCBUbD/instruction-role",
+    "investigation/5fDvfqvP81kc8YXi6JvE1KZog768RYHHdMDJEmShLf8pDdPS19Ms2dHpoTpadKRVXYinNx2VjmjDwnRecDLP8Me2/discriminator-match",
+    "investigation/4VUhKxZFrFJKef7wFnxFV2D7BseAmefne4An9nZkhUxWhJ4Toh2Fuh1CMbFTw2X2nDzHnRzBRN4CURUMpYHpbU8j/discriminator-match",
+    "investigation/4PgPn72qDTD9cK9nKo47e8j3dtENrs5CjYfGk2y6xYFNHfEj7jsH5G1GNLoywSGhahexXjdCUJXsSCQZVhU9MkLg/intent-limit",
+    "investigation/5fDvfqvP81kc8YXi6JvE1KZog768RYHHdMDJEmShLf8pDdPS19Ms2dHpoTpadKRVXYinNx2VjmjDwnRecDLP8Me2/instruction-role",
+    "investigation/3tB4ymMtXYTY8KNbSjhBRVFdyrp5yHYbzgepwVF1Pz7rj1kXfZbscQtZK41y11n346oDWmsCmpn6WLpxTnpMEukK/transfer-net",
+    "investigation/61YeRy6SVd6EfnTTem6skpph6DEd7n1hxbQYaJnnnq9MGK8MLpL2ezKk6Rh1d7d1uU7GDzULFWF1tr5uV2fHe6xJ/transfer-net",
+    "investigation/2fyXrkZ7iteHJgobrKNmMaSevPkPotrqS98W2jwRT5UxmNKUuwL4bJaSu4kd8sxs531j9hVZBDQah6mrTwB3Sdd3/intent-limit",
+    "investigation/4aL8np4ZhXg8VD4tCRjK6o11asqGJ9PWXP4r6RxzNo6XBiir7zVasxy7pCUaWzCSYcmUam5u7ACv8oRPrxF51DK2/transfer-net",
+    "investigation/61YeRy6SVd6EfnTTem6skpph6DEd7n1hxbQYaJnnnq9MGK8MLpL2ezKk6Rh1d7d1uU7GDzULFWF1tr5uV2fHe6xJ/kamino-debt-collateral",
+    "investigation/vgQPqod37vfBJx1ckjjL48aFvkqZTZXMEPMo6ToYmkH7UouTCzZM6qRoiJwB7Wugtfy6phi5gn9bVrwtADhSr3G/unresolved-invocation",
+    "investigation/21xeGmAyz5TjtCfmVrAWSMV4NCW96BmoShGE5zkkWdgEeEnszxeQNBBFnV9vRNZBVRW3yy7JcG7PqzNTbjFYCD2v/transfer-net",
+    "investigation/2fyXrkZ7iteHJgobrKNmMaSevPkPotrqS98W2jwRT5UxmNKUuwL4bJaSu4kd8sxs531j9hVZBDQah6mrTwB3Sdd3/instruction-role",
+    "investigation/2SYwy3BYDjqFxW1Wpj1XrxCmk9zPXwH5e55zkvGDhrzLdKZspUXKgwCjmhYyAYajXWhvE21RQ9JoHRa2hEQ59pFY/discriminator-match",
+    "investigation/4PgPn72qDTD9cK9nKo47e8j3dtENrs5CjYfGk2y6xYFNHfEj7jsH5G1GNLoywSGhahexXjdCUJXsSCQZVhU9MkLg/instruction-role",
+    "investigation/3xyRsGZRHjSDah3Rb3dXGhksCvZbygzJf1o7x9ovCXb46qVxk4Zk32PXXjmYAYhQXYZUVu5X5UxnkwP4sNsvNTdU/control-limit",
+    "investigation/3ajoTXqadqRpCugeKUad4BLHPXaJNKSCLjz7KJVYffHqajd9WYtv3nwA2YQotyJNyUZbS4cWWYMeU7Bc6TsCBUbD/discriminator-match",
+    "investigation/5fDvfqvP81kc8YXi6JvE1KZog768RYHHdMDJEmShLf8pDdPS19Ms2dHpoTpadKRVXYinNx2VjmjDwnRecDLP8Me2/intent-limit",
+    "investigation/3xyRsGZRHjSDah3Rb3dXGhksCvZbygzJf1o7x9ovCXb46qVxk4Zk32PXXjmYAYhQXYZUVu5X5UxnkwP4sNsvNTdU/transfer-net",
+    "investigation/33i92dnRNvf8gWAjCKFqgBCCDY8d5WkT2DvEMbct9tNapHM312WrhDkAGYNCCYuyE9JLC84PKiiwzn8yTBZkwAU6/kamino-debt-collateral",
+    "investigation/61YeRy6SVd6EfnTTem6skpph6DEd7n1hxbQYaJnnnq9MGK8MLpL2ezKk6Rh1d7d1uU7GDzULFWF1tr5uV2fHe6xJ/discriminator-match",
+    "investigation/2vGuysAmsmZw5273Xgz9Q6GgY7u9hUvWbhrnAukfLPcYvdAYaJKniUfgTtx9x2C1MmNShDbvs2nEF5znHpEPr1zo/unresolved-invocation",
+    "investigation/4LPBT5Skz7CZtbCMCvtZgKxPHDVevEab9oMaHz55kB3DPiGcgdLCK9YzooSHxMgXV2ty89CTBKhCngku9Sa9Susb/discriminator-match",
+    "investigation/enSBdnRGbcU4j3YLMaRhzuZcvCCitAE2nWxhqznQUj3fgDebdXH98Hjy1zQ5Qjmf5YiA7s6dGwYzRa9WZHacMms/transfer-net",
+    "investigation/4aL8np4ZhXg8VD4tCRjK6o11asqGJ9PWXP4r6RxzNo6XBiir7zVasxy7pCUaWzCSYcmUam5u7ACv8oRPrxF51DK2/discriminator-match",
+    "investigation/4fsPXjqSgupE4FAnhDDmxmJyCmk9ADuXhm9Do6akqZAVoSjSfs8Db5ntp6kiMcRUiXppfqQY1kp2p5rMVEr4eX9n/instruction-role",
+    "investigation/vgQPqod37vfBJx1ckjjL48aFvkqZTZXMEPMo6ToYmkH7UouTCzZM6qRoiJwB7Wugtfy6phi5gn9bVrwtADhSr3G/discriminator-match",
+    "investigation/31etEw63xS5giawbs4dwqSiZLunmmXwKyiwbD8hdBV3jNn7Tv714Q1YizjWSpWLSwJ9ocHvP8qVM9dsSVfCJW6V3/transfer-net",
+    "investigation/enSBdnRGbcU4j3YLMaRhzuZcvCCitAE2nWxhqznQUj3fgDebdXH98Hjy1zQ5Qjmf5YiA7s6dGwYzRa9WZHacMms/discriminator-match",
+    "investigation/4VUhKxZFrFJKef7wFnxFV2D7BseAmefne4An9nZkhUxWhJ4Toh2Fuh1CMbFTw2X2nDzHnRzBRN4CURUMpYHpbU8j/unresolved-invocation",
+    "investigation/2FeJtYVt8RiZJ3E32T2KkThtoJ5DSTsbFmYL8LuYrMnHa3aGJMwXgApWWwGk31DjrgVmjZNabkCTGo7o8ncFVf8t/instruction-role",
+    "investigation/3bGtLYT7aQ7F1GTtK2FbiTdCiaJ9fRLU6yWWazEHEVA5Lhs6ea2PhyuYwv4PYFSxawEMg7gcurvwjtk59sYb68nJ/transfer-net",
+    "investigation/2fyXrkZ7iteHJgobrKNmMaSevPkPotrqS98W2jwRT5UxmNKUuwL4bJaSu4kd8sxs531j9hVZBDQah6mrTwB3Sdd3/orca-lp-lifecycle",
+    "investigation/3bGtLYT7aQ7F1GTtK2FbiTdCiaJ9fRLU6yWWazEHEVA5Lhs6ea2PhyuYwv4PYFSxawEMg7gcurvwjtk59sYb68nJ/instruction-role",
+    "investigation/enSBdnRGbcU4j3YLMaRhzuZcvCCitAE2nWxhqznQUj3fgDebdXH98Hjy1zQ5Qjmf5YiA7s6dGwYzRa9WZHacMms/intent-limit",
+    "investigation/2vGuysAmsmZw5273Xgz9Q6GgY7u9hUvWbhrnAukfLPcYvdAYaJKniUfgTtx9x2C1MmNShDbvs2nEF5znHpEPr1zo/transfer-net",
+    "investigation/21xeGmAyz5TjtCfmVrAWSMV4NCW96BmoShGE5zkkWdgEeEnszxeQNBBFnV9vRNZBVRW3yy7JcG7PqzNTbjFYCD2v/kamino-debt-collateral",
+    "investigation/3ajoTXqadqRpCugeKUad4BLHPXaJNKSCLjz7KJVYffHqajd9WYtv3nwA2YQotyJNyUZbS4cWWYMeU7Bc6TsCBUbD/orca-lp-lifecycle",
+    "investigation/2FeJtYVt8RiZJ3E32T2KkThtoJ5DSTsbFmYL8LuYrMnHa3aGJMwXgApWWwGk31DjrgVmjZNabkCTGo7o8ncFVf8t/transfer-net"
+  ],
+  "unmatched_target_calls": 95
+}

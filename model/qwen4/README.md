@@ -1,0 +1,73 @@
+# anadu training and evaluation
+
+anadu uses a LoRA adapter fine-tuned on a pinned Qwen4-35B-A3B checkpoint. The extended dataset combines 38 market exercises from captured spot, perp, and prediction fills, 102 Orca, Kamino and transfer exercises, and 13 public case replays. Its 77 held-out questions test verdicts, exact quantities and which evidence supports an answer. [Investigation corpus](investigations/README.md) · [Case replays](case-replays/README.md) · [Training record](training-runs.json)
+
+## Hardware and configuration
+
+The recorded runs each used **one NVIDIA Tesla T4 with 16 GB GDDR6 VRAM**. They used the packed UD-IQ2_XXS checkpoint, a 2,048-token context, rank-16 LoRA, batch size one, four gradient accumulation steps, and one epoch of supervised fine-tuning. Allow approximately 23 GB for the checkpoint download and additional disk space for the runtime and adapter. [NVIDIA T4 specifications](https://www.nvidia.com/en-us/data-center/tesla-t4/) · [Pinned checkpoint](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad)
+
+Use a CUDA-enabled Linux Python environment with PyTorch `2.14.1+cu130` and a compatible NVIDIA driver. Install the packages used by the training recipe.
+
+```sh
+python -m pip install sentencepiece protobuf 'datasets>=4.7.0,<5' 'huggingface_hub>=0.34.0' hf_transfer
+python -m pip install --no-deps 'unsloth==2026.12.4' 'unsloth_zoo==2026.12.3' bitsandbytes accelerate 'peft==0.22.0' 'trl==1.15.0' triton
+unsloth install-kernels
+python -m pip install --no-deps --upgrade 'torchao>=0.16.0'
+python -m pip install 'transformers==5.18.0' 'gguf>=0.17.0'
+```
+
+## Reproduce the run
+
+From the Casebook root, verify the dataset fingerprints and choose output directories beside the checkout. The fingerprint command needs only Python.
+
+```sh
+python scripts/train_qwen4.py verify-data
+python scripts/train_qwen4.py fit --output ../casebook-fit
+python scripts/train_qwen4.py evaluate --adapter ../casebook-fit/adapter --output ../casebook-eval --protocol
+```
+
+The fit saves the adapter and verifies the saved tensor fingerprint. Evaluation starts from the saved checkpoint and writes answers as it goes. Rerun the same command to continue from the last complete answer. Omit `--protocol` to run the evidence cards alone. Put `--pilot` before `verify-data`, `fit` or `evaluate` to select the original market-only dataset. [Protocol benchmark](../protocol-benchmark/README.md)
+
+## Recorded results
+
+| Run | Training examples | Held-out questions | Optimizer steps | Base matched all checks | Adapter matched all checks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Market pilot | 38 | 16 | 10 | 11/16 | 12/16 |
+| Extended | 153 | 77 | 39 | Pending verification | Pending verification |
+
+The pilot scores were recomputed from the saved replies using the same scorer for both models. An answer passes when its verdict, requested number or null, and citation set all match the key. The extended run's saved adapter has 14,254,080 parameters and a verified tensor fingerprint. The evidence-card scores measure reasoning over supplied records. The protocol benchmark separately checks evidence selection and reconstruction from a seed.
+
+The recorded GPU runs preceded this repository. The standalone commands use the same pinned inputs and fine-tuning settings. Their dataset fingerprint checks were verified locally. Executing the standalone GPU workflow remains a separate verification step.
+
+## Market replay data
+
+The capture contains 3,468 public fills across 14 source groups. From the repository root, run `python scripts/qwen4.py prepare --output ../casebook-market-exercises` to recreate the 38 market training examples and 16 held-out questions. The script reads the frozen fills and the replay report's held-out group IDs. It excludes held-out fill IDs and transaction signatures from the training examples. [Frozen fills](../fills.json.gz) · [Replay report](../report.json) · [Market training examples](train.jsonl) · [Held-out market questions](questions.jsonl)
+
+### Reproduce the local replay
+
+The same fills power the local replay, and the frozen price observations supply its token-versus-SOL comparison. The replay report records both input hashes and the held-out market or owner groups. The preview chooses the held-out cutoff with the most candidates in each market, using the latest timestamp to break ties. [Captured benchmark prices](../spot-benchmark.json)
+
+From the repository root with the app dependencies installed, run the following commands to regenerate the replay data, review the prediction case, and run the tests. [Local setup](../../README.md#run-locally)
+
+```console
+python scripts/train.py
+python scripts/workflow.py Prediction
+python -m unittest discover -s test
+```
+
+To produce replay data from a new capture, pass a path to `scripts/collect.py --output` and use `--resume` with that path after a public quota resets. Run `scripts/train.py --data <capture> --root <output-folder>`. For the price comparison, run `scripts/benchmark.py --cases <output-folder>/model/cases.json --output <capture-folder>/spot-benchmark.json` and repeat the rebuild. The script checks the mint, pool, cutoff and matching price timestamps before attaching the benchmark. Historical feed granularity can leave an interval unavailable.
+
+### Replay ranking baseline
+
+The replay's ranking uses weighted logistic regression to prioritize participants who are likely to record material turnover in the next 24 observed fills, including additional fills at the final timestamp. The target requires at least $25 and at least 25% of the participant's recent observed turnover. Inputs stop at the cutoff. Participants are reported spot senders, derivatives taker subaccounts, or sampled prediction position owners.
+
+Eleven captured groups had enough history and follow-up to yield ranking rows. The replay baseline fit 372 rows and evaluated 464. Each market family held out entire groups and excluded their participants from fitting. Prediction groups sample owners' histories across multiple contracts. The 16 held-out prediction rows represent two owners. Windows overlap, and a chronological forward test is still outstanding.
+
+| Held-out sample | Rows | Ranking P@5 | Recency P@5 |
+|---|---:|---:|---:|
+| All | 464 | 41.0% | 40.4% |
+| Spot | 335 | 22.9% | 21.1% |
+| Perps | 113 | 47.9% | 49.1% |
+| Prediction | 16 | 80.8% | 80.8% |
+
+P@5 averages precision within each cutoff using up to five candidates. Combined average precision was 0.411 for the replay ranking and 0.417 for recency. Production validation needs later time windows, broader venue coverage, and more prediction samples. Claims about funding, control, bundle membership, and incident involvement require independent evidence.

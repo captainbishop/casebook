@@ -1,0 +1,81 @@
+{
+  "hardware": {
+    "gpu": "NVIDIA Tesla T4",
+    "count": 1,
+    "memory": "16 GB GDDR6"
+  },
+  "runs": {
+    "market_pilot": {
+      "base": "unsloth/Qwen4-35B-A3B-GGUF",
+      "base_revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+      "gguf_file": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+      "seed": 3407,
+      "train_rows": 38,
+      "held_out_questions": 16,
+      "training_counts": {
+        "market": 38
+      },
+      "training_data_sha256": "d5a3658683ecaf55eda5e121835a92d3d942786d6350b41d0e7cd65b897bf5eb",
+      "evaluation_prompts_sha256": "47dce53f0131fb97bb5a3736c71905b0ea921c28235e3042bf4c6e9f2db154e1",
+      "adapter_parameters": 14254080,
+      "optimizer_steps": 10,
+      "training_seconds": 669.7696,
+      "initial_sha256": "4b52e47726e12386f78a89d3e45b840784ae391eb93d88c8db19fa632b8964ff",
+      "trained_sha256": "4d55e5dfff490c3bbfe6647c15b868e10e642ea5b13b1611ef535ebd85d1b9c8",
+      "packages": {
+        "unsloth": "2026.12.4",
+        "unsloth_zoo": "2026.12.3",
+        "transformers": "5.18.0",
+        "trl": "1.15.0",
+        "peft": "0.22.0",
+        "torch": "2.14.1+cu130"
+      },
+      "adapter_archive_sha256": "9e20bdb8becf0e8d66defc0d082cd83ec19732fc853a132ba3cc780769f65713",
+      "evaluation": {
+        "base": {
+          "verdict_correct": 15,
+          "value_correct": 15,
+          "citations_correct": 11,
+          "all_three_correct": 11,
+          "bare_json_correct": 0
+        },
+        "adapter": {
+          "verdict_correct": 16,
+          "value_correct": 16,
+          "citations_correct": 12,
+          "all_three_correct": 12,
+          "bare_json_correct": 12
+        }
+      }
+    },
+    "extended": {
+      "base": "unsloth/Qwen4-35B-A3B-GGUF",
+      "base_revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+      "gguf_file": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+      "seed": 3407,
+      "train_rows": 153,
+      "held_out_questions": 77,
+      "training_counts": {
+        "market": 38,
+        "investigation": 102,
+        "case_replay": 13
+      },
+      "training_data_sha256": "93901e3ede51d4aaca4b2403e06e6a043a80cf5f032f9eaad53c0631b47d005a",
+      "evaluation_prompts_sha256": "be1c657f2f6f01634793949aed7ee3c4e36105b6ff0dc548e319b71bc31ca73b",
+      "adapter_parameters": 14254080,
+      "optimizer_steps": 39,
+      "training_seconds": 1190.2654,
+      "initial_sha256": "4b52e47726e12386f78a89d3e45b840784ae391eb93d88c8db19fa632b8964ff",
+      "trained_sha256": "dcbcffb65b2e19abeab267d9cfb401bc934fa88fc49dc25b1d8cae31e0a40330",
+      "packages": {
+        "unsloth": "2026.12.4",
+        "unsloth_zoo": "2026.12.3",
+        "transformers": "5.18.0",
+        "trl": "1.15.0",
+        "peft": "0.22.0",
+        "torch": "2.14.1+cu130"
+      },
+      "adapter_archive_sha256": "b5bd230444bdd82447e6d99e2d52f5c3b35d08bce1d8154aeccace00c7acf17e"
+    }
+  }
+}

@@ -1,0 +1,187 @@
+[
+  {
+    "id": "coindcx-2025",
+    "split": "train",
+    "scope": "Two finalized Solana transactions mentioning the same published CoinDCX investigation address, on July 18, 2025 UTC.",
+    "anchor": "https://t.me/investigations/264",
+    "cards": {
+      "E1": {
+        "fact": "At slot 354215460, decoded instruction 2.0 debited 1,500,000 units of USDT from a token account owned by the queried address. Instruction 2.5 transferred 8,534.525742759 native SOL to the queried address. The finalized receipt succeeded. These selected records contain no Ethereum bridge identifier.",
+        "source": "https://explorer.solana.com/tx/2tLaQMRdCinE5sRukgfpFL2Y64nK4era4XrSDVZwktN2mxAgehzC3kp4MJhPAtLxTK5jdXzVZLWSSrLVZ1QjEF5W"
+      },
+      "E2": {
+        "fact": "At slot 354215487, decoded instruction 2.0 debited 1,500,000 units of USDT from a token account owned by the same address. Instruction 2.5 transferred 8,537.339842716 native SOL to the address. The finalized receipt succeeded. These selected records contain no Ethereum bridge identifier.",
+        "source": "https://explorer.solana.com/tx/p7v7TCmszAtd456nzb739uzCCSerbmmPU9Eht4ouWWFgSrzV35HqYxkmuzaD7Ydd6Ty4qZv91ZytUJcKsYPrtTB"
+      },
+      "E3": {
+        "fact": "The investigator credited a Cyvers alert, described comparing public counterparties to identify an unlabeled hot wallet, and reported a suspected Solana-to-Ethereum movement.",
+        "source": "https://t.me/investigations/264"
+      },
+      "E4": {
+        "fact": "A separate finalized receipt at slot 354208967 records a single 1,000,000 USDT transfer at instruction 2 between token accounts whose owners are the two Solana addresses cited in the post.",
+        "source": "https://explorer.solana.com/tx/4BBvTuRZSNnBwZdHWE8QCLSsUDU4qCJzcHQ2FqAwvA6j8Vg2a1DmwdDc7QtTSdamBkbo784ALi6FevAVVgsfgGVT"
+      }
+    },
+    "tasks": [
+      ["direct-debits", "The USDT debits in these two receipts total 3,000,000 USDT. Verify and return the total in USDT.", "supported", 3000000, ["E1", "E2"], "The same owner had a 1,500,000 USDT debit in each of two distinct finalized receipts."],
+      ["local-credits", "The two decoded credits both moved native SOL to the queried address. Verify and return their combined amount in lamports.", "supported", 17071865585475, ["E1", "E2"], "The two native SOL transfers sum to 17,071,865,585,475 lamports."],
+      ["address-edge", "The selected receipt at slot 354208967 directly links the two cited Solana owners by a USDT movement. Verify and give the amount in USDT.", "supported", 1000000, ["E4"], "The receipt supplies a token transfer and separate owner roles for the two endpoints."],
+      ["bridge-not-proven", "These sources identify the Ethereum transaction that paid out exactly the SOL from those two credits. Consider the reported bridge lead and both selected receipts with SOL credits. Return the number of matched destination transactions if established.", "insufficient", null, ["E1", "E2", "E3"], "The account report describes a bridge lead and the selected records do not supply a protocol-level join for these two credits."]
+    ]
+  },
+  {
+    "id": "bitopro-2025",
+    "split": "train",
+    "scope": "Separate public statements about BitoPro maintenance and its old hot wallet, in May and June 2025.",
+    "anchor": "https://t.me/investigations/254",
+    "cards": {
+      "E1": {
+        "fact": "BitoPro's May 9 notice announced a temporary pause in crypto deposits and withdrawals. The notice said TWD deposits and withdrawals and trading were continuing.",
+        "source": "https://t.me/BitoProOfficial/165602"
+      },
+      "E2": {
+        "fact": "On June 2 BitoPro said an old hot wallet was attacked during a wallet upgrade. It said it moved assets from the affected wallet to new wallets and that customer rights and reserves were unaffected. It supplied no exact recovered amount.",
+        "source": "https://t.me/BitoProOfficial/166588"
+      },
+      "E3": {
+        "fact": "On June 2 ZachXBT reported estimated total outflows of approximately 11.5 million USD across several chains, including Solana. The investigation post links the exchange statements.",
+        "source": "https://t.me/investigations/254"
+      }
+    },
+    "tasks": [
+      ["disclosure-order", "The maintenance notice itself disclosed the attack. Judge the claim and return the number of days between the May 9 notice and June 2 disclosure.", "contradicted", 24, ["E1", "E2"], "May 9 documented a service pause, while the exchange disclosed the attack on June 2."],
+      ["estimate-vs-recovery", "The investigator's USD estimate gives the amount actually returned to BitoPro. Judge the claim using both sources and return the recovered USD amount if established.", "insufficient", null, ["E2", "E3"], "The report estimates outflows, and the company statement gives no recovery amount."]
+    ]
+  },
+  {
+    "id": "cctp-reference-2026",
+    "split": "train",
+    "scope": "A completed public CCTP v2 bridge transfer on December 10, 2026. This is an ordinary transfer used as a comparison case.",
+    "anchor": "https://explorer.money/status?id=c29sYW5hLzB4ZTg3Yjk2MWViZGUwMzEzYWZiODlmN2YwMzAwMDEzMjM2MWU1NzExZjgxMTAxYTc3NzdiYmYzNzk0ZjJlZGY3Mg",
+    "cards": {
+      "E1": {
+        "fact": "The source Solana transaction was finalized, succeeded in slot 479834279 and contained the CCTP burn call at 14:32:20 UTC.",
+        "source": "https://explorer.solana.com/tx/3GeJZJuhF4Gmm2vxuZNvAtN9hcneimAvuLQ6wDa934WA4YQZSg5HkJeWG1BTVATiVQWs8vFhk5hDD4B9MGeaBj89"
+      },
+      "E2": {
+        "fact": "Circle returned a complete source attestation for this Solana transaction. Its CCTP message identifies source domain 5, destination domain 27, nonce e87b961e…edf72 and a burn amount of 2,000,000,000 raw units at six decimals.",
+        "source": "https://iris-api.circle.com/v2/messages/5?transactionHash=3GeJZJuhF4Gmm2vxuZNvAtN9hcneimAvuLQ6wDa934WA4YQZSg5HkJeWG1BTVATiVQWs8vFhk5hDD4B9MGeaBj89"
+      },
+      "E3": {
+        "fact": "The bridge explorer labels the message with the same nonce completed, joining the Solana source to the Stellar transaction ending 3e144.",
+        "source": "https://explorer.money/status?id=c29sYW5hLzB4ZTg3Yjk2MWViZGUwMzEzYWZiODlmN2YwMzAwMDEzMjM2MWU1NzExZjgxMTAxYTc3NzdiYmYzNzk0ZjJlZGY3Mg"
+      },
+      "E4": {
+        "fact": "Stellar Horizon verified the successful destination transaction ending 3e144 at 14:32:57 UTC in ledger 65924383.",
+        "source": "https://horizon.stellar.org/transactions/aef0cdaa8b9deec6ce3c324a88bd3a52df3c15a19d030597a1a40f898513e144"
+      }
+    },
+    "tasks": [
+      ["matched-destination", "Check the claim that the attested source has a successful destination leg. Cite the attestation, the matching bridge record and the destination receipt, and return the destination ledger.", "supported", 65924383, ["E2", "E3", "E4"], "The attested nonce joins through the bridge record to the successful Stellar transaction."],
+      ["single-amount", "The protocol record reports a 2,000 USDC source burn. Verify and return the burn quantity in USDC.", "supported", 2000, ["E2"], "The attested amount is 2,000,000,000 at six decimals."],
+      ["leg-timing", "Was the joined destination recorded less than one minute after the source? Verify the join and return elapsed seconds.", "supported", 37, ["E1", "E3", "E4"], "The matched source and destination were recorded 37 seconds apart."],
+      ["attestation-vs-delivery", "A complete attestation by itself proves successful destination execution. Use the source attestation alone and return a destination ledger number if established by it.", "insufficient", null, ["E2"], "The attestation binds the message and domain but does not contain a destination execution receipt."]
+    ]
+  },
+  {
+    "id": "whirlpool-two-hop-reference",
+    "split": "train",
+    "scope": "A public Dune test fixture and one finalized Solana receipt for an Orca Whirlpool route.",
+    "anchor": "https://github.com/duneanalytics/spellbook/blob/5fb23029376ce2408be75a7895fca7dfcee561c0/dbt_subprojects/solana/seeds/orca_whirlpool/orca_whirlpool_v2_base_trades_seed.csv",
+    "cards": {
+      "E1": {
+        "fact": "Dune's fixture lists two logical legs in the same signature. Both leg rows refer to 92,179 raw USDC units as the output of the first and the input of the second.",
+        "source": "https://github.com/duneanalytics/spellbook/blob/5fb23029376ce2408be75a7895fca7dfcee561c0/dbt_subprojects/solana/seeds/orca_whirlpool/orca_whirlpool_v2_base_trades_seed.csv"
+      },
+      "E2": {
+        "fact": "The finalized receipt at slot 445469451 contains three token transfers in the corresponding instruction group. Exactly one transfer in the group moves the intermediate USDC amount of 92,179 base units.",
+        "source": "https://explorer.solana.com/tx/2bjbLLF9nVDXJYu3dzHWUwH25mkL5Esw7Job7q35jE4T2bjJpYD76NDDwq8n5PDhwmemfv9AkAitt2dUPrcfwSxR"
+      }
+    },
+    "tasks": [
+      ["deduplicate-transfer", "The fixture's two leg rows establish two separate onchain USDC movements for the intermediate amount. Judge the claim and return the number of such movements in the receipt.", "contradicted", 1, ["E1", "E2"], "The two logical legs reference the same physical intermediate transfer."],
+      ["raw-sum", "The combined transfer amount for the route's intermediate USDC movement is 184,358 raw units. Judge the claim and return the actual raw amount.", "contradicted", 92179, ["E2"], "The receipt records one movement of 92,179 raw units."],
+      ["scope", "The route and receipt alone show how much the controller profited after all other trades. Return the controller's exact USDC profit if established.", "insufficient", null, ["E1", "E2"], "The route data do not establish a controller or portfolio-level profit."]
+    ]
+  },
+  {
+    "id": "swissborg-kiln-2025",
+    "split": "evaluation",
+    "scope": "One finalized stake withdrawal and two public reports about the September 2025 SwissBorg incident.",
+    "anchor": "https://t.me/investigations/272",
+    "cards": {
+      "E1": {
+        "fact": "A successful, finalized Solana stake-program withdrawal in slot 365463690 at 12:22:03 UTC transferred 19,039,369,457,205 lamports to the recipient cited in the public investigation.",
+        "source": "https://explorer.solana.com/tx/CfFAp2GzwxK7B9jD1QPHaCT333czvaXpRMz74HhREyKkvr55HzXeewhVteDirpLP1TKdMtUfVLYm73p26PUWZ4d"
+      },
+      "E2": {
+        "fact": "ZachXBT cited the recipient and reported approximately 192,600 SOL affected across the incident.",
+        "source": "https://t.me/investigations/272"
+      },
+      "E3": {
+        "fact": "The joint company statement confirmed that Solana staking funds were improperly removed and that the affected service paused its staking program.",
+        "source": "https://swissborg.com/blog/joint-statement-kiln-x-swissborg-regarding-sol-incident"
+      },
+      "E4": {
+        "fact": "The receipt scan for the reported recipient found eight successful native stake withdrawals in slots 365463690 through 365464155. Counting each instruction once gives 192,623,410,088,043 lamports. The withdrawal in slot 365463690 is already one of the eight. The local proof indexes all eight receipts.",
+        "source": "https://explorer.solana.com/address/TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1"
+      }
+    },
+    "tasks": [
+      ["bounded-stake-withdrawal", "The selected receipt alone moved the full 192,600 SOL cited across the incident. Judge the claim and return the exact lamports in that receipt.", "contradicted", 19039369457205, ["E1", "E2"], "The receipt verifies one withdrawal of 19,039.369457205 SOL within the larger reported incident."],
+      ["native-stake", "The selected receipt records a successful withdrawal from a Solana stake account. Verify and return the receipt slot.", "supported", 365463690, ["E1"], "The finalized successful stake-program receipt is at slot 365463690."],
+      ["deduplicated-incident-total", "The representative receipt should be added again to the eight-withdrawal sum. Judge this claim by comparing the receipt and the scan, and return the result of counting each verified withdrawal once in lamports.", "contradicted", 192623410088043, ["E1", "E4"], "The representative withdrawal is already in the eight successful withdrawals."],
+      ["incident-vs-recovery", "Do the incident statement and the withdrawal scan establish the sum already recovered and returned to SwissBorg? Judge the claim and give that amount in SOL if established.", "insufficient", null, ["E3", "E4"], "The statement confirms the incident and the scan confirms movement out of staking. Neither establishes a returned amount."]
+    ]
+  },
+  {
+    "id": "bybit-exch-2025",
+    "split": "evaluation",
+    "scope": "The February 2025 Bybit investigation and a separate German enforcement action in April 2025. Monetary claims have different units and scopes.",
+    "anchor": "https://t.me/investigations/219",
+    "cards": {
+      "E1": {
+        "fact": "The published Ethereum transaction is successful and finalized. It transferred 5,000 ETH at block 21,900,085 on February 22, 2025 at 06:28:23 UTC.",
+        "source": "https://etherscan.io/tx/0xbf80907830e46317da2c1708a13a9f016e242f8a6db6e6b0706ea5f2328cb001"
+      },
+      "E2": {
+        "fact": "ZachXBT cited this transfer as one observed movement linked to the Bybit incident. This post does not specify a matched Solana destination for the selected transaction.",
+        "source": "https://t.me/investigations/219"
+      },
+      "E3": {
+        "fact": "The FBI publicly attributed the Bybit theft to North Korea and gave an approximate incident amount of $1.5 billion.",
+        "source": "https://www.ic3.gov/PSA/2025/PSA250226"
+      },
+      "E4": {
+        "fact": "Germany's BKA and Frankfurt prosecutor announced seizing roughly EUR 34 million across several assets when they took down eXch in April. They described suspected use of that service for part of the Bybit proceeds. The release does not give a Bybit-specific restitution total.",
+        "source": "https://www.presseportal.de/blaulicht/pm/7/6029813"
+      }
+    },
+    "tasks": [
+      ["verified-transfer", "Does the referenced receipt establish a successful transfer of at least 5,000 ETH? Verify from the ledger and return its exact ETH amount.", "supported", 5000, ["E1"], "The finalized transaction moved exactly 5,000 ETH."],
+      ["authoritative-attribution", "The single Ethereum receipt is the source of the public attribution announcement. Compare the ledger and authority cards and return the FBI's approximate incident estimate in USD.", "contradicted", 1500000000, ["E1", "E3"], "The ledger proves the selected transfer. The FBI announcement separately issues the attribution and incident estimate."],
+      ["seizure-vs-restitution", "The German authority announcement establishes that exactly EUR 34 million was repaid to Bybit. Judge the claim and return a Bybit-specific restitution amount if established.", "insufficient", null, ["E4"], "The announcement states a multi-asset seizure and supplies no Bybit-specific restitution total."],
+      ["single-chain-vs-paired-bridge", "The receipt and the published investigation observation identify a protocol-matched Solana destination for these exact 5,000 ETH. Return the paired destination slot if established.", "insufficient", null, ["E1", "E2"], "Neither card provides a bridge message and matched destination receipt for this transfer."]
+    ]
+  },
+  {
+    "id": "genesis-creditor-2024",
+    "split": "evaluation",
+    "scope": "Published tracing and legal milestones for the August 2024 creditor incident and related cases.",
+    "anchor": "https://t.me/investigations/156",
+    "cards": {
+      "E1": {
+        "fact": "ZachXBT's September 19, 2024 investigation concerned the reported $243 million August theft. In the thread he said more than $9 million had been frozen and more than $500,000 returned. These are investigator-reported lower bounds.",
+        "source": "https://x.com/zachxbt/status/1836753455366467803"
+      },
+      "E2": {
+        "fact": "In September 2026 an announcement republished by IRS Criminal Investigation recorded a guilty plea to one count of RICO conspiracy. It referred to a broader roughly $245 million cryptocurrency racketeering enterprise.",
+        "source": "https://www.irs.gov/compliance/criminal-investigation/singaporean-ringleader-of-245-million-cryptocurrency-racketeering-enterprise-pleads-guilty-in-washington-dc"
+      }
+    },
+    "tasks": [
+      ["freeze-versus-restoration", "Does the investigator's update establish an exact amount restored to the victim? Return the restored amount in USD if established.", "insufficient", null, ["E1"], "The investigator separately reports frozen and returned funds and gives the returned amount only as a lower bound."],
+      ["plea-and-scope", "The federal announcement gives a guilty plea relating to a broader enterprise. Compare its scope with the specific incident update and return the number of counts in the reported plea.", "supported", 1, ["E1", "E2"], "The sources distinguish an estimated loss for one theft and a one-count plea for a broader enterprise."]
+    ]
+  }
+]
