@@ -1,0 +1,486 @@
+{
+  "run_at": "2026-12-10T16:09:07+00:00",
+  "rpc": "https://api.mainnet-beta.solana.com",
+  "tested_component": "Casebook read tools with deterministic retrieval",
+  "model_called": false,
+  "summary": {
+    "passed": 5
+  },
+  "cases": [
+    {
+      "id": "stake-history",
+      "seed": {
+        "id": "stake-history",
+        "question": "Find successful native stake withdrawals into this address from slot 365463000 through 365465000 inclusive. Give the distinct instructions, stake accounts and gross lamports.",
+        "address": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+        "first_slot": 365463000,
+        "last_slot": 365465000
+      },
+      "tool_calls": [
+        {
+          "method": "getSignaturesForAddress",
+          "arguments": [
+            "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            {
+              "limit": 24,
+              "commitment": "finalized"
+            }
+          ],
+          "outcome": "received",
+          "elapsed_ms": 827
+        },
+        {
+          "method": "getSignaturesForAddress",
+          "arguments": [
+            "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            {
+              "limit": 24,
+              "commitment": "finalized",
+              "before": "3WwhhYDChQHX1JaNtyeMFvGFMjPMDcs7qX7Tx9n5ac7CzxMytV4ryC6KByUdqm7GUWnkZV72jkb2HM3euyyLJqR6"
+            }
+          ],
+          "outcome": "received",
+          "elapsed_ms": 668
+        },
+        {
+          "method": "getSignaturesForAddress",
+          "arguments": [
+            "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            {
+              "limit": 24,
+              "commitment": "finalized",
+              "before": "3wgjftPCyJerMdmLBfuAY8objW489RW5n1uNiDvLzGgdUHTbFJ1LaepkWDFRDNa5Aetqej9VdLU3UcvYuHTiLAJh"
+            }
+          ],
+          "outcome": "received",
+          "elapsed_ms": 847
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "5yVsTap9zCh23pjdfEWmbaHXPBMrss5B4NsxdjCgDL8QGQMSq7jsiSJrZ6vQDrV9sB54qzhsqdYaQxdKg6Pz4KqN",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 697
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "4S1iX5mYqUKf3t1uQ8EGfKFynfWcdfPpqmwtPkeDP1XRvHP8rqxgpQBBfijm4ojp1LBF4HY5GaPJtYgckFUvbDXF",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 564
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "6Ri47GRE2JCvPnrA6wcrLnFooL8RhT5x8xN5J2mFwhrMryxzxFdfXYcThxPN49JdwtTdic45yVtYyrKip5oR8MX",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 690
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "2EAqjHBY6m4opdBLDQ7YiTX3KHpTJiwidFCUZ7hkE1wpLt4pYDJEgqHaaZ4FBzEEAiZqe5fsq8czkTdd8gC52jMK",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 715
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "31kHEX3wvZhnZRLJvSHgT2ftDMW2AxxfLJ4D24cY7J1jo1onqMEfcnM3goargneWqZTDGYryouddtQMk9qAvFjTT",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 605
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "2oSyFfaAjiGkdZhivR6KY2mB3Vhc1UUjXYoRLNQrgFCESuMMvKAD9NakbUxkRjzDi2wzxtMaRQDjBBoQFgxGt3Wf",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 723
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "2Cn6DzHKe5EMFjC2SnNznCotnHFg85AEUYz94QCBSrW5Z3CcgLmStKaeVoHj9Vipq9Rw96Wm5f7PeZ7uuWyZHsnL",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 949
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "CfFAp2GzwxK7B9jD1QPHaCT333czvaXpRMz74HhREyKkvr55HzXeewhVteDirpLP1TKdMtUfVLYm73p26PUWZ4d",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 869
+        }
+      ],
+      "observed": {
+        "reached_start": true,
+        "matched_signatures": 8,
+        "withdrawals": [
+          {
+            "signature": "5yVsTap9zCh23pjdfEWmbaHXPBMrss5B4NsxdjCgDL8QGQMSq7jsiSJrZ6vQDrV9sB54qzhsqdYaQxdKg6Pz4KqN",
+            "slot": 365464155,
+            "instruction_path": "0",
+            "source": "9kHJ9Qn9xwRjXZx6zQqNSo53tzC9wXjfLZJNJCECR3CV",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 25373501825018
+          },
+          {
+            "signature": "4S1iX5mYqUKf3t1uQ8EGfKFynfWcdfPpqmwtPkeDP1XRvHP8rqxgpQBBfijm4ojp1LBF4HY5GaPJtYgckFUvbDXF",
+            "slot": 365464132,
+            "instruction_path": "0",
+            "source": "DXxU84PWxpmToqW5GSZB5X7ucZt6gmdwkBi6ioP2fdXX",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 25373501825019
+          },
+          {
+            "signature": "6Ri47GRE2JCvPnrA6wcrLnFooL8RhT5x8xN5J2mFwhrMryxzxFdfXYcThxPN49JdwtTdic45yVtYyrKip5oR8MX",
+            "slot": 365464106,
+            "instruction_path": "0",
+            "source": "ALpwKn1RskbkkPcJQb157P57gxyt82WcHB4EhXActPcZ",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 25373501824017
+          },
+          {
+            "signature": "2EAqjHBY6m4opdBLDQ7YiTX3KHpTJiwidFCUZ7hkE1wpLt4pYDJEgqHaaZ4FBzEEAiZqe5fsq8czkTdd8gC52jMK",
+            "slot": 365464008,
+            "instruction_path": "0",
+            "source": "77oy5fSKLHc1VHn3No8bxP1G8TqGKF2USZcAoL2tb7SY",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 25373501824018
+          },
+          {
+            "signature": "31kHEX3wvZhnZRLJvSHgT2ftDMW2AxxfLJ4D24cY7J1jo1onqMEfcnM3goargneWqZTDGYryouddtQMk9qAvFjTT",
+            "slot": 365463987,
+            "instruction_path": "0",
+            "source": "GvyfmShUFnFpgzP63ruVzHb4dVSp4X7SMzznKdUNfYD5",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 25373501824020
+          },
+          {
+            "signature": "2oSyFfaAjiGkdZhivR6KY2mB3Vhc1UUjXYoRLNQrgFCESuMMvKAD9NakbUxkRjzDi2wzxtMaRQDjBBoQFgxGt3Wf",
+            "slot": 365463970,
+            "instruction_path": "0",
+            "source": "5mh69Tx22Z574fo6QxgBe7aE5mTxHpSPDmfikjRQe534",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 24545820281257
+          },
+          {
+            "signature": "2Cn6DzHKe5EMFjC2SnNznCotnHFg85AEUYz94QCBSrW5Z3CcgLmStKaeVoHj9Vipq9Rw96Wm5f7PeZ7uuWyZHsnL",
+            "slot": 365463951,
+            "instruction_path": "0",
+            "source": "BcNKASVphMrm9AWSXmYR7fw9ewB7Qau18K69wC1EZmGx",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 22170711227489
+          },
+          {
+            "signature": "CfFAp2GzwxK7B9jD1QPHaCT333czvaXpRMz74HhREyKkvr55HzXeewhVteDirpLP1TKdMtUfVLYm73p26PUWZ4d",
+            "slot": 365463690,
+            "instruction_path": "0",
+            "source": "8ELwAvLLcmSwt1k3QHwBT7Hj9pEjv2qQF3X5yu4JXUKi",
+            "destination": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+            "raw_lamports": 19039369457205
+          }
+        ],
+        "gross_lamports": 192623410088043
+      },
+      "elapsed_ms": 8156,
+      "status": "passed",
+      "checks": {
+        "gross_lamports": true,
+        "withdrawals": true,
+        "crossed_start_slot": true
+      }
+    },
+    {
+      "id": "liquidity-close",
+      "seed": {
+        "id": "liquidity-close",
+        "question": "Identify the decoded Orca actions and their instruction paths. For token movement 5.1, give raw units, mint, endpoints and available token-account owners.",
+        "signature": "2wszYhGxtjCVXqb3bWTs69BH8fSd7nrPUdcC7QNBseC6u6UydomnmWtJwXsRdPV5uXNq5JTMVfFBndW8ZRqf1jk1",
+        "program": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+      },
+      "tool_calls": [
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "2wszYhGxtjCVXqb3bWTs69BH8fSd7nrPUdcC7QNBseC6u6UydomnmWtJwXsRdPV5uXNq5JTMVfFBndW8ZRqf1jk1",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 720
+        }
+      ],
+      "observed": {
+        "slot": 479700631,
+        "success": true,
+        "source": "https://explorer.solana.com/tx/2wszYhGxtjCVXqb3bWTs69BH8fSd7nrPUdcC7QNBseC6u6UydomnmWtJwXsRdPV5uXNq5JTMVfFBndW8ZRqf1jk1",
+        "decoded_movements": 4,
+        "transfers": [
+          {
+            "asset": "So11111111111111111111111111111111111111112",
+            "atomic": "17501545328",
+            "decimals": 9,
+            "authority": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "source_owner": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "destination_owner": null,
+            "path": "5.0",
+            "source": "Gg5msGGYPXGt9JpAC5oVdimjWZEXzKpunRDALaJ1Ny1U",
+            "destination": "CkyX3uPrUgCH13aWDXpDt11JAyGu6bsno9ZV9gcEUM2D",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          },
+          {
+            "asset": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
+            "atomic": "207164955",
+            "decimals": 6,
+            "authority": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "source_owner": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "destination_owner": "Gxv1yNcDxXgifWETXAB32EMTRac3n7LtQmUovejhw4na",
+            "path": "5.1",
+            "source": "EQCDoN8WHzYxCRmhxHBSEYCL5muMaZ2HHWbY121fEYsu",
+            "destination": "7xTPpFmJZLWakJoG2L1Mt1w7wLCjHYfMxSL3HkRf73Ns",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          },
+          {
+            "asset": "So11111111111111111111111111111111111111112",
+            "atomic": "2365385",
+            "decimals": 9,
+            "authority": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "source_owner": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "destination_owner": null,
+            "path": "6.0",
+            "source": "Gg5msGGYPXGt9JpAC5oVdimjWZEXzKpunRDALaJ1Ny1U",
+            "destination": "CkyX3uPrUgCH13aWDXpDt11JAyGu6bsno9ZV9gcEUM2D",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          },
+          {
+            "asset": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
+            "atomic": "25383",
+            "decimals": 6,
+            "authority": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "source_owner": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+            "destination_owner": "Gxv1yNcDxXgifWETXAB32EMTRac3n7LtQmUovejhw4na",
+            "path": "6.1",
+            "source": "EQCDoN8WHzYxCRmhxHBSEYCL5muMaZ2HHWbY121fEYsu",
+            "destination": "7xTPpFmJZLWakJoG2L1Mt1w7wLCjHYfMxSL3HkRf73Ns",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          }
+        ],
+        "program_observed": true,
+        "actions": [
+          [
+            "5",
+            "decrease_liquidity_v2"
+          ],
+          [
+            "6",
+            "collect_fees_v2"
+          ],
+          [
+            "7",
+            "close_position_with_token_extensions"
+          ]
+        ],
+        "action_state": "decoded"
+      },
+      "elapsed_ms": 720,
+      "status": "passed",
+      "checks": {
+        "slot": true,
+        "success": true,
+        "program_observed": true,
+        "action_state": true,
+        "actions": true,
+        "transfer": true
+      }
+    },
+    {
+      "id": "lending-action",
+      "seed": {
+        "id": "lending-action",
+        "question": "Identify the decoded Kamino lending actions and their instruction paths.",
+        "signature": "WrKrx4TUT4dTef3yu38xvd4oCT8iQF85is56DU4EXsQLEo2yzFzKEYLa1pDGQz1dWoEBvt3JyHW6qUuUQ1cbwMd",
+        "program": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD"
+      },
+      "tool_calls": [
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "WrKrx4TUT4dTef3yu38xvd4oCT8iQF85is56DU4EXsQLEo2yzFzKEYLa1pDGQz1dWoEBvt3JyHW6qUuUQ1cbwMd",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 2088
+        }
+      ],
+      "observed": {
+        "slot": 479697496,
+        "success": true,
+        "source": "https://explorer.solana.com/tx/WrKrx4TUT4dTef3yu38xvd4oCT8iQF85is56DU4EXsQLEo2yzFzKEYLa1pDGQz1dWoEBvt3JyHW6qUuUQ1cbwMd",
+        "decoded_movements": 1,
+        "transfers": [
+          {
+            "asset": "2zMqyX4AYCk6mgy5UZ2S7zUaLxwERhK5WjqDzkPPbSpW",
+            "atomic": "1000000000000",
+            "decimals": 9,
+            "authority": "CLfWQ1YGcNjoYDZ2dJECiWv2xGVcHAtH1pTHMoQ1TPJy",
+            "source_owner": "CLfWQ1YGcNjoYDZ2dJECiWv2xGVcHAtH1pTHMoQ1TPJy",
+            "destination_owner": "7Sm7rmZzrQpuZ2KMscczVoeRWBUcT16a97RTvUSA74z2",
+            "path": "6.0",
+            "source": "719CRd5CabFFGToWJrprsmtiNHaYkwxhKSjVS4P992G6",
+            "destination": "DiSE918t1be2nf9CdvVfhAFuieczHeQTvEsppCGnDYNu",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          }
+        ],
+        "program_observed": true,
+        "actions": [
+          [
+            "6",
+            "borrow_obligation_liquidity_v2"
+          ]
+        ],
+        "action_state": "decoded"
+      },
+      "elapsed_ms": 2088,
+      "status": "passed",
+      "checks": {
+        "slot": true,
+        "success": true,
+        "program_observed": true,
+        "action_state": true,
+        "actions": true
+      }
+    },
+    {
+      "id": "unsupported-method",
+      "seed": {
+        "id": "unsupported-method",
+        "question": "Check whether Kamino executed here and which of its actions the current decoder can identify.",
+        "signature": "3UVhzHLxonnpHBycbEzVHmebD2aYVCr5XJ3uiE7xcZJvuh2bw1kVcsEx9g3TsdZGX4ghDeqv4aaszDnqyeoxFLjy",
+        "program": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD"
+      },
+      "tool_calls": [
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "3UVhzHLxonnpHBycbEzVHmebD2aYVCr5XJ3uiE7xcZJvuh2bw1kVcsEx9g3TsdZGX4ghDeqv4aaszDnqyeoxFLjy",
+            "commitment": "finalized"
+          },
+          "error": "HTTP Error 429: Too Many Requests",
+          "elapsed_ms": 591
+        },
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "3UVhzHLxonnpHBycbEzVHmebD2aYVCr5XJ3uiE7xcZJvuh2bw1kVcsEx9g3TsdZGX4ghDeqv4aaszDnqyeoxFLjy",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 1103
+        }
+      ],
+      "observed": {
+        "slot": 479695526,
+        "success": true,
+        "source": "https://explorer.solana.com/tx/3UVhzHLxonnpHBycbEzVHmebD2aYVCr5XJ3uiE7xcZJvuh2bw1kVcsEx9g3TsdZGX4ghDeqv4aaszDnqyeoxFLjy",
+        "decoded_movements": 3,
+        "transfers": [
+          {
+            "asset": "SOL",
+            "atomic": "1000",
+            "decimals": 9,
+            "authority": "CVP9nnpxYcEy6rG7E2PFAnZdHySwSAZBa8mU63heQK2h",
+            "path": "2",
+            "source": "CVP9nnpxYcEy6rG7E2PFAnZdHySwSAZBa8mU63heQK2h",
+            "destination": "BaN3Dxd6xg12FUY1edvc9YzwzjPGYno2Zw6YpPB7L2LU",
+            "program": "11111111111111111111111111111111"
+          },
+          {
+            "asset": "So11111111111111111111111111111111111111112",
+            "atomic": "1",
+            "decimals": 9,
+            "authority": "CVP9nnpxYcEy6rG7E2PFAnZdHySwSAZBa8mU63heQK2h",
+            "source_owner": "CVP9nnpxYcEy6rG7E2PFAnZdHySwSAZBa8mU63heQK2h",
+            "destination_owner": "89icm3xw75kZV9Cu7UkbkXj1F1iZeJdQeF1cxtkfHYUr",
+            "path": "4.1",
+            "source": "BaN3Dxd6xg12FUY1edvc9YzwzjPGYno2Zw6YpPB7L2LU",
+            "destination": "HqMuhd4cKWNFbLHc7zMZrThnh1cP39JwqczdBueK1bxj",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          },
+          {
+            "asset": "So11111111111111111111111111111111111111112",
+            "atomic": "207225742377",
+            "decimals": 9,
+            "authority": "89icm3xw75kZV9Cu7UkbkXj1F1iZeJdQeF1cxtkfHYUr",
+            "source_owner": "89icm3xw75kZV9Cu7UkbkXj1F1iZeJdQeF1cxtkfHYUr",
+            "destination_owner": "9DrvZvyWh1HuAoZxvYWMvkf2XCzryCpGgHqrMjyDWpmo",
+            "path": "4.3",
+            "source": "HqMuhd4cKWNFbLHc7zMZrThnh1cP39JwqczdBueK1bxj",
+            "destination": "GafNuUXj9rxGLn4y79dPu6MHSuPWeJR6UtTWuexpGh3U",
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          }
+        ],
+        "program_observed": true,
+        "actions": [],
+        "action_state": "unresolved"
+      },
+      "elapsed_ms": 3695,
+      "status": "passed",
+      "checks": {
+        "slot": true,
+        "success": true,
+        "program_observed": true,
+        "action_state": true,
+        "actions": true
+      }
+    },
+    {
+      "id": "failed-receipt",
+      "seed": {
+        "id": "failed-receipt",
+        "question": "Did this transaction succeed, and did any of its attempted value movements settle?",
+        "signature": "2unbPC8CKnQSuQ8dnJAiHHHEXDYF48yjBJ2oe6mBGP4Nj85Fer7jKE5GE19pV8e1TfqtjfWyX63HzhrCXr45HV6V"
+      },
+      "tool_calls": [
+        {
+          "method": "getTransaction",
+          "arguments": {
+            "signature": "2unbPC8CKnQSuQ8dnJAiHHHEXDYF48yjBJ2oe6mBGP4Nj85Fer7jKE5GE19pV8e1TfqtjfWyX63HzhrCXr45HV6V",
+            "commitment": "finalized"
+          },
+          "outcome": "received",
+          "elapsed_ms": 1408
+        }
+      ],
+      "observed": {
+        "slot": 365533283,
+        "success": false,
+        "source": "https://explorer.solana.com/tx/2unbPC8CKnQSuQ8dnJAiHHHEXDYF48yjBJ2oe6mBGP4Nj85Fer7jKE5GE19pV8e1TfqtjfWyX63HzhrCXr45HV6V",
+        "decoded_movements": 0,
+        "transfers": []
+      },
+      "elapsed_ms": 1408,
+      "status": "passed",
+      "checks": {
+        "slot": true,
+        "success": true,
+        "decoded_movements": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Casebook · Solana analytics</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="investigate.css">
+  <script src="training-data.js" defer></script>
+  <script src="reference-data.js" defer></script>
+  <script src="funding-example.js" defer></script>
+  <script src="market.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="investigate.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#investigate" class="brand" aria-label="Casebook home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Casebook</a>
+      <nav aria-label="Workspace">
+        <a href="#investigate" data-page="investigate">Investigate</a>
+        <a href="#replay" data-page="replay">Market replay</a>
+        <details class="utility-nav">
+          <summary>Tools</summary>
+          <div class="utility-links">
+            <a href="#activity" data-page="activity">Address activity</a>
+            <a href="#connections" data-page="connections">Connections</a>
+            <a href="#receipts" data-page="receipts">Receipts</a>
+            <a href="#coverage" data-page="coverage">Data coverage</a>
+          </div>
+        </details>
+      </nav>
+      <div class="network"><span></span>Solana mainnet</div>
+    </div>
+  </header>
+
+  <main>
+    <section id="investigate" data-view="investigate" aria-labelledby="investigate-title">
+      <h1 id="investigate-title">Investigate Solana</h1>
+      <div class="lookup-row">
+        <form id="subject-lookup" role="search">
+          <input id="subject-input" type="search" aria-label="Solana wallet address or transaction signature" aria-describedby="lookup-status" spellcheck="false" autocapitalize="off" autocomplete="off" required placeholder="Wallet address or transaction signature">
+          <button class="button primary" type="submit">Open</button>
+        </form>
+        <button class="quiet-button" type="button" id="recorded-wallet" hidden>View example</button>
+      </div>
+      <p id="lookup-status" class="lookup-status" role="status" hidden></p>
+      <div id="wallet-workspace" hidden>
+        <button type="button" id="previous-wallet" class="quiet-button" hidden>← Previous wallet</button>
+        <div class="subject-header">
+          <div id="identicon" aria-hidden="true"></div>
+          <h2 id="subject-name"></h2>
+          <p id="subject-full"></p>
+          <div class="watch-controls">
+            <button type="button" id="watch-wallet" class="button secondary">Watch address</button>
+            <p id="watch-status" role="status" hidden></p>
+          </div>
+        </div>
+        <p id="investigation-status" role="status"></p>
+        <div class="desk-grid">
+          <section class="panel wallet-detail" aria-label="Wallet detail">
+            <div class="desk-tabs" role="group" aria-label="Wallet view">
+              <button type="button" data-detail="timeline" aria-controls="desk-timeline" aria-pressed="true">Activity</button>
+              <button type="button" data-detail="positions" aria-controls="desk-positions" aria-pressed="false">Positions</button>
+              <button type="button" data-detail="peers" aria-controls="desk-peers" aria-pressed="false">Counterparties</button>
+            </div>
+            <div id="desk-timeline"></div>
+            <div id="desk-positions" hidden></div>
+            <div id="desk-peers" hidden>
+              <div id="peer-map">
+                <div class="map-heading"><h3>Transfer map</h3><p id="map-meta"></p></div>
+                <div id="wallet-map" role="group" aria-label="Counterparty map">
+                  <canvas id="map-lines" aria-hidden="true"></canvas>
+                  <div id="map-nodes"></div>
+                </div>
+                <div class="map-key"><span><i></i>Wallet</span><span><i></i>Counterparty</span><span id="map-range"></span></div>
+              </div>
+              <div id="peer-rows"></div>
+            </div>
+          </section>
+          <aside class="panel receipt-pane" aria-labelledby="receipt-pane-title">
+            <header><h2 id="receipt-pane-title" tabindex="-1">Transaction receipt</h2></header>
+            <div id="desk-receipt"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section id="replay" data-view="replay" aria-labelledby="replay-title" hidden>
+      <div class="section-lead">
+        <div><h1 id="replay-title">Market replay</h1><p class="subtitle">Investigate a market at a historical cutoff and replay what participants did next.</p></div>
+        <button class="button secondary" id="export-replay" type="button">Export replay <span aria-hidden="true">↓</span></button>
+      </div>
+      <div class="market-tabs" role="group" aria-label="Market">
+        <button type="button" data-market="Spot" aria-pressed="true"><span class="market-dot spot"></span>Spot</button>
+        <button type="button" data-market="Perps" aria-pressed="false"><span class="market-dot perps"></span>Perps</button>
+        <button type="button" data-market="Prediction" aria-pressed="false"><span class="market-dot prediction"></span>Prediction</button>
+      </div>
+      <div class="summary-panel">
+        <div class="market-identity">
+          <div class="symbol-icon" id="symbol-icon" aria-hidden="true">S</div>
+          <div><div class="overline" id="market-venue">PumpSwap · spot</div><h2 id="market-title">Loading replay</h2><p id="market-cut"></p></div>
+        </div>
+        <dl class="key-figures" id="key-figures"></dl>
+      </div>
+      <article id="market-brief" class="panel market-brief" aria-labelledby="brief-question">
+        <div class="brief-heading"><h2 id="brief-question"></h2><button type="button" id="export-brief" class="button secondary compact">Save brief</button></div>
+        <p id="brief-finding"></p><p id="brief-benchmark" hidden></p><p class="subtext" id="brief-follow-up"></p>
+        <div id="brief-source" class="subtext"></div>
+        <details id="brief-evidence"><summary id="brief-evidence-label"></summary><div id="benchmark-evidence"></div><div id="brief-records"></div></details>
+      </article>
+      <div class="replay-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <div><h2>Participant ranking</h2><p id="rank-context"></p></div>
+            <button type="button" class="button secondary compact" id="run-ranking">Run model</button>
+          </div>
+          <p class="status-line" role="status" id="ranking-status" hidden></p>
+          <div class="activity">
+            <div class="activity-head"><span id="activity-caption">Recent fills · log turnover</span><span class="legend"><i></i><span id="direction-in">Buy</span><i></i><span id="direction-out">Sell</span></span></div>
+            <div id="trade-bars" class="trade-bars" role="img" aria-label="Recent reported fill turnover"></div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Rank</th><th scope="col">Address</th><th scope="col">Priority</th><th scope="col" class="numeric">Recent turnover</th></tr></thead>
+              <tbody id="ranked-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <aside class="panel evidence-panel" aria-labelledby="participant-title">
+          <div class="panel-head"><div><h2 id="participant-title">Participant evidence</h2><p id="participant-role"></p></div></div>
+          <div id="participant-detail" class="participant-detail"></div>
+          <div class="panel-actions"><button id="reveal-outcome" type="button" class="button primary" aria-expanded="false">Reveal recorded outcome</button></div>
+          <div id="replay-outcome" class="replay-outcome" hidden></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="activity" data-view="activity" aria-labelledby="activity-title" hidden>
+      <div class="section-lead"><div><h1 id="activity-title">Address activity</h1><p class="subtitle">Find an exact address in captured spot, perp and prediction fills, with its reported role in each market.</p></div></div>
+      <form class="panel form-panel account-form" id="activity-form">
+        <label>Public address<input name="account" required spellcheck="false" autocomplete="off" placeholder="Paste a Solana address or venue subaccount"></label>
+        <label>Through UTC (optional)<input name="through" type="datetime-local" step="1"></label>
+        <button type="submit" class="button primary">Search archive</button>
+      </form>
+      <p class="standalone-status" id="activity-status" role="status"></p>
+      <div class="panel" id="activity-result" hidden></div>
+    </section>
+
+    <section id="connections" data-view="connections" aria-labelledby="connection-title" hidden>
+      <div class="section-lead"><div><h1 id="connection-title">Funding connections</h1><p class="subtitle">Follow confirmed inbound SOL transfers through a bounded address history.</p></div></div>
+      <form class="panel form-panel" id="funding-form">
+        <label>Public address<input name="address" required spellcheck="false" autocomplete="off" placeholder="Paste a Solana account address"></label>
+        <label>Before transaction <span class="optional">Optional</span><input name="before" spellcheck="false" autocomplete="off" placeholder="Paste a reference signature"></label>
+        <div class="form-line">
+          <label>Search depth<select name="depth"><option value="1">1 hop</option><option value="2" selected>2 hops</option><option value="3">3 hops</option></select></label>
+          <button type="submit" class="button primary">Trace funding</button>
+          <button type="button" class="button secondary" id="captured-funding">View captured trace</button>
+        </div>
+      </form>
+      <p class="standalone-status" id="funding-status" role="status"></p>
+      <div class="panel" id="funding-result" hidden></div>
+    </section>
+
+    <section id="receipts" data-view="receipts" aria-labelledby="receipt-title" hidden>
+      <div class="section-lead"><div><h1 id="receipt-title" tabindex="-1">Transaction receipts</h1><p class="subtitle">Inspect the fee payer, signers, and transfers at their execution paths.</p></div></div>
+      <form class="panel form-panel receipt-form" id="receipt-form">
+        <label>Transaction signature<input name="signature" required spellcheck="false" autocomplete="off" placeholder="Paste a finalized Solana transaction signature"></label>
+        <button type="submit" class="button primary">Inspect receipt</button>
+        <button type="button" id="reference-receipt" class="button secondary">View PumpSwap example</button>
+      </form>
+      <p class="standalone-status" id="receipt-status" role="status"></p>
+      <div class="panel" id="receipt-result" hidden></div>
+    </section>
+
+    <section id="coverage" data-view="coverage" aria-labelledby="coverage-title" hidden>
+      <div class="section-lead"><div><h1 id="coverage-title">Data coverage</h1><p class="subtitle">Inspect the training sample, source coverage, and market capabilities.</p></div></div>
+      <div class="panel coverage-summary" id="training-summary"></div>
+      <div class="panel coverage-matrix">
+        <div class="panel-head"><div><h2>Market capabilities</h2><p>Each market has its own evidence requirements.</p></div></div>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Market</th><th scope="col">Investigation or analysis</th><th scope="col">Prototype coverage</th></tr></thead><tbody id="capability-rows"></tbody></table></div>
+      </div>
+    </section>
+    <footer><span>Casebook · Local prototype</span><span>Sources · <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">GeckoTerminal</a> · <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a> · <a href="https://docs.velocity.exchange/developers/data-api" target="_blank" rel="noreferrer">Velocity</a> · <a href="https://developers.jup.ag/docs/prediction/position-data" target="_blank" rel="noreferrer">Jupiter</a> · Solana mainnet</span></footer>
+  </main>
+</body>
+</html>

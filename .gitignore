@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.log
+*.safetensors
+*.gguf
+*.zip
+*-answers.jsonl
+scores.json
+casebook-run.json

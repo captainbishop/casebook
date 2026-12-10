@@ -1,0 +1,3447 @@
+[
+  {
+    "market": "Spot",
+    "name": "STRN / SOL",
+    "cut": 1796866135,
+    "end": 1796866140,
+    "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+    "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+    "future_count": 24,
+    "history_count": 40,
+    "history": [
+      {
+        "id": "solana_479614908_5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf_30_1796866136",
+        "time": 1796866127,
+        "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+        "direction": 1,
+        "usd": 591.2358078120196,
+        "signature": "5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf",
+        "slot": 479614908,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614908_5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf_60_1796866136",
+        "time": 1796866127,
+        "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+        "direction": -1,
+        "usd": 589.026104276637,
+        "signature": "5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf",
+        "slot": 479614908,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614910_2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA_30_1796866136",
+        "time": 1796866128,
+        "actor": "5ws4u14N2Yn1WSmpSYAjDyM2zFiFVPUwkz2LDchu4fhS",
+        "direction": 1,
+        "usd": 347.6266518144364,
+        "signature": "2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA",
+        "slot": 479614910,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614910_2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA_60_1796866136",
+        "time": 1796866128,
+        "actor": "5ws4u14N2Yn1WSmpSYAjDyM2zFiFVPUwkz2LDchu4fhS",
+        "direction": -1,
+        "usd": 344.87020613088083,
+        "signature": "2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA",
+        "slot": 479614910,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614911_7KtTfLy4twJFSuhSPGqGU4yaoseWer8xGJNcDLvcEqjMXrsmZz81bfFpaq7V9anwHFuVZw9xxwLgkBwSth6UqRE_30_1796866137",
+        "time": 1796866128,
+        "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+        "direction": 1,
+        "usd": 12.144937506566254,
+        "signature": "7KtTfLy4twJFSuhSPGqGU4yaoseWer8xGJNcDLvcEqjMXrsmZz81bfFpaq7V9anwHFuVZw9xxwLgkBwSth6UqRE",
+        "slot": 479614911,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614912_ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp_30_1796866138",
+        "time": 1796866128,
+        "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+        "direction": 1,
+        "usd": 347.5643900535864,
+        "signature": "ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp",
+        "slot": 479614912,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614912_ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp_60_1796866139",
+        "time": 1796866128,
+        "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+        "direction": -1,
+        "usd": 344.8699301400465,
+        "signature": "ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp",
+        "slot": 479614912,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614914_ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3_30_1796866136",
+        "time": 1796866129,
+        "actor": "F6mhLtD6nW24atf2oC1v2NqMgJiUTJ2VeovQ4ks56KZ",
+        "direction": 1,
+        "usd": 590.2720749183909,
+        "signature": "ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3",
+        "slot": 479614914,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614914_ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3_60_1796866136",
+        "time": 1796866129,
+        "actor": "F6mhLtD6nW24atf2oC1v2NqMgJiUTJ2VeovQ4ks56KZ",
+        "direction": -1,
+        "usd": 589.0261042766372,
+        "signature": "ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3",
+        "slot": 479614914,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614915_5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc_30_1796866140",
+        "time": 1796866129,
+        "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+        "direction": 1,
+        "usd": 347.0293182387224,
+        "signature": "5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc",
+        "slot": 479614915,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614915_5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc_60_1796866140",
+        "time": 1796866129,
+        "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+        "direction": -1,
+        "usd": 344.867428926122,
+        "signature": "5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc",
+        "slot": 479614915,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614918_21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6_30_1796866136",
+        "time": 1796866130,
+        "actor": "3qTWMEhox5cMt3Aev2Wday6Jp5a1hiDbUsGsuc9LZQE3",
+        "direction": 1,
+        "usd": 591.1613157254172,
+        "signature": "21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6",
+        "slot": 479614918,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614918_21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6_60_1796866136",
+        "time": 1796866130,
+        "actor": "3qTWMEhox5cMt3Aev2Wday6Jp5a1hiDbUsGsuc9LZQE3",
+        "direction": -1,
+        "usd": 589.0261042766372,
+        "signature": "21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6",
+        "slot": 479614918,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614919_4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM_30_1796866139",
+        "time": 1796866130,
+        "actor": "9WHsxjuyGtJKb367jzbMRTupbJazwbuTQuKTfQPmYzhJ",
+        "direction": 1,
+        "usd": 346.81738967617275,
+        "signature": "4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM",
+        "slot": 479614919,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614919_4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM_60_1796866139",
+        "time": 1796866130,
+        "actor": "9WHsxjuyGtJKb367jzbMRTupbJazwbuTQuKTfQPmYzhJ",
+        "direction": -1,
+        "usd": 344.81171859240374,
+        "signature": "4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM",
+        "slot": 479614919,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614921_24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt_30_1796866139",
+        "time": 1796866130,
+        "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+        "direction": 1,
+        "usd": 346.6395431151575,
+        "signature": "24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt",
+        "slot": 479614921,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614921_24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt_60_1796866139",
+        "time": 1796866130,
+        "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+        "direction": -1,
+        "usd": 344.8117185924037,
+        "signature": "24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt",
+        "slot": 479614921,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614928_31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf_30_1796866140",
+        "time": 1796866132,
+        "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+        "direction": 1,
+        "usd": 590.2368308494804,
+        "signature": "31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf",
+        "slot": 479614928,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614928_31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf_60_1796866140",
+        "time": 1796866132,
+        "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+        "direction": -1,
+        "usd": 588.8046219586162,
+        "signature": "31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf",
+        "slot": 479614928,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614928_67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ_30_1796866140",
+        "time": 1796866132,
+        "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+        "direction": 1,
+        "usd": 346.1635993985879,
+        "signature": "67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ",
+        "slot": 479614928,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614928_67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ_60_1796866140",
+        "time": 1796866132,
+        "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+        "direction": -1,
+        "usd": 344.7405299550448,
+        "signature": "67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ",
+        "slot": 479614928,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614929_5LbSnEEvDxsRPCjvinoj9YzxKYQaQwmjmbdNTnTZxjPLwWQVKoA3DnUa96Lp3sZfCxYMcCrLwq6ZBViGDvEJPyi6_30_1796866138",
+        "time": 1796866132,
+        "actor": "4KZASj39MvDsCBRwaexKFfRccWVbBu8HvPKqWesQKRX8",
+        "direction": 1,
+        "usd": 11.277938282383925,
+        "signature": "5LbSnEEvDxsRPCjvinoj9YzxKYQaQwmjmbdNTnTZxjPLwWQVKoA3DnUa96Lp3sZfCxYMcCrLwq6ZBViGDvEJPyi6",
+        "slot": 479614929,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614929_ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF_30_1796866138",
+        "time": 1796866132,
+        "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+        "direction": 1,
+        "usd": 344.890022152507,
+        "signature": "ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF",
+        "slot": 479614929,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614929_ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF_60_1796866138",
+        "time": 1796866132,
+        "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+        "direction": -1,
+        "usd": 344.74046946573196,
+        "signature": "ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF",
+        "slot": 479614929,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614932_2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ_30_1796866139",
+        "time": 1796866133,
+        "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+        "direction": 1,
+        "usd": 588.8431231603757,
+        "signature": "2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ",
+        "slot": 479614932,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614932_2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ_60_1796866139",
+        "time": 1796866133,
+        "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+        "direction": -1,
+        "usd": 588.8046999012212,
+        "signature": "2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ",
+        "slot": 479614932,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614933_2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh_30_1796866137",
+        "time": 1796866133,
+        "actor": "CRvV3eTUaCouHDvvrNYYAYPMpCboy3aKN2wV2FSKEf63",
+        "direction": 1,
+        "usd": 345.92190489132105,
+        "signature": "2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh",
+        "slot": 479614933,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614933_2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh_60_1796866137",
+        "time": 1796866133,
+        "actor": "CRvV3eTUaCouHDvvrNYYAYPMpCboy3aKN2wV2FSKEf63",
+        "direction": -1,
+        "usd": 344.74046946573196,
+        "signature": "2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh",
+        "slot": 479614933,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614935_5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu_30_1796866140",
+        "time": 1796866134,
+        "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+        "direction": 1,
+        "usd": 590.1442646404419,
+        "signature": "5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu",
+        "slot": 479614935,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614935_5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu_60_1796866140",
+        "time": 1796866134,
+        "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+        "direction": -1,
+        "usd": 588.8046999012213,
+        "signature": "5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu",
+        "slot": 479614935,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614939_55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX_30_1796866140",
+        "time": 1796866134,
+        "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+        "direction": 1,
+        "usd": 345.44263964999084,
+        "signature": "55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX",
+        "slot": 479614939,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614939_55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX_60_1796866139",
+        "time": 1796866134,
+        "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+        "direction": -1,
+        "usd": 344.74057558983424,
+        "signature": "55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX",
+        "slot": 479614939,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614939_5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb_30_1796866139",
+        "time": 1796866134,
+        "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+        "direction": 1,
+        "usd": 347.1630122729638,
+        "signature": "5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb",
+        "slot": 479614939,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614939_5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb_60_1796866140",
+        "time": 1796866134,
+        "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+        "direction": -1,
+        "usd": 344.7405755898342,
+        "signature": "5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb",
+        "slot": 479614939,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614940_4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V_30_1796866140",
+        "time": 1796866135,
+        "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+        "direction": 1,
+        "usd": 346.20754076467284,
+        "signature": "4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V",
+        "slot": 479614940,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614940_4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V_60_1796866140",
+        "time": 1796866135,
+        "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+        "direction": -1,
+        "usd": 344.74057558983424,
+        "signature": "4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V",
+        "slot": 479614940,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614940_5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype_30_1796866140",
+        "time": 1796866135,
+        "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+        "direction": 1,
+        "usd": 589.102324263709,
+        "signature": "5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype",
+        "slot": 479614940,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614940_5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype_60_1796866140",
+        "time": 1796866135,
+        "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+        "direction": -1,
+        "usd": 588.8046999012213,
+        "signature": "5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype",
+        "slot": 479614940,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614941_2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL_30_1796866140",
+        "time": 1796866135,
+        "actor": "H5fi9FJ9k14jWWEp7CDun1unVWgSXLwzkcRcUpu38ssH",
+        "direction": 1,
+        "usd": 590.3930340159898,
+        "signature": "2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL",
+        "slot": 479614941,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      },
+      {
+        "id": "solana_479614941_2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL_60_1796866140",
+        "time": 1796866135,
+        "actor": "H5fi9FJ9k14jWWEp7CDun1unVWgSXLwzkcRcUpu38ssH",
+        "direction": -1,
+        "usd": 588.8046999012213,
+        "signature": "2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL",
+        "slot": 479614941,
+        "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+      }
+    ],
+    "brief": {
+      "question": "How much of this turnover was net buying?",
+      "finding": "Across 40 fills, $17,060.05 traded. The balance was $52.50 net buying. 16 of 17 reported sender addresses traded on both sides.",
+      "follow_up": "Open the swap receipts to check for routed trades. A pump-and-dump investigation also needs price, liquidity and later exits.",
+      "figures": {
+        "turnover_usd": 17060.053595634174,
+        "buy_usd": 8556.277663202893,
+        "sell_usd": 8503.775932431281,
+        "net_buy_usd": 52.50173077161162,
+        "senders": 17,
+        "two_sided_senders": 16
+      }
+    },
+    "candidates": [
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.6094379124341003,
+          7.533207088475545,
+          0.1095008423585971,
+          1.0,
+          0.05,
+          0.0,
+          0.0005351392569573201,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1868.0902394047553,
+        "future_usd": 0,
+        "threshold": 467.0225598511888,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614939_55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX_30_1796866140",
+            "time": 1796866134,
+            "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+            "direction": 1,
+            "usd": 345.44263964999084,
+            "signature": "55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX",
+            "slot": 479614939,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614939_55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX_60_1796866139",
+            "time": 1796866134,
+            "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+            "direction": -1,
+            "usd": 344.74057558983424,
+            "signature": "55fdF391V9ek8HNTmgt13mUjXARpG6cn7qkM57D6vP47x7XtSbwfKpZSATYtKQMrNPzvoTN9mj9FyY3pUDXzVtMX",
+            "slot": 479614939,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614940_5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype_30_1796866140",
+            "time": 1796866135,
+            "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+            "direction": 1,
+            "usd": 589.102324263709,
+            "signature": "5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype",
+            "slot": 479614940,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614940_5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype_60_1796866140",
+            "time": 1796866135,
+            "actor": "GeeZiHN9eq7S5ooJHVvLudRmkmZA6Sfyaa17bLsZFfJ",
+            "direction": -1,
+            "usd": 588.8046999012213,
+            "signature": "5UCu3s4wpx171j2p9VSbEdV6ZQ3WyxQhdrphBCmrPERHuLgvfvn97A7WeNcVV4a2tV1PWRePcVzCNpETCXvhRype",
+            "slot": 479614940,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.115716868316186,
+        "recency": -0.05
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "H5fi9FJ9k14jWWEp7CDun1unVWgSXLwzkcRcUpu38ssH",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          7.07343727453752,
+          0.0691204003145089,
+          1.0,
+          0.0,
+          0.0,
+          0.0013469616410236415,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1179.197733917211,
+        "future_usd": 0,
+        "threshold": 294.79943347930276,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614941_2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL_30_1796866140",
+            "time": 1796866135,
+            "actor": "H5fi9FJ9k14jWWEp7CDun1unVWgSXLwzkcRcUpu38ssH",
+            "direction": 1,
+            "usd": 590.3930340159898,
+            "signature": "2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL",
+            "slot": 479614941,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614941_2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL_60_1796866140",
+            "time": 1796866135,
+            "actor": "H5fi9FJ9k14jWWEp7CDun1unVWgSXLwzkcRcUpu38ssH",
+            "direction": -1,
+            "usd": 588.8046999012213,
+            "signature": "2BEaq38DSePDMU4dfhv1uJYXBT4bepvVuDajM8HwB2cSkvDDo1CrziKMcNWZ6aaU35nK834qRTowcoy78Rqk6smL",
+            "slot": 479614941,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.11486964878980568,
+        "recency": -0.0
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.539510976440482,
+          0.04050093468236976,
+          1.0,
+          0.1,
+          0.0,
+          0.00212311914616458,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 690.9481163545071,
+        "future_usd": 1191.119970021268,
+        "threshold": 172.73702908862677,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614940_4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V_30_1796866140",
+            "time": 1796866135,
+            "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+            "direction": 1,
+            "usd": 346.20754076467284,
+            "signature": "4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V",
+            "slot": 479614940,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614940_4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V_60_1796866140",
+            "time": 1796866135,
+            "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+            "direction": -1,
+            "usd": 344.74057558983424,
+            "signature": "4YMRKd2P3Ak6Wg4LQbDJYBAjzRm12okhpVD7WLDFtQxq8SYBYRPo41o42MPWGj4ZxhxAZsGnZcsBZx167aBvy92V",
+            "slot": 479614940,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614947_45L7ssfzjLDfV2DYmt6gANDJr3WRi2VmDfFFsXtrK9uH6ZSZMPBgbk1122dMruzcJcqzV9FPnxdmYGVeeUcWz7ZV_30_1796866141",
+            "time": 1796866136,
+            "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+            "direction": 1,
+            "usd": 9.958188328012238,
+            "signature": "45L7ssfzjLDfV2DYmt6gANDJr3WRi2VmDfFFsXtrK9uH6ZSZMPBgbk1122dMruzcJcqzV9FPnxdmYGVeeUcWz7ZV",
+            "slot": 479614947,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614955_51SDJ1hJF5GE6bkZLZLkpDtwCxbN3jERM6fXiu24TxNTZgKJKo4skugpJaN2u2W6x3ymXfw6MES5sNnyaYsfen9w_30_1796866142",
+            "time": 1796866138,
+            "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+            "direction": 1,
+            "usd": 592.0278680853035,
+            "signature": "51SDJ1hJF5GE6bkZLZLkpDtwCxbN3jERM6fXiu24TxNTZgKJKo4skugpJaN2u2W6x3ymXfw6MES5sNnyaYsfen9w",
+            "slot": 479614955,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614955_51SDJ1hJF5GE6bkZLZLkpDtwCxbN3jERM6fXiu24TxNTZgKJKo4skugpJaN2u2W6x3ymXfw6MES5sNnyaYsfen9w_60_1796866142",
+            "time": 1796866138,
+            "actor": "3d4JGoRE77mAX5ktKFFtgvjFLFmBCFJay8JSoHanzEyU",
+            "direction": -1,
+            "usd": 589.1339136079523,
+            "signature": "51SDJ1hJF5GE6bkZLZLkpDtwCxbN3jERM6fXiu24TxNTZgKJKo4skugpJaN2u2W6x3ymXfw6MES5sNnyaYsfen9w",
+            "slot": 479614955,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.09609214694553063,
+        "recency": -0.1
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.3862943611198906,
+          6.558266630754726,
+          0.04126883432239256,
+          0.9827498573337758,
+          0.15,
+          0.6931471805599453,
+          0.020690866701344755,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 704.0485253693643,
+        "future_usd": 0,
+        "threshold": 176.01213134234106,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614911_7KtTfLy4twJFSuhSPGqGU4yaoseWer8xGJNcDLvcEqjMXrsmZz81bfFpaq7V9anwHFuVZw9xxwLgkBwSth6UqRE_30_1796866137",
+            "time": 1796866128,
+            "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+            "direction": 1,
+            "usd": 12.144937506566254,
+            "signature": "7KtTfLy4twJFSuhSPGqGU4yaoseWer8xGJNcDLvcEqjMXrsmZz81bfFpaq7V9anwHFuVZw9xxwLgkBwSth6UqRE",
+            "slot": 479614911,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614939_5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb_30_1796866139",
+            "time": 1796866134,
+            "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+            "direction": 1,
+            "usd": 347.1630122729638,
+            "signature": "5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb",
+            "slot": 479614939,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614939_5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb_60_1796866140",
+            "time": 1796866134,
+            "actor": "9SFRvgymk5F2vsy9M725ntzhqtSfgpgSG4pmFHKbP7Y6",
+            "direction": -1,
+            "usd": 344.7405755898342,
+            "signature": "5aRLykpKsjUTvNNCCDetTjy999cNTTrmAo24DvfC21CjS1BiCebCdo6JjFVadjtUHaBiDvE4vcM6BuYQaSq5Uxcb",
+            "slot": 479614939,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.08014789623379943,
+        "recency": -0.15
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.6094379124341003,
+          7.534442213740183,
+          0.10963624561694678,
+          0.6303190878595265,
+          0.25,
+          0.6931471805599453,
+          0.0016934286135786368,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1870.4002262492243,
+        "future_usd": 703.8026805477301,
+        "threshold": 467.60005656230607,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614921_24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt_30_1796866139",
+            "time": 1796866130,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": 1,
+            "usd": 346.6395431151575,
+            "signature": "24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt",
+            "slot": 479614921,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614921_24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt_60_1796866139",
+            "time": 1796866130,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": -1,
+            "usd": 344.8117185924037,
+            "signature": "24LNZ3LWKyKvpdtqxHg3ezUo5nyhU7g6mo9rKGur2zbNP76DBghjQjJiRpQiodQJohbUjZT3Whgwbw9sa4nUmfWt",
+            "slot": 479614921,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614935_5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu_30_1796866140",
+            "time": 1796866134,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": 1,
+            "usd": 590.1442646404419,
+            "signature": "5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu",
+            "slot": 479614935,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614935_5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu_60_1796866140",
+            "time": 1796866134,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": -1,
+            "usd": 588.8046999012213,
+            "signature": "5aVBJcbWCKqzuhtMFFTKiJZgkDzk6DpoSGpRLEBhzmjXGLTAZjgP7Qn82hKcXQJFeo29Vf67HaYHgpQprWgWRfu",
+            "slot": 479614935,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614962_43CfKB1jsHoaWfhDPBwG1iXz59XS1D49t1tQD4kf4H1sx4CH4iaHRDGCnj5aTTEoBamArVbvDcAa3st3ABhVszeM_30_1796866142",
+            "time": 1796866139,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": 1,
+            "usd": 347.3710300911584,
+            "signature": "43CfKB1jsHoaWfhDPBwG1iXz59XS1D49t1tQD4kf4H1sx4CH4iaHRDGCnj5aTTEoBamArVbvDcAa3st3ABhVszeM",
+            "slot": 479614962,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614962_43CfKB1jsHoaWfhDPBwG1iXz59XS1D49t1tQD4kf4H1sx4CH4iaHRDGCnj5aTTEoBamArVbvDcAa3st3ABhVszeM_60_1796866142",
+            "time": 1796866139,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": -1,
+            "usd": 344.9333276564695,
+            "signature": "43CfKB1jsHoaWfhDPBwG1iXz59XS1D49t1tQD4kf4H1sx4CH4iaHRDGCnj5aTTEoBamArVbvDcAa3st3ABhVszeM",
+            "slot": 479614962,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614966_262M4EESSRdpFXKyjYniYzUZwce4TZ8z7uH1fqn9pj4auNVxkRnuXnZhRRzYvCLsrvAneNsFdbznmzFs7cL3Gh2V_30_1796866142",
+            "time": 1796866140,
+            "actor": "58wH8KSBp2ArsZR1kD64Q39th9vGhqfceKTTU1YP54RY",
+            "direction": 1,
+            "usd": 11.498322800102237,
+            "signature": "262M4EESSRdpFXKyjYniYzUZwce4TZ8z7uH1fqn9pj4auNVxkRnuXnZhRRzYvCLsrvAneNsFdbznmzFs7cL3Gh2V",
+            "slot": 479614966,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.07010674569245773,
+        "recency": -0.25
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "CRvV3eTUaCouHDvvrNYYAYPMpCboy3aKN2wV2FSKEf63",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.539097938228594,
+          0.040484185497154594,
+          1.0,
+          0.3,
+          1.0986122886681098,
+          0.0017105831582166328,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 690.6623743570531,
+        "future_usd": 0,
+        "threshold": 172.66559358926327,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614933_2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh_30_1796866137",
+            "time": 1796866133,
+            "actor": "CRvV3eTUaCouHDvvrNYYAYPMpCboy3aKN2wV2FSKEf63",
+            "direction": 1,
+            "usd": 345.92190489132105,
+            "signature": "2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh",
+            "slot": 479614933,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614933_2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh_60_1796866137",
+            "time": 1796866133,
+            "actor": "CRvV3eTUaCouHDvvrNYYAYPMpCboy3aKN2wV2FSKEf63",
+            "direction": -1,
+            "usd": 344.74046946573196,
+            "signature": "2zrMQACzu5Y5PJZvZPRDAxR37fvDwgHGMxX9WWUPjx1ovgd2L5NZuNp8STMQgZz7g9ByRAMuEwMX48dhpHeGEFLh",
+            "slot": 479614933,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.06255563714003987,
+        "recency": -0.3
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.6094379124341003,
+          7.5327725984187355,
+          0.10945325020301752,
+          0.0,
+          0.35,
+          1.0986122886681098,
+          0.00010066841372913005,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1867.2783146798358,
+        "future_usd": 1175.772326333322,
+        "threshold": 466.81957866995896,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614929_ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF_30_1796866138",
+            "time": 1796866132,
+            "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+            "direction": 1,
+            "usd": 344.890022152507,
+            "signature": "ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF",
+            "slot": 479614929,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614929_ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF_60_1796866138",
+            "time": 1796866132,
+            "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+            "direction": -1,
+            "usd": 344.74046946573196,
+            "signature": "ytpV4utJYzJwhd4SzbF5ozTxhLUCVLmN3rTCQk7UC1QzgRSHybLpQF2BZ9XeSh7pxjDXgnRpiTG4cFtAZHB98fF",
+            "slot": 479614929,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614932_2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ_30_1796866139",
+            "time": 1796866133,
+            "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+            "direction": 1,
+            "usd": 588.8431231603757,
+            "signature": "2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ",
+            "slot": 479614932,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614932_2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ_60_1796866139",
+            "time": 1796866133,
+            "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+            "direction": -1,
+            "usd": 588.8046999012212,
+            "signature": "2ccqNCNteExLmq2CpNMh5u9iWFYTYS5DLw3Yq14qEV8puSUN36s3gXK256SX9McWfsCakMxtaHAJJeHkPm8aSTzQ",
+            "slot": 479614932,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614946_4S2YKgzsLUN3NSZhT7jCU6bDzTNywv3q18WHvpejybMEnMoiZ2BQeEptYiVoHCHbqmUnvW4D7XWiTeot1W85fLxQ_30_1796866141",
+            "time": 1796866136,
+            "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+            "direction": 1,
+            "usd": 586.6388080761601,
+            "signature": "4S2YKgzsLUN3NSZhT7jCU6bDzTNywv3q18WHvpejybMEnMoiZ2BQeEptYiVoHCHbqmUnvW4D7XWiTeot1W85fLxQ",
+            "slot": 479614946,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614946_4S2YKgzsLUN3NSZhT7jCU6bDzTNywv3q18WHvpejybMEnMoiZ2BQeEptYiVoHCHbqmUnvW4D7XWiTeot1W85fLxQ_60_1796866141",
+            "time": 1796866136,
+            "actor": "M5mXFPJwJxCjWgxNCCoS2wKxJw1h4hXxjAixARUxhEK",
+            "direction": -1,
+            "usd": 589.133518257162,
+            "signature": "4S2YKgzsLUN3NSZhT7jCU6bDzTNywv3q18WHvpejybMEnMoiZ2BQeEptYiVoHCHbqmUnvW4D7XWiTeot1W85fLxQ",
+            "slot": 479614946,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.04364751970026746,
+        "recency": -0.35
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "4KZASj39MvDsCBRwaexKFfRccWVbBu8HvPKqWesQKRX8",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          0.6931471805599453,
+          2.5078040163094917,
+          0.0006610728518033527,
+          0.0,
+          0.45,
+          1.3862943611198906,
+          1.0,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 11.277938282383925,
+        "future_usd": 0,
+        "threshold": 25,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614929_5LbSnEEvDxsRPCjvinoj9YzxKYQaQwmjmbdNTnTZxjPLwWQVKoA3DnUa96Lp3sZfCxYMcCrLwq6ZBViGDvEJPyi6_30_1796866138",
+            "time": 1796866132,
+            "actor": "4KZASj39MvDsCBRwaexKFfRccWVbBu8HvPKqWesQKRX8",
+            "direction": 1,
+            "usd": 11.277938282383925,
+            "signature": "5LbSnEEvDxsRPCjvinoj9YzxKYQaQwmjmbdNTnTZxjPLwWQVKoA3DnUa96Lp3sZfCxYMcCrLwq6ZBViGDvEJPyi6",
+            "slot": 479614929,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.034279839822305515,
+        "recency": -0.45
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          7.073304846341071,
+          0.06911123966866224,
+          0.0,
+          0.525,
+          1.3862943611198906,
+          0.0012147231019343362,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1179.0414528080964,
+        "future_usd": 2326.9129302105057,
+        "threshold": 294.7603632020241,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614928_31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf_30_1796866140",
+            "time": 1796866132,
+            "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+            "direction": 1,
+            "usd": 590.2368308494804,
+            "signature": "31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf",
+            "slot": 479614928,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614928_31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf_60_1796866140",
+            "time": 1796866132,
+            "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+            "direction": -1,
+            "usd": 588.8046219586162,
+            "signature": "31WdDBxheTm3iw27DRicPyB7vQb2eAusL4smUxDzLsuuhQd51RsZyPCd4SnYwJ2caPGXr4RQzetSDZBAZfsesCaf",
+            "slot": 479614928,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614945_3dANSnMF41PYUGDbDYm5H9DBcFrmdbX3UDKfDHv1yyiDPjNM2v8PEevrd1NxpgW8RXAE3gG1JLoKnMjpFrtMdwBf_30_1796866141",
+            "time": 1796866136,
+            "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+            "direction": 1,
+            "usd": 346.9935175847826,
+            "signature": "3dANSnMF41PYUGDbDYm5H9DBcFrmdbX3UDKfDHv1yyiDPjNM2v8PEevrd1NxpgW8RXAE3gG1JLoKnMjpFrtMdwBf",
+            "slot": 479614945,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614945_3dANSnMF41PYUGDbDYm5H9DBcFrmdbX3UDKfDHv1yyiDPjNM2v8PEevrd1NxpgW8RXAE3gG1JLoKnMjpFrtMdwBf_60_1796866141",
+            "time": 1796866136,
+            "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+            "direction": -1,
+            "usd": 344.93309618165443,
+            "signature": "3dANSnMF41PYUGDbDYm5H9DBcFrmdbX3UDKfDHv1yyiDPjNM2v8PEevrd1NxpgW8RXAE3gG1JLoKnMjpFrtMdwBf",
+            "slot": 479614945,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614953_33jEfK2YV6v4sNPyZkX9jT8z1PoufUV87BwajNY8zWps9SguWfqwqSvnA2rGKjVRfRU2UnjiknDa1pUyJMnfRxxW_30_1796866143",
+            "time": 1796866137,
+            "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+            "direction": 1,
+            "usd": 346.94688862521,
+            "signature": "33jEfK2YV6v4sNPyZkX9jT8z1PoufUV87BwajNY8zWps9SguWfqwqSvnA2rGKjVRfRU2UnjiknDa1pUyJMnfRxxW",
+            "slot": 479614953,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614953_33jEfK2YV6v4sNPyZkX9jT8z1PoufUV87BwajNY8zWps9SguWfqwqSvnA2rGKjVRfRU2UnjiknDa1pUyJMnfRxxW_60_1796866143",
+            "time": 1796866137,
+            "actor": "3rTaywXuFiwyM7pzbMwgb3UsRpQLSYE1riDRCb2c2DBK",
+            "direction": -1,
+            "usd": 344.93332726258336,
+            "signature": "33jEfK2YV6v4sNPyZkX9jT8z1PoufUV87BwajNY8zWps9SguWfqwqSvnA2rGKjVRfRU2UnjiknDa1pUyJMnfRxxW",
+            "slot": 479614953,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.031913379936545985,
+        "recency": -0.525
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.53944740462344,
+          0.04049835631996147,
+          0.0,
+          0.475,
+          1.3862943611198906,
+          0.0020597205648118636,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 690.9041293536327,
+        "future_usd": 692.9056587112302,
+        "threshold": 172.72603233840817,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614928_67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ_30_1796866140",
+            "time": 1796866132,
+            "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+            "direction": 1,
+            "usd": 346.1635993985879,
+            "signature": "67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ",
+            "slot": 479614928,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614928_67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ_60_1796866140",
+            "time": 1796866132,
+            "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+            "direction": -1,
+            "usd": 344.7405299550448,
+            "signature": "67VZRo2Lk1Vcp8cc4ZtTaGTYis5sguFaARoWHbmKc1nyLKWdk8Q3XH9Sfno5EksL5MhT8fBjfRem8kwFwhquKVqZ",
+            "slot": 479614928,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614960_5PC6uxheNi6gGSR87RDWDyL9qcWjjtf7ByStdgCQcXdWWt6iCSfTnWxe9cBE7qyn7WbZ1e2yA3Vqj5U8oga7gFAg_30_1796866142",
+            "time": 1796866139,
+            "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+            "direction": 1,
+            "usd": 347.9723310547608,
+            "signature": "5PC6uxheNi6gGSR87RDWDyL9qcWjjtf7ByStdgCQcXdWWt6iCSfTnWxe9cBE7qyn7WbZ1e2yA3Vqj5U8oga7gFAg",
+            "slot": 479614960,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614960_5PC6uxheNi6gGSR87RDWDyL9qcWjjtf7ByStdgCQcXdWWt6iCSfTnWxe9cBE7qyn7WbZ1e2yA3Vqj5U8oga7gFAg_60_1796866142",
+            "time": 1796866139,
+            "actor": "4JfENavyTkdTuqSZUQEdBd4afv3yvygJZCMoyMcrKkYR",
+            "direction": -1,
+            "usd": 344.9333276564695,
+            "signature": "5PC6uxheNi6gGSR87RDWDyL9qcWjjtf7ByStdgCQcXdWWt6iCSfTnWxe9cBE7qyn7WbZ1e2yA3Vqj5U8oga7gFAg",
+            "slot": 479614960,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.031011970617934134,
+        "recency": -0.475
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "3qTWMEhox5cMt3Aev2Wday6Jp5a1hiDbUsGsuc9LZQE3",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          7.074275499628542,
+          0.06917841221226147,
+          0.0,
+          0.675,
+          1.791759469228055,
+          0.001809213869417751,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1180.1874200020543,
+        "future_usd": 0,
+        "threshold": 295.0468550005136,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614918_21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6_30_1796866136",
+            "time": 1796866130,
+            "actor": "3qTWMEhox5cMt3Aev2Wday6Jp5a1hiDbUsGsuc9LZQE3",
+            "direction": 1,
+            "usd": 591.1613157254172,
+            "signature": "21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6",
+            "slot": 479614918,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614918_21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6_60_1796866136",
+            "time": 1796866130,
+            "actor": "3qTWMEhox5cMt3Aev2Wday6Jp5a1hiDbUsGsuc9LZQE3",
+            "direction": -1,
+            "usd": 589.0261042766372,
+            "signature": "21HZRX9iMStN6zLeCWt4K1TUxSzFPhLDhUeamQkkTsCBz4cQSdTUji9bSB8mEuXSz5C12awBx1pnXZdWnfo392k6",
+            "slot": 479614918,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.02485208167618622,
+        "recency": -0.675
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "9WHsxjuyGtJKb367jzbMRTupbJazwbuTQuKTfQPmYzhJ",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.540494658617065,
+          0.04054085201968948,
+          0.0,
+          0.625,
+          1.791759469228055,
+          0.002899922891895066,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 691.6291082685765,
+        "future_usd": 0,
+        "threshold": 172.90727706714412,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614919_4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM_30_1796866139",
+            "time": 1796866130,
+            "actor": "9WHsxjuyGtJKb367jzbMRTupbJazwbuTQuKTfQPmYzhJ",
+            "direction": 1,
+            "usd": 346.81738967617275,
+            "signature": "4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM",
+            "slot": 479614919,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614919_4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM_60_1796866139",
+            "time": 1796866130,
+            "actor": "9WHsxjuyGtJKb367jzbMRTupbJazwbuTQuKTfQPmYzhJ",
+            "direction": -1,
+            "usd": 344.81171859240374,
+            "signature": "4CZoKRGviNXpfUy2hKhXgy2pT61TMZLDnJHfiQBjqwfg76tAeoxVkLXZ8sQVcEr1dXqwB1yyge1gqQaL5vRTgdTM",
+            "slot": 479614919,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.024150380034312587,
+        "recency": -0.625
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "F6mhLtD6nW24atf2oC1v2NqMgJiUTJ2VeovQ4ks56KZ",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          7.073522379770975,
+          0.06912628806141743,
+          0.0,
+          0.775,
+          1.9459101490553132,
+          0.0010565357122862774,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1179.298179195028,
+        "future_usd": 0,
+        "threshold": 294.824544798757,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614914_ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3_30_1796866136",
+            "time": 1796866129,
+            "actor": "F6mhLtD6nW24atf2oC1v2NqMgJiUTJ2VeovQ4ks56KZ",
+            "direction": 1,
+            "usd": 590.2720749183909,
+            "signature": "ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3",
+            "slot": 479614914,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614914_ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3_60_1796866136",
+            "time": 1796866129,
+            "actor": "F6mhLtD6nW24atf2oC1v2NqMgJiUTJ2VeovQ4ks56KZ",
+            "direction": -1,
+            "usd": 589.0261042766372,
+            "signature": "ciKFRs64ma6jJszLPRuCXeUfD1QhiSKMURQnSqeYtiDHmcPGrr6tfQPS12mR4e36NqNvA5Gm6fCXZQ1erndEyv3",
+            "slot": 479614914,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.021518149695646704,
+        "recency": -0.775
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.540880994099073,
+          0.04055654006514418,
+          0.0,
+          0.725,
+          1.9459101490553132,
+          0.003124583720705567,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 691.8967471648443,
+        "future_usd": 691.0671638306208,
+        "threshold": 172.97418679121108,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614915_5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc_30_1796866140",
+            "time": 1796866129,
+            "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+            "direction": 1,
+            "usd": 347.0293182387224,
+            "signature": "5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc",
+            "slot": 479614915,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614915_5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc_60_1796866140",
+            "time": 1796866129,
+            "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+            "direction": -1,
+            "usd": 344.867428926122,
+            "signature": "5sFZay2DquEREBUK2vtuipSaETvKcXYVNB82JGojWxW61UQPPmhfWu4phsaqQpm8bDKqJFJzdj57AwSCVTYcnSBc",
+            "slot": 479614915,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614960_3nSLaPRzLQUifeyJz7twSMvCk5dcJMWuMw6YT86BCkprzdNXPQSDADQRKcptWNCpSHJo4Ki2xEH5M1SXwSjQGdxz_30_1796866142",
+            "time": 1796866139,
+            "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+            "direction": 1,
+            "usd": 346.1338361741512,
+            "signature": "3nSLaPRzLQUifeyJz7twSMvCk5dcJMWuMw6YT86BCkprzdNXPQSDADQRKcptWNCpSHJo4Ki2xEH5M1SXwSjQGdxz",
+            "slot": 479614960,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614960_3nSLaPRzLQUifeyJz7twSMvCk5dcJMWuMw6YT86BCkprzdNXPQSDADQRKcptWNCpSHJo4Ki2xEH5M1SXwSjQGdxz_60_1796866142",
+            "time": 1796866139,
+            "actor": "Lfus7bFmAZMEfC12zQ9bA3kHkEMfLCKfohyJQseVcEC",
+            "direction": -1,
+            "usd": 344.9333276564695,
+            "signature": "3nSLaPRzLQUifeyJz7twSMvCk5dcJMWuMw6YT86BCkprzdNXPQSDADQRKcptWNCpSHJo4Ki2xEH5M1SXwSjQGdxz",
+            "slot": 479614960,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.020928400941688338,
+        "recency": -0.725
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.541656527546154,
+          0.04058805069468441,
+          0.0,
+          0.825,
+          2.0794415416798357,
+          0.0038912859096678237,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 692.4343201936329,
+        "future_usd": 690.2298395756859,
+        "threshold": 173.10858004840821,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614912_ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp_30_1796866138",
+            "time": 1796866128,
+            "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+            "direction": 1,
+            "usd": 347.5643900535864,
+            "signature": "ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp",
+            "slot": 479614912,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614912_ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp_60_1796866139",
+            "time": 1796866128,
+            "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+            "direction": -1,
+            "usd": 344.8699301400465,
+            "signature": "ZS4zSJu7qDq2zVFCnWH7dUvijTbsjZPcZX3eoj1kvrUv8TN7L48Kd7EBwNpeA91VLoayzANaNVEp96NJVHptVMp",
+            "slot": 479614912,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614949_4jaZ7DrttquncS966LhDFhnfYyf2jxMqJnGzoWCc92CzzN9EPhsZqRnzVh13G4K9JQ4VMSgH63bq189nWcH88TtJ_30_1796866141",
+            "time": 1796866137,
+            "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+            "direction": 1,
+            "usd": 345.2967433940315,
+            "signature": "4jaZ7DrttquncS966LhDFhnfYyf2jxMqJnGzoWCc92CzzN9EPhsZqRnzVh13G4K9JQ4VMSgH63bq189nWcH88TtJ",
+            "slot": 479614949,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614949_4jaZ7DrttquncS966LhDFhnfYyf2jxMqJnGzoWCc92CzzN9EPhsZqRnzVh13G4K9JQ4VMSgH63bq189nWcH88TtJ_60_1796866141",
+            "time": 1796866137,
+            "actor": "J14px7u3f5LeA7zULNCTP33FMSFAVNVaMrAympooAZbj",
+            "direction": -1,
+            "usd": 344.93309618165443,
+            "signature": "4jaZ7DrttquncS966LhDFhnfYyf2jxMqJnGzoWCc92CzzN9EPhsZqRnzVh13G4K9JQ4VMSgH63bq189nWcH88TtJ",
+            "slot": 479614949,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.018217215597697612,
+        "recency": -0.825
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          7.074338563064964,
+          0.06918277867489799,
+          0.0,
+          0.95,
+          2.1972245773362196,
+          0.0018722145591160862,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 1180.2619120886566,
+        "future_usd": 1179.0489373280598,
+        "threshold": 295.06547802216414,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "solana_479614908_5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf_30_1796866136",
+            "time": 1796866127,
+            "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+            "direction": 1,
+            "usd": 591.2358078120196,
+            "signature": "5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf",
+            "slot": 479614908,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614908_5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf_60_1796866136",
+            "time": 1796866127,
+            "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+            "direction": -1,
+            "usd": 589.026104276637,
+            "signature": "5iewM7Qwvfe9AH3NrTqbU2Xo54sNr5NeA2qxrGA7QUgcX3cZQAobeaaT5fC8nsx546fB4KAbivMNGaU1nhacSSFf",
+            "slot": 479614908,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [
+          {
+            "id": "solana_479614951_2kmGi2pYJhX8Wq8zahqrktd4RQSU5vA7Pgfvojx1qHKCfBHuoHWZdrmX1GYWfi1NSNNeHEfAoFw4J1tQQpo2tjPY_30_1796866141",
+            "time": 1796866137,
+            "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+            "direction": 1,
+            "usd": 589.9154190708978,
+            "signature": "2kmGi2pYJhX8Wq8zahqrktd4RQSU5vA7Pgfvojx1qHKCfBHuoHWZdrmX1GYWfi1NSNNeHEfAoFw4J1tQQpo2tjPY",
+            "slot": 479614951,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614951_2kmGi2pYJhX8Wq8zahqrktd4RQSU5vA7Pgfvojx1qHKCfBHuoHWZdrmX1GYWfi1NSNNeHEfAoFw4J1tQQpo2tjPY_60_1796866141",
+            "time": 1796866137,
+            "actor": "3ExiwcHYSR64Az5wxUgdEVjpqbaFtLdoDeuLHqKwFnm9",
+            "direction": -1,
+            "usd": 589.1335182571621,
+            "signature": "2kmGi2pYJhX8Wq8zahqrktd4RQSU5vA7Pgfvojx1qHKCfBHuoHWZdrmX1GYWfi1NSNNeHEfAoFw4J1tQQpo2tjPY",
+            "slot": 479614951,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.01680555734306271,
+        "recency": -0.95
+      },
+      {
+        "market": "Spot",
+        "tape": "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+        "name": "STRN / SOL",
+        "role": "reported sender",
+        "actor": "5ws4u14N2Yn1WSmpSYAjDyM2zFiFVPUwkz2LDchu4fhS",
+        "cut": 1796866135,
+        "end": 1796866140,
+        "vector": [
+          1.0986122886681098,
+          6.5417467090241,
+          0.04059171643649078,
+          0.0,
+          0.9,
+          2.0794415416798357,
+          0.003980445040189959,
+          2.1972245773362196,
+          1,
+          0,
+          0
+        ],
+        "recent_usd": 692.4968579453173,
+        "future_usd": 0,
+        "threshold": 173.12421448632932,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "solana_479614910_2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA_30_1796866136",
+            "time": 1796866128,
+            "actor": "5ws4u14N2Yn1WSmpSYAjDyM2zFiFVPUwkz2LDchu4fhS",
+            "direction": 1,
+            "usd": 347.6266518144364,
+            "signature": "2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA",
+            "slot": 479614910,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          },
+          {
+            "id": "solana_479614910_2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA_60_1796866136",
+            "time": 1796866128,
+            "actor": "5ws4u14N2Yn1WSmpSYAjDyM2zFiFVPUwkz2LDchu4fhS",
+            "direction": -1,
+            "usd": 344.87020613088083,
+            "signature": "2UF24KXKfMyzTpjacb7Gt79jmLbQuPZx4qmGJt37it16kHi8aQ3P1cJp13N2gjD512ddV6ZLt64R4Rk5VBvoeFDA",
+            "slot": 479614910,
+            "instrument": "BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/trades",
+        "score": 0.016760405284447506,
+        "recency": -0.9
+      }
+    ],
+    "benchmark": {
+      "start": 1796862300,
+      "end": 1796865900,
+      "token_usd": [
+        0.0004187547214042566,
+        0.00034878606411515363
+      ],
+      "sol_usd": [
+        61.97089129064317,
+        61.06386009089067
+      ],
+      "token_return_usd": -0.1670874469294802,
+      "sol_return_usd": -0.014636407204449142,
+      "token_return_sol": -0.15471551906288317,
+      "symbol": "STRN",
+      "sol_source": "https://api.coingecko.com/api/v3/coins/solana/market_chart/range?vs_currency=usd&from=1796860735&to=1796866135",
+      "pool_source": "https://api.geckoterminal.com/api/v2/networks/solana/pools/2rL51cFwMgqjdxGnkRkkznu3W6McDu1Vmr6dDhCGqmZ9/ohlcv/minute?aggregate=1&before_timestamp=1796866079&limit=90&currency=usd&token=base",
+      "retrieved_at": "2026-12-10T07:51:12+00:00"
+    }
+  },
+  {
+    "market": "Perps",
+    "name": "BTC-PERP",
+    "cut": 1796416349,
+    "end": 1796424739,
+    "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+    "tape": "perps:BTC-PERP",
+    "future_count": 24,
+    "history_count": 40,
+    "history": [
+      {
+        "id": "5r6psccH1d7jqWDHQft1UyfgWHfGgWCxoDPwH3zwGR3EEp2CpkSc5BcttxBG5E8ivF3rhzNpemXu2aw1x5yGvznW:3351:2",
+        "time": 1796299847,
+        "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+        "direction": -1,
+        "usd": 509.401851,
+        "signature": "5r6psccH1d7jqWDHQft1UyfgWHfGgWCxoDPwH3zwGR3EEp2CpkSc5BcttxBG5E8ivF3rhzNpemXu2aw1x5yGvznW",
+        "slot": 476965973,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "64MqSPmXLB7CUDqnUZfeKTaaYTJmkhwiQsypwq3vYkLRa4XBFAZyEGTrBhwYoU46Rfo8hrGYHw91Fen1pf1mhDsC:3352:2",
+        "time": 1796299880,
+        "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+        "direction": -1,
+        "usd": 465.011447,
+        "signature": "64MqSPmXLB7CUDqnUZfeKTaaYTJmkhwiQsypwq3vYkLRa4XBFAZyEGTrBhwYoU46Rfo8hrGYHw91Fen1pf1mhDsC",
+        "slot": 476966124,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "29g8EacrVZUEF5VacMxmDcLVVHRc35WhpKNJTDnZYmTS2D15aZY25ZcXDHP5g41xMoh3fNNXcZbP6mcEN6vWCgYS:3353:0",
+        "time": 1796300247,
+        "actor": "siWnCBarAmW2Rz7MXpXqhgAxvQurrhnb1KEBgtLunVd",
+        "direction": -1,
+        "usd": 363.893911,
+        "signature": "29g8EacrVZUEF5VacMxmDcLVVHRc35WhpKNJTDnZYmTS2D15aZY25ZcXDHP5g41xMoh3fNNXcZbP6mcEN6vWCgYS",
+        "slot": 476967832,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "3bsK4u9ih9uuD84r6h8Ck7wucgmwYtkzxowLaetQ5dxxpXJ1K3YA8KvB1GY4hit366ipjnSVfqq9i9PKpsU6jDRb:3354:0",
+        "time": 1796305513,
+        "actor": "nepwMRnYubB4pp1MjTp21spAZfTBvt1yDXCL5hf44in",
+        "direction": -1,
+        "usd": 1607.855016,
+        "signature": "3bsK4u9ih9uuD84r6h8Ck7wucgmwYtkzxowLaetQ5dxxpXJ1K3YA8KvB1GY4hit366ipjnSVfqq9i9PKpsU6jDRb",
+        "slot": 476992397,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "2YnmkoqAkaSSdoD5Cx4n4CqEZpqhhVB7jyXVeMqD3pfZuK6Fdz2QmYcy8Wmbt5HRE4iTqMrLidfnGbnXrjuNUhnn:3355:1",
+        "time": 1796306416,
+        "actor": "nepwMRnYubB4pp1MjTp21spAZfTBvt1yDXCL5hf44in",
+        "direction": -1,
+        "usd": 1619.272328,
+        "signature": "2YnmkoqAkaSSdoD5Cx4n4CqEZpqhhVB7jyXVeMqD3pfZuK6Fdz2QmYcy8Wmbt5HRE4iTqMrLidfnGbnXrjuNUhnn",
+        "slot": 476996621,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "3ASex56KGkEcFMWpLWcVAHkCjJUpUL6SVVBiwDixyBV8J978LVgK6rdQXqKLShC6bxJ7XRXmaMR3mDW9wqjFk5MV:3356:0",
+        "time": 1796306552,
+        "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+        "direction": 1,
+        "usd": 10.53274,
+        "signature": "3ASex56KGkEcFMWpLWcVAHkCjJUpUL6SVVBiwDixyBV8J978LVgK6rdQXqKLShC6bxJ7XRXmaMR3mDW9wqjFk5MV",
+        "slot": 476997251,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "4d76mo1eUU13aKzwoqyZeng8H1fVykmH1Be7H8RnzBgs7ZuzZzRtxCeKSbQWhZ9Lr25LDiQ4mq2EDEnCbDqavGxe:3357:1",
+        "time": 1796307494,
+        "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+        "direction": -1,
+        "usd": 10.554952,
+        "signature": "4d76mo1eUU13aKzwoqyZeng8H1fVykmH1Be7H8RnzBgs7ZuzZzRtxCeKSbQWhZ9Lr25LDiQ4mq2EDEnCbDqavGxe",
+        "slot": 477001617,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "64vbWpoFn9EppMBa3LZDN2brGjSGiQ5QuoWQtD76F1XYf7iXbFs9KCyJAPXhmhT68EtwxN64mtpeUcTgSuLo2DJF:3358:0",
+        "time": 1796310516,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": -1,
+        "usd": 10.494317,
+        "signature": "64vbWpoFn9EppMBa3LZDN2brGjSGiQ5QuoWQtD76F1XYf7iXbFs9KCyJAPXhmhT68EtwxN64mtpeUcTgSuLo2DJF",
+        "slot": 477015710,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "qB2sNmFWaub47MvbM7uzrHkUF9sjiCnEnNLeUxb4G2yAgm34JjZB3FQrYbHX8QARF9DXBHa6HktpeqSPoJsN7MR:3359:0",
+        "time": 1796311119,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": 1,
+        "usd": 10.73126,
+        "signature": "qB2sNmFWaub47MvbM7uzrHkUF9sjiCnEnNLeUxb4G2yAgm34JjZB3FQrYbHX8QARF9DXBHa6HktpeqSPoJsN7MR",
+        "slot": 477018517,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5YuQtKeZr6YTtczPWV9JVDhSUJ1F7YRY8qEZXey9geEhBz2iCo2RZXJijrCcjhKmEbCQ2XwzPwqYwHxaVQ8wjUUH:3361:0",
+        "time": 1796315796,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": -1,
+        "usd": 10.787257,
+        "signature": "5YuQtKeZr6YTtczPWV9JVDhSUJ1F7YRY8qEZXey9geEhBz2iCo2RZXJijrCcjhKmEbCQ2XwzPwqYwHxaVQ8wjUUH",
+        "slot": 477040286,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "EVm4VZfuVc9mUKkvy6xCKymx73KhsffBvVzzhGYPpmnj1k6NWdYhM2481WCxGzZtK5oozwziLK769UFhSvPGB3U:3362:0",
+        "time": 1796322360,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": 1,
+        "usd": 10.42182,
+        "signature": "EVm4VZfuVc9mUKkvy6xCKymx73KhsffBvVzzhGYPpmnj1k6NWdYhM2481WCxGzZtK5oozwziLK769UFhSvPGB3U",
+        "slot": 477070872,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "4ZAg2WjoW8jxDwcetsRrTRvs4STvb2AqZQn4EttJKszXHMhXVJsSCWBSy7mCDSWyJ4dJRL1RM7H2huWhjGqrCg5Q:3363:0",
+        "time": 1796323478,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": -1,
+        "usd": 15.62364,
+        "signature": "4ZAg2WjoW8jxDwcetsRrTRvs4STvb2AqZQn4EttJKszXHMhXVJsSCWBSy7mCDSWyJ4dJRL1RM7H2huWhjGqrCg5Q",
+        "slot": 477076117,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "GVozmPKqhVorb6jFipPs5meVGcrRECFyxvRBQQCYAnWMnf6vD88fdgnbEDGWF8ieuGjp6SHRzMapNtW6FrSd7LK:3364:0",
+        "time": 1796324879,
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "direction": 1,
+        "usd": 1023.7302,
+        "signature": "GVozmPKqhVorb6jFipPs5meVGcrRECFyxvRBQQCYAnWMnf6vD88fdgnbEDGWF8ieuGjp6SHRzMapNtW6FrSd7LK",
+        "slot": 477082645,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "2oEJYDszZwpkRXuCzvRU6vPdVgkg1URNajPMUHpgopEYUGveAqeaHSMphce1aHYdABbcmSh4SjrrrDF7HJPh23mY:3365:0",
+        "time": 1796325017,
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "direction": 1,
+        "usd": 1034.906,
+        "signature": "2oEJYDszZwpkRXuCzvRU6vPdVgkg1URNajPMUHpgopEYUGveAqeaHSMphce1aHYdABbcmSh4SjrrrDF7HJPh23mY",
+        "slot": 477083289,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP:3366:0",
+        "time": 1796327251,
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "direction": 1,
+        "usd": 2930.6244,
+        "signature": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP",
+        "slot": 477093689,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP:3367:1",
+        "time": 1796327251,
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "direction": 1,
+        "usd": 165.105679,
+        "signature": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP",
+        "slot": 477093689,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "Bu6d8HpA9imPZkFLZPBDfcjef6k4nduRKY7VSRV6HXdmKjvLAjmjFRuHTAb7KJPaLnuLSLphQnXAcz4Px6wTPtS:3369:1",
+        "time": 1796328631,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": 1,
+        "usd": 15.644495,
+        "signature": "Bu6d8HpA9imPZkFLZPBDfcjef6k4nduRKY7VSRV6HXdmKjvLAjmjFRuHTAb7KJPaLnuLSLphQnXAcz4Px6wTPtS",
+        "slot": 477100121,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "4hziEAa9kNhfKpHCqTwhKRxLmddid5M6DBYxUtdL95g1poetQPMvLLca5XAwiiENkWUg1cD7GPUdVnbXL2EUR9Gs:3370:0",
+        "time": 1796331468,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": -1,
+        "usd": 10.4862,
+        "signature": "4hziEAa9kNhfKpHCqTwhKRxLmddid5M6DBYxUtdL95g1poetQPMvLLca5XAwiiENkWUg1cD7GPUdVnbXL2EUR9Gs",
+        "slot": 477113309,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "vakGx1Mg2ZYPXWrEGgd69TK1DmBfwcDvQNax8Vvsq4d9A5RHMraHwcaSE6SqPqCebj7Qjh6XjepUNNSaEuZM8Mj:3371:0",
+        "time": 1796332695,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": 1,
+        "usd": 10.526089,
+        "signature": "vakGx1Mg2ZYPXWrEGgd69TK1DmBfwcDvQNax8Vvsq4d9A5RHMraHwcaSE6SqPqCebj7Qjh6XjepUNNSaEuZM8Mj",
+        "slot": 477119007,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "WnE21ZgAniPmGCyDPC56xLfCUypuNBEiWnShEwgYtErDTiLJDedZgpg39ZUSdpZkMkupxDivahqoAsTvsvfqEUF:3375:0",
+        "time": 1796360174,
+        "actor": "48bCa1vEDeeGnBHi6FS1T9ZnMCy1AbV7J66QmdAqB3ct",
+        "direction": 1,
+        "usd": 3071.65186,
+        "signature": "WnE21ZgAniPmGCyDPC56xLfCUypuNBEiWnShEwgYtErDTiLJDedZgpg39ZUSdpZkMkupxDivahqoAsTvsvfqEUF",
+        "slot": 477247285,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "3QCxqctU2EQBZj86dJqR8irx5KXzu4BYDDvAQJqgmeupW6ona7KGZHh5Dfqig9XmFR5db974T2UX9Gv8cV2ggQPk:3376:0",
+        "time": 1796361791,
+        "actor": "1qMufhnLttFzRvCqQC3kfHXJnL3Vj5EvV6Retzg3fro",
+        "direction": 1,
+        "usd": 1813.566041,
+        "signature": "3QCxqctU2EQBZj86dJqR8irx5KXzu4BYDDvAQJqgmeupW6ona7KGZHh5Dfqig9XmFR5db974T2UX9Gv8cV2ggQPk",
+        "slot": 477254818,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "A6ZH5xisHnm8Nra5QUa4Gh6PJcM1LEJmMg6xt26hYFEBMTgjq69FLhZYkuFWc5AjSudZB1nHuZeRnnYVystuQ6M:3378:0",
+        "time": 1796391073,
+        "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+        "direction": 1,
+        "usd": 26.211651,
+        "signature": "A6ZH5xisHnm8Nra5QUa4Gh6PJcM1LEJmMg6xt26hYFEBMTgjq69FLhZYkuFWc5AjSudZB1nHuZeRnnYVystuQ6M",
+        "slot": 477391486,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "33ohGkiep6Q8U4fV4Tauzx7uPVyKLuBFxQ9FNABAAw5uDc1Fap27bY4DQMuSzyf3SwM5MV98ZeA1D7KUfdrXRSKp:3379:3",
+        "time": 1796392826,
+        "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+        "direction": -1,
+        "usd": 25.851326,
+        "signature": "33ohGkiep6Q8U4fV4Tauzx7uPVyKLuBFxQ9FNABAAw5uDc1Fap27bY4DQMuSzyf3SwM5MV98ZeA1D7KUfdrXRSKp",
+        "slot": 477399625,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5it7c5JVmXigM8cBDuYSmNn8t6ynt2aZm2P9qoFZj1DBk4rX6xiwf7JuNdBdQv7vdpsFezVETEugX8vfHhV7o52i:3380:0",
+        "time": 1796397336,
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "direction": 1,
+        "usd": 508.781111,
+        "signature": "5it7c5JVmXigM8cBDuYSmNn8t6ynt2aZm2P9qoFZj1DBk4rX6xiwf7JuNdBdQv7vdpsFezVETEugX8vfHhV7o52i",
+        "slot": 477420661,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5wAv72fenbhBRW6KKVzhcscMkdUXbK7krRRLEva4fdWKSMAdarmFae8aLJhwi7taeuz1p9vJGYagEjRFVnYViPKJ:3382:0",
+        "time": 1796398241,
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "direction": 1,
+        "usd": 506.981893,
+        "signature": "5wAv72fenbhBRW6KKVzhcscMkdUXbK7krRRLEva4fdWKSMAdarmFae8aLJhwi7taeuz1p9vJGYagEjRFVnYViPKJ",
+        "slot": 477424859,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5vmzwCZ4iymT6wxk7MoeeYM9cseYxdXkf8NQjUiawrEg3S16pn44SU5sob1XQiBrN8uNVwE1x5TJ3yinYWULT39E:3384:0",
+        "time": 1796406006,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": -1,
+        "usd": 15.050282,
+        "signature": "5vmzwCZ4iymT6wxk7MoeeYM9cseYxdXkf8NQjUiawrEg3S16pn44SU5sob1XQiBrN8uNVwE1x5TJ3yinYWULT39E",
+        "slot": 477461040,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5SaEevBAR1UCviEwf4aPBK4ogbtXBs9Pvu6R7R4Q7LRx7dP1V8YZi41inJ6JYQ887WJDmLGrbtU1pKM2V3xpH9W3:3385:2",
+        "time": 1796407270,
+        "actor": "HrthpV8Uq8yci7J7QGdRggUm5ofigdqWQjWjt2QLd4iT",
+        "direction": -1,
+        "usd": 287.978915,
+        "signature": "5SaEevBAR1UCviEwf4aPBK4ogbtXBs9Pvu6R7R4Q7LRx7dP1V8YZi41inJ6JYQ887WJDmLGrbtU1pKM2V3xpH9W3",
+        "slot": 477466944,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "3vShRT9sKQJYDCMha4sosKhCspZYBQogyd7R8pnPPvkwHKotuscmsfbXsRiBunXdEV7PrhQD8tZpLM7QggMidJMf:3386:0",
+        "time": 1796411315,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": 1,
+        "usd": 14.810254,
+        "signature": "3vShRT9sKQJYDCMha4sosKhCspZYBQogyd7R8pnPPvkwHKotuscmsfbXsRiBunXdEV7PrhQD8tZpLM7QggMidJMf",
+        "slot": 477485813,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5ZQxVuxPN1A3ANwSkMwBa7Ucy9ZhA62P7tWSiUPgSbUqu7JAXaaAzv7bMtcYSqVZCJHyyQDBFNTj3N1VN5f1Trh:3387:2",
+        "time": 1796414559,
+        "actor": "HrthpV8Uq8yci7J7QGdRggUm5ofigdqWQjWjt2QLd4iT",
+        "direction": -1,
+        "usd": 169.928064,
+        "signature": "5ZQxVuxPN1A3ANwSkMwBa7Ucy9ZhA62P7tWSiUPgSbUqu7JAXaaAzv7bMtcYSqVZCJHyyQDBFNTj3N1VN5f1Trh",
+        "slot": 477500851,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "apd4cxM3LJzE2FotYBRoJ58ReoqCmaP6MJJxcBT8BCF7cZyfE58mV6fhRpT1bGsTz39AXiEGj3hYsdKv1aHK8U5:3388:5",
+        "time": 1796414559,
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "direction": -1,
+        "usd": 737.973308,
+        "signature": "apd4cxM3LJzE2FotYBRoJ58ReoqCmaP6MJJxcBT8BCF7cZyfE58mV6fhRpT1bGsTz39AXiEGj3hYsdKv1aHK8U5",
+        "slot": 477500853,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "4icnGjdqRwn4RBfUgU9C9dbBtXNU7gxFaQ6krtoGbmoi4WonLrq64vpe17RmYuZ4vZgstYKRdtQVzQvFgPmWKSBg:3389:2",
+        "time": 1796414562,
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "direction": -1,
+        "usd": 9.713898,
+        "signature": "4icnGjdqRwn4RBfUgU9C9dbBtXNU7gxFaQ6krtoGbmoi4WonLrq64vpe17RmYuZ4vZgstYKRdtQVzQvFgPmWKSBg",
+        "slot": 477500868,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "65swQpn8fqGjr7gsSGYY5S7Cn5qhiMkziEPAsoEE6gCzWaMzkWJSfZsij6Fv3KCWb9hM4PuSPgdTX61f9fqfgPqR:3390:2",
+        "time": 1796414574,
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "direction": -1,
+        "usd": 4333.662898,
+        "signature": "65swQpn8fqGjr7gsSGYY5S7Cn5qhiMkziEPAsoEE6gCzWaMzkWJSfZsij6Fv3KCWb9hM4PuSPgdTX61f9fqfgPqR",
+        "slot": 477500922,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "2rigw6wGsbwS8xn16eX5ZbXqudieVzqzgoeLWyVtH3mK4wZiuLmLDo8MHhtsY4RuGbCSNNYsmVo1oooVnsmtcNgF:3391:0",
+        "time": 1796414588,
+        "actor": "6HWdTaF1exzTKRSaXYcUFwbkBuS7JjUGAVZswkw4F8Xb",
+        "direction": -1,
+        "usd": 9.675221,
+        "signature": "2rigw6wGsbwS8xn16eX5ZbXqudieVzqzgoeLWyVtH3mK4wZiuLmLDo8MHhtsY4RuGbCSNNYsmVo1oooVnsmtcNgF",
+        "slot": 477500986,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "tZUskGYHrcjbK66KjPhgf99d3BBZ4xQrvX33g1EoCbqg6odVEjJCexRnrgSX2GHGgRz2bkHn8cCK5dHfr2wXJWW:3392:0",
+        "time": 1796414620,
+        "actor": "EE24ugjhwhELuV3kaCmdy4yqHFxSAScVVRJHtM9yznEp",
+        "direction": -1,
+        "usd": 4315.882346,
+        "signature": "tZUskGYHrcjbK66KjPhgf99d3BBZ4xQrvX33g1EoCbqg6odVEjJCexRnrgSX2GHGgRz2bkHn8cCK5dHfr2wXJWW",
+        "slot": 477501137,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5Lb548cp8pgJPU6eedSH5rRfH4MPYSNkKYe8zbDmjRJRmiXpeDrR5Ys1PzmhcQQF4vZLQqmbQSh68JjHYHwk8oxE:3393:0",
+        "time": 1796415636,
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "direction": -1,
+        "usd": 14.419071,
+        "signature": "5Lb548cp8pgJPU6eedSH5rRfH4MPYSNkKYe8zbDmjRJRmiXpeDrR5Ys1PzmhcQQF4vZLQqmbQSh68JjHYHwk8oxE",
+        "slot": 477505880,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "2TCNU385hyPQLJHA9aiftCXFHAw617zLa6RgBx6xzUQxB894X9zjuD4rE3Z13QxCmiCX3epeP94SnLrn7b8LGCAF:3394:2",
+        "time": 1796416301,
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "direction": -1,
+        "usd": 680.424039,
+        "signature": "2TCNU385hyPQLJHA9aiftCXFHAw617zLa6RgBx6xzUQxB894X9zjuD4rE3Z13QxCmiCX3epeP94SnLrn7b8LGCAF",
+        "slot": 477508978,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5SYQh4Jx2yVNBqEmwpA3DvDY2Hm5PVa1uAUEqE13SiG6HjJmuuEAApYCuWpdtHDLDG4psJR7UuRfyCkxZBfR9duu:3395:2",
+        "time": 1796416304,
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "direction": -1,
+        "usd": 9.506705,
+        "signature": "5SYQh4Jx2yVNBqEmwpA3DvDY2Hm5PVa1uAUEqE13SiG6HjJmuuEAApYCuWpdtHDLDG4psJR7UuRfyCkxZBfR9duu",
+        "slot": 477508990,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "2g8o3CUrU9oHeSfVfBet9nUP4UFwEGZ5gbG8DHQ8DXriFnF2FbFYtL5e1K26yDeXYKQPJPqzr3isy9DjNvac88BX:3396:2",
+        "time": 1796416309,
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "direction": -1,
+        "usd": 3835.747441,
+        "signature": "2g8o3CUrU9oHeSfVfBet9nUP4UFwEGZ5gbG8DHQ8DXriFnF2FbFYtL5e1K26yDeXYKQPJPqzr3isy9DjNvac88BX",
+        "slot": 477509015,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "Vif2cN6Bb1Pu9C4cLe4eTYiCCgZnLheWt2sHG9orebB6Hp5AbnMm1SiUMzYjmuiFSrizvCgBiv6tLaxg53KDAXs:3397:0",
+        "time": 1796416329,
+        "actor": "6HWdTaF1exzTKRSaXYcUFwbkBuS7JjUGAVZswkw4F8Xb",
+        "direction": -1,
+        "usd": 9.470827,
+        "signature": "Vif2cN6Bb1Pu9C4cLe4eTYiCCgZnLheWt2sHG9orebB6Hp5AbnMm1SiUMzYjmuiFSrizvCgBiv6tLaxg53KDAXs",
+        "slot": 477509108,
+        "instrument": "BTC-PERP"
+      },
+      {
+        "id": "5GtMwmcz9ardVfKGeM8iBU4NXZqZjvr6Tq9QJxbEmQSeB4ZnT7fA2qHCPCYgamGEPoq55RezHnShtBroBrhmHbDF:3398:0",
+        "time": 1796416349,
+        "actor": "EE24ugjhwhELuV3kaCmdy4yqHFxSAScVVRJHtM9yznEp",
+        "direction": -1,
+        "usd": 3844.925083,
+        "signature": "5GtMwmcz9ardVfKGeM8iBU4NXZqZjvr6Tq9QJxbEmQSeB4ZnT7fA2qHCPCYgamGEPoq55RezHnShtBroBrhmHbDF",
+        "slot": 477509198,
+        "instrument": "BTC-PERP"
+      }
+    ],
+    "brief": {
+      "question": "Does the taker-flow imbalance survive removing the largest subaccount?",
+      "finding": "Flow across 12 taker subaccounts was $11,769.36 net short-directed. Excluding the largest taker by turnover leaves $2,162.34 net short-directed.",
+      "follow_up": "Compare position size before and after the fills to tell opening trades from closures. Liquidations require their own protocol records.",
+      "figures": {
+        "net_long_usd": -11769.36485,
+        "top_subaccount": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "top_turnover_usd": 9607.028289,
+        "other_net_long_usd": -2162.336561,
+        "subaccounts": 12
+      }
+    },
+    "candidates": [
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "EE24ugjhwhELuV3kaCmdy4yqHFxSAScVVRJHtM9yznEp",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.0986122886681098,
+          9.007220922082908,
+          0.23947565971581067,
+          1.0,
+          0.0,
+          0.0,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 8160.807429,
+        "future_usd": 0,
+        "threshold": 2040.20185725,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "tZUskGYHrcjbK66KjPhgf99d3BBZ4xQrvX33g1EoCbqg6odVEjJCexRnrgSX2GHGgRz2bkHn8cCK5dHfr2wXJWW:3392:0",
+            "time": 1796414620,
+            "actor": "EE24ugjhwhELuV3kaCmdy4yqHFxSAScVVRJHtM9yznEp",
+            "direction": -1,
+            "usd": 4315.882346,
+            "signature": "tZUskGYHrcjbK66KjPhgf99d3BBZ4xQrvX33g1EoCbqg6odVEjJCexRnrgSX2GHGgRz2bkHn8cCK5dHfr2wXJWW",
+            "slot": 477501137,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5GtMwmcz9ardVfKGeM8iBU4NXZqZjvr6Tq9QJxbEmQSeB4ZnT7fA2qHCPCYgamGEPoq55RezHnShtBroBrhmHbDF:3398:0",
+            "time": 1796416349,
+            "actor": "EE24ugjhwhELuV3kaCmdy4yqHFxSAScVVRJHtM9yznEp",
+            "direction": -1,
+            "usd": 3844.925083,
+            "signature": "5GtMwmcz9ardVfKGeM8iBU4NXZqZjvr6Tq9QJxbEmQSeB4ZnT7fA2qHCPCYgamGEPoq55RezHnShtBroBrhmHbDF",
+            "slot": 477509198,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.8512687041620468,
+        "recency": -0.0
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.9459101490553132,
+          9.17035430807272,
+          0.2819144376867921,
+          1.0,
+          0.05,
+          3.713572066704308,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 9607.028289,
+        "future_usd": 0,
+        "threshold": 2401.75707225,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "65swQpn8fqGjr7gsSGYY5S7Cn5qhiMkziEPAsoEE6gCzWaMzkWJSfZsij6Fv3KCWb9hM4PuSPgdTX61f9fqfgPqR:3390:2",
+            "time": 1796414574,
+            "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+            "direction": -1,
+            "usd": 4333.662898,
+            "signature": "65swQpn8fqGjr7gsSGYY5S7Cn5qhiMkziEPAsoEE6gCzWaMzkWJSfZsij6Fv3KCWb9hM4PuSPgdTX61f9fqfgPqR",
+            "slot": 477500922,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "2TCNU385hyPQLJHA9aiftCXFHAw617zLa6RgBx6xzUQxB894X9zjuD4rE3Z13QxCmiCX3epeP94SnLrn7b8LGCAF:3394:2",
+            "time": 1796416301,
+            "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+            "direction": -1,
+            "usd": 680.424039,
+            "signature": "2TCNU385hyPQLJHA9aiftCXFHAw617zLa6RgBx6xzUQxB894X9zjuD4rE3Z13QxCmiCX3epeP94SnLrn7b8LGCAF",
+            "slot": 477508978,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5SYQh4Jx2yVNBqEmwpA3DvDY2Hm5PVa1uAUEqE13SiG6HjJmuuEAApYCuWpdtHDLDG4psJR7UuRfyCkxZBfR9duu:3395:2",
+            "time": 1796416304,
+            "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+            "direction": -1,
+            "usd": 9.506705,
+            "signature": "5SYQh4Jx2yVNBqEmwpA3DvDY2Hm5PVa1uAUEqE13SiG6HjJmuuEAApYCuWpdtHDLDG4psJR7UuRfyCkxZBfR9duu",
+            "slot": 477508990,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "2g8o3CUrU9oHeSfVfBet9nUP4UFwEGZ5gbG8DHQ8DXriFnF2FbFYtL5e1K26yDeXYKQPJPqzr3isy9DjNvac88BX:3396:2",
+            "time": 1796416309,
+            "actor": "BFGPxsMTpHBayBRPEPQWQi13mLmUexEfFubpS4azzzWo",
+            "direction": -1,
+            "usd": 3835.747441,
+            "signature": "2g8o3CUrU9oHeSfVfBet9nUP4UFwEGZ5gbG8DHQ8DXriFnF2FbFYtL5e1K26yDeXYKQPJPqzr3isy9DjNvac88BX",
+            "slot": 477509015,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.7086238021841967,
+        "recency": -0.05
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.9459101490553132,
+          8.727637128190743,
+          0.18105999846627024,
+          0.0,
+          0.375,
+          9.804164331241342,
+          1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 6170.129283,
+        "future_usd": 0,
+        "threshold": 1542.53232075,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP:3366:0",
+            "time": 1796327251,
+            "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+            "direction": 1,
+            "usd": 2930.6244,
+            "signature": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP",
+            "slot": 477093689,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP:3367:1",
+            "time": 1796327251,
+            "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+            "direction": 1,
+            "usd": 165.105679,
+            "signature": "5iEu5gUoD2zZgEBFf57bbBZupdyndvaMJwqBD2Audj4nPrcepdw5Zqd3qmUrHQ7pep3PWZpXFdixbLiFKqD3FVnP",
+            "slot": 477093689,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5it7c5JVmXigM8cBDuYSmNn8t6ynt2aZm2P9qoFZj1DBk4rX6xiwf7JuNdBdQv7vdpsFezVETEugX8vfHhV7o52i:3380:0",
+            "time": 1796397336,
+            "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+            "direction": 1,
+            "usd": 508.781111,
+            "signature": "5it7c5JVmXigM8cBDuYSmNn8t6ynt2aZm2P9qoFZj1DBk4rX6xiwf7JuNdBdQv7vdpsFezVETEugX8vfHhV7o52i",
+            "slot": 477420661,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5wAv72fenbhBRW6KKVzhcscMkdUXbK7krRRLEva4fdWKSMAdarmFae8aLJhwi7taeuz1p9vJGYagEjRFVnYViPKJ:3382:0",
+            "time": 1796398241,
+            "actor": "GjvpXAZr4pZjFJp1eH5jKDBR8i3xQmUAJajuin5Hf77T",
+            "direction": 1,
+            "usd": 506.981893,
+            "signature": "5wAv72fenbhBRW6KKVzhcscMkdUXbK7krRRLEva4fdWKSMAdarmFae8aLJhwi7taeuz1p9vJGYagEjRFVnYViPKJ",
+            "slot": 477424859,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.5721541709144916,
+        "recency": -0.375
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "6HWdTaF1exzTKRSaXYcUFwbkBuS7JjUGAVZswkw4F8Xb",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.0986122886681098,
+          3.0030081401246203,
+          0.0005618331906053089,
+          1.0,
+          0.025,
+          3.044522437723423,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 19.146048,
+        "future_usd": 14.079591,
+        "threshold": 25,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "2rigw6wGsbwS8xn16eX5ZbXqudieVzqzgoeLWyVtH3mK4wZiuLmLDo8MHhtsY4RuGbCSNNYsmVo1oooVnsmtcNgF:3391:0",
+            "time": 1796414588,
+            "actor": "6HWdTaF1exzTKRSaXYcUFwbkBuS7JjUGAVZswkw4F8Xb",
+            "direction": -1,
+            "usd": 9.675221,
+            "signature": "2rigw6wGsbwS8xn16eX5ZbXqudieVzqzgoeLWyVtH3mK4wZiuLmLDo8MHhtsY4RuGbCSNNYsmVo1oooVnsmtcNgF",
+            "slot": 477500986,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "Vif2cN6Bb1Pu9C4cLe4eTYiCCgZnLheWt2sHG9orebB6Hp5AbnMm1SiUMzYjmuiFSrizvCgBiv6tLaxg53KDAXs:3397:0",
+            "time": 1796416329,
+            "actor": "6HWdTaF1exzTKRSaXYcUFwbkBuS7JjUGAVZswkw4F8Xb",
+            "direction": -1,
+            "usd": 9.470827,
+            "signature": "Vif2cN6Bb1Pu9C4cLe4eTYiCCgZnLheWt2sHG9orebB6Hp5AbnMm1SiUMzYjmuiFSrizvCgBiv6tLaxg53KDAXs",
+            "slot": 477509108,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [
+          {
+            "id": "2zxn5a39EQbP7YFbKpWvq8KgJxUSmDTgF1xEuo2uxLQ43VQYD58xfA4iZLvewdaDeNyaUHiMAnTq6snX6FNsjYkb:3402:0",
+            "time": 1796424093,
+            "actor": "6HWdTaF1exzTKRSaXYcUFwbkBuS7JjUGAVZswkw4F8Xb",
+            "direction": -1,
+            "usd": 14.079591,
+            "signature": "2zxn5a39EQbP7YFbKpWvq8KgJxUSmDTgF1xEuo2uxLQ43VQYD58xfA4iZLvewdaDeNyaUHiMAnTq6snX6FNsjYkb",
+            "slot": 477545160,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.5107137183994176,
+        "recency": -0.025
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          2.4849066497880004,
+          4.941604457602928,
+          0.004078743945002638,
+          0.21029095465053216,
+          0.125,
+          6.570882962339584,
+          -0.10595260531005196,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 138.994685,
+        "future_usd": 0,
+        "threshold": 34.74867125,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "vakGx1Mg2ZYPXWrEGgd69TK1DmBfwcDvQNax8Vvsq4d9A5RHMraHwcaSE6SqPqCebj7Qjh6XjepUNNSaEuZM8Mj:3371:0",
+            "time": 1796332695,
+            "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+            "direction": 1,
+            "usd": 10.526089,
+            "signature": "vakGx1Mg2ZYPXWrEGgd69TK1DmBfwcDvQNax8Vvsq4d9A5RHMraHwcaSE6SqPqCebj7Qjh6XjepUNNSaEuZM8Mj",
+            "slot": 477119007,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5vmzwCZ4iymT6wxk7MoeeYM9cseYxdXkf8NQjUiawrEg3S16pn44SU5sob1XQiBrN8uNVwE1x5TJ3yinYWULT39E:3384:0",
+            "time": 1796406006,
+            "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+            "direction": -1,
+            "usd": 15.050282,
+            "signature": "5vmzwCZ4iymT6wxk7MoeeYM9cseYxdXkf8NQjUiawrEg3S16pn44SU5sob1XQiBrN8uNVwE1x5TJ3yinYWULT39E",
+            "slot": 477461040,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "3vShRT9sKQJYDCMha4sosKhCspZYBQogyd7R8pnPPvkwHKotuscmsfbXsRiBunXdEV7PrhQD8tZpLM7QggMidJMf:3386:0",
+            "time": 1796411315,
+            "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+            "direction": 1,
+            "usd": 14.810254,
+            "signature": "3vShRT9sKQJYDCMha4sosKhCspZYBQogyd7R8pnPPvkwHKotuscmsfbXsRiBunXdEV7PrhQD8tZpLM7QggMidJMf",
+            "slot": 477485813,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5Lb548cp8pgJPU6eedSH5rRfH4MPYSNkKYe8zbDmjRJRmiXpeDrR5Ys1PzmhcQQF4vZLQqmbQSh68JjHYHwk8oxE:3393:0",
+            "time": 1796415636,
+            "actor": "FKysaA1yxUNDeQYwzrsTCVHAJwm5rcDUaxpGEhXUUirW",
+            "direction": -1,
+            "usd": 14.419071,
+            "signature": "5Lb548cp8pgJPU6eedSH5rRfH4MPYSNkKYe8zbDmjRJRmiXpeDrR5Ys1PzmhcQQF4vZLQqmbQSh68JjHYHwk8oxE",
+            "slot": 477505880,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.4643736032733712,
+        "recency": -0.125
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "48bCa1vEDeeGnBHi6FS1T9ZnMCy1AbV7J66QmdAqB3ct",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          0.6931471805599453,
+          8.030296265768015,
+          0.09013640647576625,
+          0.0,
+          0.5,
+          10.936244898408214,
+          1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 3071.65186,
+        "future_usd": 0,
+        "threshold": 767.912965,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "WnE21ZgAniPmGCyDPC56xLfCUypuNBEiWnShEwgYtErDTiLJDedZgpg39ZUSdpZkMkupxDivahqoAsTvsvfqEUF:3375:0",
+            "time": 1796360174,
+            "actor": "48bCa1vEDeeGnBHi6FS1T9ZnMCy1AbV7J66QmdAqB3ct",
+            "direction": 1,
+            "usd": 3071.65186,
+            "signature": "WnE21ZgAniPmGCyDPC56xLfCUypuNBEiWnShEwgYtErDTiLJDedZgpg39ZUSdpZkMkupxDivahqoAsTvsvfqEUF",
+            "slot": 477247285,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.45473179557388926,
+        "recency": -0.5
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "1qMufhnLttFzRvCqQC3kfHXJnL3Vj5EvV6Retzg3fro",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          0.6931471805599453,
+          7.503601622243209,
+          0.053218376721319634,
+          0.0,
+          0.475,
+          10.907037963903628,
+          1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 1813.566041,
+        "future_usd": 0,
+        "threshold": 453.39151025,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "3QCxqctU2EQBZj86dJqR8irx5KXzu4BYDDvAQJqgmeupW6ona7KGZHh5Dfqig9XmFR5db974T2UX9Gv8cV2ggQPk:3376:0",
+            "time": 1796361791,
+            "actor": "1qMufhnLttFzRvCqQC3kfHXJnL3Vj5EvV6Retzg3fro",
+            "direction": 1,
+            "usd": 1813.566041,
+            "signature": "3QCxqctU2EQBZj86dJqR8irx5KXzu4BYDDvAQJqgmeupW6ona7KGZHh5Dfqig9XmFR5db974T2UX9Gv8cV2ggQPk",
+            "slot": 477254818,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.4429971481161236,
+        "recency": -0.475
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "HrthpV8Uq8yci7J7QGdRggUm5ofigdqWQjWjt2QLd4iT",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.0986122886681098,
+          6.128847529391487,
+          0.013437098821229745,
+          1.0,
+          0.275,
+          7.490529402060711,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 457.906979,
+        "future_usd": 33.077922,
+        "threshold": 114.47674475,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "5SaEevBAR1UCviEwf4aPBK4ogbtXBs9Pvu6R7R4Q7LRx7dP1V8YZi41inJ6JYQ887WJDmLGrbtU1pKM2V3xpH9W3:3385:2",
+            "time": 1796407270,
+            "actor": "HrthpV8Uq8yci7J7QGdRggUm5ofigdqWQjWjt2QLd4iT",
+            "direction": -1,
+            "usd": 287.978915,
+            "signature": "5SaEevBAR1UCviEwf4aPBK4ogbtXBs9Pvu6R7R4Q7LRx7dP1V8YZi41inJ6JYQ887WJDmLGrbtU1pKM2V3xpH9W3",
+            "slot": 477466944,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "5ZQxVuxPN1A3ANwSkMwBa7Ucy9ZhA62P7tWSiUPgSbUqu7JAXaaAzv7bMtcYSqVZCJHyyQDBFNTj3N1VN5f1Trh:3387:2",
+            "time": 1796414559,
+            "actor": "HrthpV8Uq8yci7J7QGdRggUm5ofigdqWQjWjt2QLd4iT",
+            "direction": -1,
+            "usd": 169.928064,
+            "signature": "5ZQxVuxPN1A3ANwSkMwBa7Ucy9ZhA62P7tWSiUPgSbUqu7JAXaaAzv7bMtcYSqVZCJHyyQDBFNTj3N1VN5f1Trh",
+            "slot": 477500851,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [
+          {
+            "id": "3Bnq1yfXXLV6VRUzavLMWFMfE2uPgYA7mr5SeCfvKHULFHKgVSNUnZdmCHc7sRhy4jskwtQwkPBLuCWFbA9YMXiu:3401:2",
+            "time": 1796424075,
+            "actor": "HrthpV8Uq8yci7J7QGdRggUm5ofigdqWQjWjt2QLd4iT",
+            "direction": -1,
+            "usd": 33.077922,
+            "signature": "3Bnq1yfXXLV6VRUzavLMWFMfE2uPgYA7mr5SeCfvKHULFHKgVSNUnZdmCHc7sRhy4jskwtQwkPBLuCWFbA9YMXiu",
+            "slot": 477545079,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.3466689809445267,
+        "recency": -0.275
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.6094379124341003,
+          4.306099090795432,
+          0.0021465773907588057,
+          0.0,
+          0.425,
+          10.065776455579847,
+          0.00462214501414881,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 73.150669,
+        "future_usd": 0,
+        "threshold": 25,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "3ASex56KGkEcFMWpLWcVAHkCjJUpUL6SVVBiwDixyBV8J978LVgK6rdQXqKLShC6bxJ7XRXmaMR3mDW9wqjFk5MV:3356:0",
+            "time": 1796306552,
+            "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+            "direction": 1,
+            "usd": 10.53274,
+            "signature": "3ASex56KGkEcFMWpLWcVAHkCjJUpUL6SVVBiwDixyBV8J978LVgK6rdQXqKLShC6bxJ7XRXmaMR3mDW9wqjFk5MV",
+            "slot": 476997251,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "4d76mo1eUU13aKzwoqyZeng8H1fVykmH1Be7H8RnzBgs7ZuzZzRtxCeKSbQWhZ9Lr25LDiQ4mq2EDEnCbDqavGxe:3357:1",
+            "time": 1796307494,
+            "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+            "direction": -1,
+            "usd": 10.554952,
+            "signature": "4d76mo1eUU13aKzwoqyZeng8H1fVykmH1Be7H8RnzBgs7ZuzZzRtxCeKSbQWhZ9Lr25LDiQ4mq2EDEnCbDqavGxe",
+            "slot": 477001617,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "A6ZH5xisHnm8Nra5QUa4Gh6PJcM1LEJmMg6xt26hYFEBMTgjq69FLhZYkuFWc5AjSudZB1nHuZeRnnYVystuQ6M:3378:0",
+            "time": 1796391073,
+            "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+            "direction": 1,
+            "usd": 26.211651,
+            "signature": "A6ZH5xisHnm8Nra5QUa4Gh6PJcM1LEJmMg6xt26hYFEBMTgjq69FLhZYkuFWc5AjSudZB1nHuZeRnnYVystuQ6M",
+            "slot": 477391486,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "33ohGkiep6Q8U4fV4Tauzx7uPVyKLuBFxQ9FNABAAw5uDc1Fap27bY4DQMuSzyf3SwM5MV98ZeA1D7KUfdrXRSKp:3379:3",
+            "time": 1796392826,
+            "actor": "6qX36TMnFPVRCDzc6cpe15ctMq4AfU3UMfcwSP8YJ3Du",
+            "direction": -1,
+            "usd": 25.851326,
+            "signature": "33ohGkiep6Q8U4fV4Tauzx7uPVyKLuBFxQ9FNABAAw5uDc1Fap27bY4DQMuSzyf3SwM5MV98ZeA1D7KUfdrXRSKp",
+            "slot": 477399625,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.2033961556695692,
+        "recency": -0.425
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "nepwMRnYubB4pp1MjTp21spAZfTBvt1yDXCL5hf44in",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.0986122886681098,
+          8.079657478425842,
+          0.09469877293575969,
+          0.0,
+          0.875,
+          11.60763546470252,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 3227.127344,
+        "future_usd": 0,
+        "threshold": 806.781836,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "3bsK4u9ih9uuD84r6h8Ck7wucgmwYtkzxowLaetQ5dxxpXJ1K3YA8KvB1GY4hit366ipjnSVfqq9i9PKpsU6jDRb:3354:0",
+            "time": 1796305513,
+            "actor": "nepwMRnYubB4pp1MjTp21spAZfTBvt1yDXCL5hf44in",
+            "direction": -1,
+            "usd": 1607.855016,
+            "signature": "3bsK4u9ih9uuD84r6h8Ck7wucgmwYtkzxowLaetQ5dxxpXJ1K3YA8KvB1GY4hit366ipjnSVfqq9i9PKpsU6jDRb",
+            "slot": 476992397,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "2YnmkoqAkaSSdoD5Cx4n4CqEZpqhhVB7jyXVeMqD3pfZuK6Fdz2QmYcy8Wmbt5HRE4iTqMrLidfnGbnXrjuNUhnn:3355:1",
+            "time": 1796306416,
+            "actor": "nepwMRnYubB4pp1MjTp21spAZfTBvt1yDXCL5hf44in",
+            "direction": -1,
+            "usd": 1619.272328,
+            "signature": "2YnmkoqAkaSSdoD5Cx4n4CqEZpqhhVB7jyXVeMqD3pfZuK6Fdz2QmYcy8Wmbt5HRE4iTqMrLidfnGbnXrjuNUhnn",
+            "slot": 476996621,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.08663884622188132,
+        "recency": -0.875
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          1.0986122886681098,
+          6.882861276564196,
+          0.028593772050690646,
+          0.0,
+          0.95,
+          11.665389008096698,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 974.4132979999999,
+        "future_usd": 3669.202548,
+        "threshold": 243.60332449999999,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "5r6psccH1d7jqWDHQft1UyfgWHfGgWCxoDPwH3zwGR3EEp2CpkSc5BcttxBG5E8ivF3rhzNpemXu2aw1x5yGvznW:3351:2",
+            "time": 1796299847,
+            "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+            "direction": -1,
+            "usd": 509.401851,
+            "signature": "5r6psccH1d7jqWDHQft1UyfgWHfGgWCxoDPwH3zwGR3EEp2CpkSc5BcttxBG5E8ivF3rhzNpemXu2aw1x5yGvznW",
+            "slot": 476965973,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "64MqSPmXLB7CUDqnUZfeKTaaYTJmkhwiQsypwq3vYkLRa4XBFAZyEGTrBhwYoU46Rfo8hrGYHw91Fen1pf1mhDsC:3352:2",
+            "time": 1796299880,
+            "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+            "direction": -1,
+            "usd": 465.011447,
+            "signature": "64MqSPmXLB7CUDqnUZfeKTaaYTJmkhwiQsypwq3vYkLRa4XBFAZyEGTrBhwYoU46Rfo8hrGYHw91Fen1pf1mhDsC",
+            "slot": 476966124,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [
+          {
+            "id": "43dLeQj2mmkURiW5BHot6TkvYeSchk14GXUvFKwMUis5xPZrEumaAF8gZHrNRyJ9NMtgCMd1NYZ8GC6wobJXk8iD:3399:2",
+            "time": 1796424052,
+            "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+            "direction": -1,
+            "usd": 641.21382,
+            "signature": "43dLeQj2mmkURiW5BHot6TkvYeSchk14GXUvFKwMUis5xPZrEumaAF8gZHrNRyJ9NMtgCMd1NYZ8GC6wobJXk8iD",
+            "slot": 477544970,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "653w32zFqkpePnDoVeeaqAgHnES3HTJK8Q7i2FkFkuokVC6xP1DLMg52rEHeqbug1JL5CJ6rADXdHCPaiFXBAFhz:3400:2",
+            "time": 1796424054,
+            "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+            "direction": -1,
+            "usd": 14.195613,
+            "signature": "653w32zFqkpePnDoVeeaqAgHnES3HTJK8Q7i2FkFkuokVC6xP1DLMg52rEHeqbug1JL5CJ6rADXdHCPaiFXBAFhz",
+            "slot": 477544980,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "42txeiaiUBgsDjz1vUkMeNGQmBnwbKBoxC3JqWV1AmBfup7tvhqyqBBnxjY4h2nw4kWMWCASb1fC1VDboaFdyEvr:3403:2",
+            "time": 1796424385,
+            "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+            "direction": -1,
+            "usd": 526.561651,
+            "signature": "42txeiaiUBgsDjz1vUkMeNGQmBnwbKBoxC3JqWV1AmBfup7tvhqyqBBnxjY4h2nw4kWMWCASb1fC1VDboaFdyEvr",
+            "slot": 477546514,
+            "instrument": "BTC-PERP"
+          },
+          {
+            "id": "4ZWZJDSNoc2F4Xmt3dWQQgihYK5PEscbVhmEHRuwwZbzgMGMV3aZv83ckktEZk3iyXhD8TNfBhbqoRrkz7v2AXQ9:3404:2",
+            "time": 1796424412,
+            "actor": "HwnzoqnDYfB4trusf8LrTVTyNjBbm3MgDdbptchWHhdT",
+            "direction": -1,
+            "usd": 418.236415,
+            "signature": "4ZWZJDSNoc2F4Xmt3dWQQgihYK5PEscbVhmEHRuwwZbzgMGMV3aZv83ckktEZk3iyXhD8TNfBhbqoRrkz7v2AXQ9",
+            "slot": 477546638,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.06618695922228597,
+        "recency": -0.95
+      },
+      {
+        "market": "Perps",
+        "tape": "perps:BTC-PERP",
+        "name": "BTC-PERP",
+        "role": "taker subaccount",
+        "actor": "siWnCBarAmW2Rz7MXpXqhgAxvQurrhnb1KEBgtLunVd",
+        "cut": 1796416349,
+        "end": 1796424739,
+        "vector": [
+          0.6931471805599453,
+          5.89960665653968,
+          0.010678322599994228,
+          0.0,
+          0.925,
+          11.662233007145423,
+          -1.0,
+          11.6656723027293,
+          0,
+          1,
+          0
+        ],
+        "recent_usd": 363.893911,
+        "future_usd": 0,
+        "threshold": 90.97347775,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "29g8EacrVZUEF5VacMxmDcLVVHRc35WhpKNJTDnZYmTS2D15aZY25ZcXDHP5g41xMoh3fNNXcZbP6mcEN6vWCgYS:3353:0",
+            "time": 1796300247,
+            "actor": "siWnCBarAmW2Rz7MXpXqhgAxvQurrhnb1KEBgtLunVd",
+            "direction": -1,
+            "usd": 363.893911,
+            "signature": "29g8EacrVZUEF5VacMxmDcLVVHRc35WhpKNJTDnZYmTS2D15aZY25ZcXDHP5g41xMoh3fNNXcZbP6mcEN6vWCgYS",
+            "slot": 476967832,
+            "instrument": "BTC-PERP"
+          }
+        ],
+        "after": [],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://data.velocity.exchange/market/BTC-PERP/trades",
+        "score": 0.057859385581917264,
+        "recency": -0.925
+      }
+    ]
+  },
+  {
+    "market": "Prediction",
+    "name": "Jupiter Predict sample 2",
+    "cut": 1796867590,
+    "end": 1796875337,
+    "source": "https://api.jup.ag/prediction/v1/history",
+    "tape": "prediction:2",
+    "future_count": 24,
+    "history_count": 40,
+    "history": [
+      {
+        "id": "5275778",
+        "time": 1796600357,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.86379414,
+        "signature": "5feU1agMaSJDWEbtG3zg357ncR6qfaAP7M3tmveQc5CU4TV7BxJb1z7uubKK4H2C7pdok4GLwujj8GvLTEHyWLcm",
+        "slot": 478370230,
+        "instrument": "POLY-7622325-0 YES"
+      },
+      {
+        "id": "5275851",
+        "time": 1796601545,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.8735,
+        "signature": "5bfVaJs39kUuVhYatJsVv7ffsE8R3C3P6jaqxKYmpAinK6SkbuHVFmyqcVqVLzkE8G2BMHBV1yECDGjDNYGnmKKc",
+        "slot": 478375786,
+        "instrument": "POLY-7622741-0 YES"
+      },
+      {
+        "id": "5275859",
+        "time": 1796601574,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": -1,
+        "usd": 0.2052,
+        "signature": "5XwDcdgaAoTemEWeWrdBJEU5feyRf4CZguc3fp8KsPnZ8Z3gfMiyVvXE3QtspkxB8GXoTXYhEXootJR32P3ngZZb",
+        "slot": 478375923,
+        "instrument": "POLY-7622741-0 YES"
+      },
+      {
+        "id": "5283565",
+        "time": 1796688794,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.858994350000001,
+        "signature": "29Tm4Rziehexm9BQHkXQeLaez2DAT2fZpDEr4cBzav5gCooaUU6s4FRRPrA9pBdcc3LbG4otwSKpfD9HvA1EpZWD",
+        "slot": 478785177,
+        "instrument": "POLY-7647298-0 YES"
+      },
+      {
+        "id": "5283655",
+        "time": 1796689994,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.85349429,
+        "signature": "51sSusWc7mXoKZBE1nFg7BmDFxxeW1Ymps52ZrEuN69o1dKzGsp6jUNodp45xubsfTgEioiKTJHVLMCqi79rSYyB",
+        "slot": 478790773,
+        "instrument": "POLY-7647910-1 YES"
+      },
+      {
+        "id": "5283898",
+        "time": 1796692757,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.87349487,
+        "signature": "25pHh41yJAx4i33idof8n7VCBDX91ZugwNbUE6k1jtDsfdACLh6nV1tXtCj2HiS4JUBT35vjiChRLKfSV4YDNXtL",
+        "slot": 478803716,
+        "instrument": "POLY-7648203-1 YES"
+      },
+      {
+        "id": "5283956",
+        "time": 1796693343,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.8807,
+        "signature": "5A9etMFRcFpPgLaE142GgwEHxUV5iMVDikF9Z6RwBxFhpSrNRzvgypgf8cmaRq9pFC5h3f1AxKcfKJLmNPyX1s5v",
+        "slot": 478806449,
+        "instrument": "POLY-7648301-0 YES"
+      },
+      {
+        "id": "5284011",
+        "time": 1796693950,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.80923028,
+        "signature": "22rsU9vHTK4Y2PtY7fj6nC37ukXqKn5X5VdDXWAwJiKbg44xu22LdedVvQ1HiKYb2Z3QU9CXBpfZ8hRJMkX9oSBH",
+        "slot": 478809277,
+        "instrument": "POLY-7648439-1 YES"
+      },
+      {
+        "id": "5297103",
+        "time": 1796831289,
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "direction": 1,
+        "usd": 4.85939454,
+        "signature": "DyhHNVtia89qBB5KXyhsmdcTbvmq9P67gBcNd9G5FdzvqibU1fUJryJeiTV1R9GZMhHfspduDbdFDDyvNRWQsSr",
+        "slot": 479452588,
+        "instrument": "POLY-7679448-1 YES"
+      },
+      {
+        "id": "5302043",
+        "time": 1796850745,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.479569759999997,
+        "signature": "513a3NtviDzpF6q8ATUskmDzU8PQfAFQx1g39spHfhqhFCCq42j14pUrbixJkaDPfew3KibizXKVa7TkgLzUVkY7",
+        "slot": 479543357,
+        "instrument": "POLY-7691821-1 YES"
+      },
+      {
+        "id": "5302051",
+        "time": 1796850792,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 9.749776220000001,
+        "signature": "4HUPKidZEXBiBugWDmY2c556wGfRcX6Xjk1RgoW2pVF6uYdvPapiC5fUMUyBC4qh1SyaeEfqxpgDPCfEQ5MuBV6m",
+        "slot": 479543577,
+        "instrument": "POLY-7691652-1 YES"
+      },
+      {
+        "id": "5302059",
+        "time": 1796850825,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.429680580000003,
+        "signature": "4KTJCSJF2feq4X2o9vtPki4tfAYx3WSTNMKZe7G63Zuct2Ho9u6Lyw9XczZBi8NHGaa88uVgzDn5ruQT5Z8Chb5E",
+        "slot": 479543731,
+        "instrument": "POLY-7691821-0 YES"
+      },
+      {
+        "id": "5302070",
+        "time": 1796850867,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.85,
+        "signature": "2uQuUqj73HjD6wJKsWbWDTZmZfwtxqvyLmLfBXvv5HVguY7B3du8fCzJSVwqmkCVHNywQMZRp4ZRotGaLvhLT15X",
+        "slot": 479543929,
+        "instrument": "POLY-7691652-0 YES"
+      },
+      {
+        "id": "5302099",
+        "time": 1796851040,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 9.7199775,
+        "signature": "2UNNhonA2bJDqietNWgdqNhmyu6zridH46cXCx1FqpiH1BhfenxuMyquE1SCXa2LiHb3NF8WTVwDZuLr5C58t4qU",
+        "slot": 479544738,
+        "instrument": "POLY-7691923-1 YES"
+      },
+      {
+        "id": "5302114",
+        "time": 1796851066,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.467632869999996,
+        "signature": "4BceP4M8YcBkXPRSsvJm3wFhUoqShQRcdj6KAiCmHYpAGPPuR8RXYfNAxmtbHxCx55sazyon5dwyAKPaZUysZUFu",
+        "slot": 479544860,
+        "instrument": "POLY-7691921-1 YES"
+      },
+      {
+        "id": "5302132",
+        "time": 1796851109,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.43930262,
+        "signature": "Xo9YQaEJQ4wCtkUEPE1cxcXyKLJWHVQECmnJaqj1Fe8PNqcxxeJo1WQtyoRSmU3FiVZFNG8hpMNf6SGPKueFAKm",
+        "slot": 479545061,
+        "instrument": "POLY-7691923-1 YES"
+      },
+      {
+        "id": "5302138",
+        "time": 1796851146,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.85,
+        "signature": "3q8BaRJE5EsVnrMVnWdmoumeEvckM6PkVTCmyNTgEcmorR43d3YcAJLi86Sgh1PsdKfymigL27QoZQQkRje76Z4E",
+        "slot": 479545233,
+        "instrument": "POLY-7691923-1 YES"
+      },
+      {
+        "id": "5302156",
+        "time": 1796851248,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 58.41739856,
+        "signature": "MGRp5ggakH4civSD56E4m3iFHmxwvXQ4Uhb3cpvtmGQGB1QCMGf1pTGbufjchtsXugKGgmfpwbauLGja8v5axj4",
+        "slot": 479545711,
+        "instrument": "POLY-7691921-1 YES"
+      },
+      {
+        "id": "5302179",
+        "time": 1796851372,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.84995675,
+        "signature": "23z4MN2yuicRJ4YJCTUn1exqwYPrsSPU34rWGaowaF4TbUhejsNw3qQ9AZ7dFGcdvNYK4KSbmw1kPzM7q7Lr1zML",
+        "slot": 479546295,
+        "instrument": "POLY-7691970-0 YES"
+      },
+      {
+        "id": "5302198",
+        "time": 1796851445,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.85,
+        "signature": "3YP4nJvppckpzUmVc3r9oJ8JDpkyhKY87U1LK2L9mFD6qT1CctA6NXt4MVKChrWah96Loh88x6daubmN4zFRsgk6",
+        "slot": 479546633,
+        "instrument": "POLY-7691970-0 YES"
+      },
+      {
+        "id": "5302214",
+        "time": 1796851507,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": -1,
+        "usd": 133.33560505,
+        "signature": "3qnmDKe4YLrb3sYhhaJdgD5EuWMAEE9mfyGtcYvD2u3VuoPET4yxnR7Zm45ooNJ8huHa2n6dusxYq1nxhqswxrXg",
+        "slot": 479546923,
+        "instrument": "POLY-7691921-1 YES"
+      },
+      {
+        "id": "5302235",
+        "time": 1796851571,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 39.02767502,
+        "signature": "mGEh3hSD39QqBdXiGbw9gNeGs2fZ6HzbyfdD5f9nUkZDxHE9LdSu1cdmAaZapi3MF89jVuXtFiRenv34rZNZi6F",
+        "slot": 479547226,
+        "instrument": "POLY-7691921-1 YES"
+      },
+      {
+        "id": "5303319",
+        "time": 1796859851,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.85,
+        "signature": "4KV2sn3YhycK68p6ejGKggH489gft8NtQ9a1sAmxm7RErioF9BS2ete493Q46EiHXSWiC41b25guJvBW1o2JkCMA",
+        "slot": 479585771,
+        "instrument": "POLY-7694435-1 YES"
+      },
+      {
+        "id": "5303348",
+        "time": 1796860147,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.849812,
+        "signature": "2JFzw9AzxpqJuzQXX1BXLNuYxZZv17nrRzrAcYxRwBaQi3SCSwRWQsm2u1YnRAZQrSbfhR48TCQQXPuWpb78TiTb",
+        "slot": 479587126,
+        "instrument": "POLY-7694468-0 YES"
+      },
+      {
+        "id": "5303518",
+        "time": 1796862169,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.85,
+        "signature": "NFChANChdVx4bNPnzhEECX4ddA7LkPyaWb9BqTaeMuJ7Tuabh9woixomfzqQECeHB11VJZtpzKV68Li4z1C4Gm8",
+        "slot": 479596543,
+        "instrument": "POLY-7694967-0 YES"
+      },
+      {
+        "id": "5303528",
+        "time": 1796862203,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 9.709736959999999,
+        "signature": "3LVmGoFeRAN4dstMFsycrGqmjjxxykDL3kjNaJo9X3JJMyfj1rhJrYpZfJesCyJ6CzDR4ePn5ESfeN87i3tzGaf2",
+        "slot": 479596702,
+        "instrument": "POLY-7694967-0 YES"
+      },
+      {
+        "id": "5303532",
+        "time": 1796862229,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.429515719999998,
+        "signature": "41oijjpWbTSjPUPNCWfztHZPzvkPPZ6MnFpad48LyWy3Ze1opd3YhRmFNJAzuSSteKLXh1YBDKSDLhs3pfQNVyYR",
+        "slot": 479596818,
+        "instrument": "POLY-7694947-0 YES"
+      },
+      {
+        "id": "5303542",
+        "time": 1796862299,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.419565,
+        "signature": "3RUMtWQyftj4WLvagfP2wiBjWPcHm4zLpiKa3owFXZKB6DZzSYAtyscFqZpe8z1E15i7oT5g32VqusDuDw4CZvGP",
+        "slot": 479597140,
+        "instrument": "POLY-7694947-0 YES"
+      },
+      {
+        "id": "5303565",
+        "time": 1796862417,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 27.199273859999998,
+        "signature": "5NkVtTU7ssGb7HNB5zTKMwtXuS4a6Af23N8gRq8T6VjFCcAixHnxmaP6ALBd6VMdJhR7u8QEGwfjVEWvAzb4RVhS",
+        "slot": 479597688,
+        "instrument": "POLY-7694947-0 YES"
+      },
+      {
+        "id": "5303590",
+        "time": 1796862686,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.458827929999998,
+        "signature": "25h8vNAq99eHmDQXmg4xzspBPbQe24errJPzwBDEsKGERiaFxdGn4SwKAQoxbfSXsRavnB4APksKq9PJACpZS5gU",
+        "slot": 479598953,
+        "instrument": "POLY-7695041-0 YES"
+      },
+      {
+        "id": "5303605",
+        "time": 1796862802,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.439725759999998,
+        "signature": "4xxWNZ9FWkiqrhRDEoMru5y9R1ufXF9nNpiXheYFcHg2yMVUXp3pmNMMF7homckeYN4om6Czvh6GWk7iScnjcZmV",
+        "slot": 479599495,
+        "instrument": "POLY-7695040-0 YES"
+      },
+      {
+        "id": "5303616",
+        "time": 1796862925,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 7.7690592,
+        "signature": "2JdkvCqvkrVmQcMPdLRtFmNDMQash9eYjkjy3wbea5fiazZ9QmGHwrzqzrsEE8p1aqHScA1G6BmjGwJRP2G2TPPv",
+        "slot": 479600056,
+        "instrument": "POLY-7695040-0 YES"
+      },
+      {
+        "id": "5303632",
+        "time": 1796863060,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 9.71,
+        "signature": "49q6EKnYcBxHyPgeJLGVgRQezDcpqos3CoPGNPPPG5dzDseF7pyoHf2FPYNjhGHntniA4tMNKNdEh42Ngjymg9h1",
+        "slot": 479600680,
+        "instrument": "POLY-7695120-1 YES"
+      },
+      {
+        "id": "5303638",
+        "time": 1796863111,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 9.70974004,
+        "signature": "5pp3iGzBUMAJgij1ozY6gJtMuPH81tJ9rJ9idxVGt8MKftJn5MNPsiNNMe7Ztgk9EZXWoimHXgte18tzp4pj9gYA",
+        "slot": 479600918,
+        "instrument": "POLY-7695120-1 YES"
+      },
+      {
+        "id": "5303643",
+        "time": 1796863131,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 9.70954352,
+        "signature": "2bPCBDgUCYzy7aDkaNW8NyKPT35VCQQbRkhjMq46ftx9WhvFepGoa7tDoxJziJuHcgC7GNDXRUxGKQnwjshDe4aX",
+        "slot": 479601014,
+        "instrument": "POLY-7695040-0 YES"
+      },
+      {
+        "id": "5303656",
+        "time": 1796863365,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 4.84962688,
+        "signature": "5qDF9gPnbQp8SfiRZpte5cvJSsU44Vc3X32pspScAfPeAZ3PHCvvA5SzqZn5BNaAadR4eFx3RygM1ycqfccNTyF2",
+        "slot": 479602104,
+        "instrument": "POLY-7695040-0 YES"
+      },
+      {
+        "id": "5303688",
+        "time": 1796863611,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 38.998775480000006,
+        "signature": "2CFLuB3nd5vnApoHRGh1jdvRWP58jkZsYk5ZEFGaPtyDaRRpc6jgUR1kLMx84cPBjULMKUSQZkBN9Ry9jY9Ad34W",
+        "slot": 479603237,
+        "instrument": "POLY-7695148-0 YES"
+      },
+      {
+        "id": "5303708",
+        "time": 1796863800,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": -1,
+        "usd": 30.9708,
+        "signature": "5hs7vVADa69LrnLdbexJY7psDXhSMPZ6PkQCzQjmQS5ig9VgEv3n9dsMJgSgbqydANSPfYJqrvQEzHYNzmt8Pd8g",
+        "slot": 479604110,
+        "instrument": "POLY-7695148-0 YES"
+      },
+      {
+        "id": "5304053",
+        "time": 1796867570,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.45836316,
+        "signature": "64Rjb3G8hhHxYzcXpV8tVE7zEQjKrohM41ku9w2ZY7ZKjzAAq1mubMu5QqZemXGEndb1qut6T5iCtWmeYv5kK9UF",
+        "slot": 479621629,
+        "instrument": "POLY-7695533-1 YES"
+      },
+      {
+        "id": "5304057",
+        "time": 1796867590,
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "direction": 1,
+        "usd": 19.419514109999998,
+        "signature": "3HUoXBnd5Utqjd9iTCGwALCVrsAijmaEhSr3d9kthBYD6gNZtjPmX9yk3Ukzfttay6p6MEa4gk76RGbT3uQCmjd5",
+        "slot": 479621720,
+        "instrument": "POLY-7695512-0 YES"
+      }
+    ],
+    "brief": {
+      "question": "How many owners traded the busiest prediction contract in this sample?",
+      "finding": "POLY-7691921-1 had the most recorded turnover at $250.25. Its 4 recorded fills came from one sampled position owner.",
+      "follow_up": "Jupiter history here covers sampled position owners. A market-wide participation or odds claim needs a market-wide fill and quote history.",
+      "figures": {
+        "contract": "POLY-7691921-1",
+        "turnover_usd": 250.2483115,
+        "owners": 1,
+        "contract_fills": 4,
+        "sample_contracts": 25
+      }
+    },
+    "candidates": [
+      {
+        "market": "Prediction",
+        "tape": "prediction:2",
+        "name": "Jupiter Predict sample 2",
+        "role": "position owner",
+        "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+        "cut": 1796867590,
+        "end": 1796875337,
+        "vector": [
+          3.4657359027997265,
+          6.44296755052471,
+          0.941355110712617,
+          0.4073890992068541,
+          0.0,
+          0.0,
+          0.4761209371898901,
+          12.495879958058588,
+          0,
+          0,
+          1
+        ],
+        "recent_usd": 627.26845455,
+        "future_usd": 340.76561307,
+        "threshold": 156.8171136375,
+        "outcome": 1,
+        "before": [
+          {
+            "id": "5303688",
+            "time": 1796863611,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": 1,
+            "usd": 38.998775480000006,
+            "signature": "2CFLuB3nd5vnApoHRGh1jdvRWP58jkZsYk5ZEFGaPtyDaRRpc6jgUR1kLMx84cPBjULMKUSQZkBN9Ry9jY9Ad34W",
+            "slot": 479603237,
+            "instrument": "POLY-7695148-0 YES"
+          },
+          {
+            "id": "5303708",
+            "time": 1796863800,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": -1,
+            "usd": 30.9708,
+            "signature": "5hs7vVADa69LrnLdbexJY7psDXhSMPZ6PkQCzQjmQS5ig9VgEv3n9dsMJgSgbqydANSPfYJqrvQEzHYNzmt8Pd8g",
+            "slot": 479604110,
+            "instrument": "POLY-7695148-0 YES"
+          },
+          {
+            "id": "5304053",
+            "time": 1796867570,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": 1,
+            "usd": 19.45836316,
+            "signature": "64Rjb3G8hhHxYzcXpV8tVE7zEQjKrohM41ku9w2ZY7ZKjzAAq1mubMu5QqZemXGEndb1qut6T5iCtWmeYv5kK9UF",
+            "slot": 479621629,
+            "instrument": "POLY-7695533-1 YES"
+          },
+          {
+            "id": "5304057",
+            "time": 1796867590,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": 1,
+            "usd": 19.419514109999998,
+            "signature": "3HUoXBnd5Utqjd9iTCGwALCVrsAijmaEhSr3d9kthBYD6gNZtjPmX9yk3Ukzfttay6p6MEa4gk76RGbT3uQCmjd5",
+            "slot": 479621720,
+            "instrument": "POLY-7695512-0 YES"
+          }
+        ],
+        "after": [
+          {
+            "id": "5304061",
+            "time": 1796867621,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": 1,
+            "usd": 4.8497606399999995,
+            "signature": "4chTGUMaSFt9j3teZ8gubNwDHsFpLXryNyRgnxvb6FfCKhwtuiXuNj39PrVEWwkwk5SPGULfTRnsRtFsSgiqASQ6",
+            "slot": 479621859,
+            "instrument": "POLY-7695512-0 YES"
+          },
+          {
+            "id": "5304065",
+            "time": 1796867685,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": -1,
+            "usd": 12.80094406,
+            "signature": "5k1xAJVFMLEZ9qULL8aE337NaSDrgJSr5SHU9HWpTf9fqFTEk5fJui5y6MEzQQyJqXkQNcJJ8GgmT3VX2BuNdmBV",
+            "slot": 479622161,
+            "instrument": "POLY-7695533-1 YES"
+          },
+          {
+            "id": "5304254",
+            "time": 1796870562,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": 1,
+            "usd": 4.849965,
+            "signature": "LEcfMn6vHfmad5Tn2HCUvtZW1ZgbaYGLD5rgtY4fyBbUfDyDubexcRm8VaZaDzhRjQ9NvH8nyXZrG2ANpnqtPCQ",
+            "slot": 479635537,
+            "instrument": "POLY-7695726-1 YES"
+          },
+          {
+            "id": "5304259",
+            "time": 1796870604,
+            "actor": "7VzJC42Bjv5ZUQhn5yBQ6UNqC5tdB4mYxX484qP7RBLA",
+            "direction": 1,
+            "usd": 4.8499925600000005,
+            "signature": "4PhKMYw497Q3GmfK9wykw3mKfeHRUxE4BedMoxSCqkWdKTnYSf4RsH4ZyB8uhPm3HJFcn4xHwuCB1asN6Rvm5ans",
+            "slot": 479635730,
+            "instrument": "POLY-7695726-1 YES"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.jup.ag/prediction/v1/history",
+        "score": 0.8122513237510856,
+        "recency": -0.0
+      },
+      {
+        "market": "Prediction",
+        "tape": "prediction:2",
+        "name": "Jupiter Predict sample 2",
+        "role": "position owner",
+        "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+        "cut": 1796867590,
+        "end": 1796875337,
+        "vector": [
+          2.302585092994046,
+          3.690822626680653,
+          0.058644889287383074,
+          0.0,
+          0.775,
+          10.499628115153923,
+          0.9894978741367285,
+          12.495879958058588,
+          0,
+          0,
+          1
+        ],
+        "recent_usd": 39.07780247,
+        "future_usd": 4.826893890000001,
+        "threshold": 25,
+        "outcome": 0,
+        "before": [
+          {
+            "id": "5283898",
+            "time": 1796692757,
+            "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+            "direction": 1,
+            "usd": 4.87349487,
+            "signature": "25pHh41yJAx4i33idof8n7VCBDX91ZugwNbUE6k1jtDsfdACLh6nV1tXtCj2HiS4JUBT35vjiChRLKfSV4YDNXtL",
+            "slot": 478803716,
+            "instrument": "POLY-7648203-1 YES"
+          },
+          {
+            "id": "5283956",
+            "time": 1796693343,
+            "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+            "direction": 1,
+            "usd": 4.8807,
+            "signature": "5A9etMFRcFpPgLaE142GgwEHxUV5iMVDikF9Z6RwBxFhpSrNRzvgypgf8cmaRq9pFC5h3f1AxKcfKJLmNPyX1s5v",
+            "slot": 478806449,
+            "instrument": "POLY-7648301-0 YES"
+          },
+          {
+            "id": "5284011",
+            "time": 1796693950,
+            "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+            "direction": 1,
+            "usd": 4.80923028,
+            "signature": "22rsU9vHTK4Y2PtY7fj6nC37ukXqKn5X5VdDXWAwJiKbg44xu22LdedVvQ1HiKYb2Z3QU9CXBpfZ8hRJMkX9oSBH",
+            "slot": 478809277,
+            "instrument": "POLY-7648439-1 YES"
+          },
+          {
+            "id": "5297103",
+            "time": 1796831289,
+            "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+            "direction": 1,
+            "usd": 4.85939454,
+            "signature": "DyhHNVtia89qBB5KXyhsmdcTbvmq9P67gBcNd9G5FdzvqibU1fUJryJeiTV1R9GZMhHfspduDbdFDDyvNRWQsSr",
+            "slot": 479452588,
+            "instrument": "POLY-7679448-1 YES"
+          }
+        ],
+        "after": [
+          {
+            "id": "5304296",
+            "time": 1796870967,
+            "actor": "HXxzCeVL5X6eW2GVwoEdMq6gujFnZWCbBA8ezh68782H",
+            "direction": 1,
+            "usd": 4.826893890000001,
+            "signature": "4vBvcD7Rvzjv4t5feqP7d6583KpLgh6H8FcJcSbmmY7p6vpfHT98sHDoyDEGFTDSLKk1GfxqpjQeQLBqqm9Z69Pe",
+            "slot": 479637428,
+            "instrument": "POLY-7695860-0 YES"
+          }
+        ],
+        "future_count": 24,
+        "history_count": 40,
+        "source": "https://api.jup.ag/prediction/v1/history",
+        "score": 0.16637634581478053,
+        "recency": -0.775
+      }
+    ]
+  }
+]

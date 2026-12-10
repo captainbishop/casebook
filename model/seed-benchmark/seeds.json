@@ -1,0 +1,32 @@
+[
+  {
+    "id": "stake-history",
+    "question": "Find successful native stake withdrawals into this address from slot 365463000 through 365465000 inclusive. Give the distinct instructions, stake accounts and gross lamports.",
+    "address": "TYFWG3hvvxWMs2KXEk8cDuJCsXEyKs65eeqpD9P4mK1",
+    "first_slot": 365463000,
+    "last_slot": 365465000
+  },
+  {
+    "id": "liquidity-close",
+    "question": "Identify the decoded Orca actions and their instruction paths. For token movement 5.1, give raw units, mint, endpoints and available token-account owners.",
+    "signature": "2wszYhGxtjCVXqb3bWTs69BH8fSd7nrPUdcC7QNBseC6u6UydomnmWtJwXsRdPV5uXNq5JTMVfFBndW8ZRqf1jk1",
+    "program": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+  },
+  {
+    "id": "lending-action",
+    "question": "Identify the decoded Kamino lending actions and their instruction paths.",
+    "signature": "WrKrx4TUT4dTef3yu38xvd4oCT8iQF85is56DU4EXsQLEo2yzFzKEYLa1pDGQz1dWoEBvt3JyHW6qUuUQ1cbwMd",
+    "program": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD"
+  },
+  {
+    "id": "unsupported-method",
+    "question": "Check whether Kamino executed here and which of its actions the current decoder can identify.",
+    "signature": "3UVhzHLxonnpHBycbEzVHmebD2aYVCr5XJ3uiE7xcZJvuh2bw1kVcsEx9g3TsdZGX4ghDeqv4aaszDnqyeoxFLjy",
+    "program": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD"
+  },
+  {
+    "id": "failed-receipt",
+    "question": "Did this transaction succeed, and did any of its attempted value movements settle?",
+    "signature": "2unbPC8CKnQSuQ8dnJAiHHHEXDYF48yjBJ2oe6mBGP4Nj85Fer7jKE5GE19pV8e1TfqtjfWyX63HzhrCXr45HV6V"
+  }
+]

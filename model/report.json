@@ -1,0 +1,132 @@
+{
+  "trained_at": "2026-12-10T07:52:52+00:00",
+  "snapshot_at": "2026-12-10T07:20:48+00:00",
+  "spot_plan": "public",
+  "snapshot_sha256": "717357854dd94df27b4df0c460e30351a8f080cb389d2b71c262b920269d0661",
+  "tapes": 11,
+  "eligible_tapes": 11,
+  "captured_tapes": 14,
+  "fills": 3468,
+  "train_rows": 372,
+  "test_rows": 464,
+  "held_out": [
+    "spot:BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG",
+    "spot:8nLYWB1q3aAHuMJznxQJpGgazyWo6uxEKxQchmuypump",
+    "perps:BTC-PERP",
+    "prediction:2"
+  ],
+  "metrics": {
+    "All": {
+      "model": {
+        "average_precision": 0.41133748212890725,
+        "top5_precision": 0.41,
+        "positive_rate": 0.4051724137931034,
+        "rows": 464,
+        "checkpoints": 65
+      },
+      "recency": {
+        "average_precision": 0.41704606090543006,
+        "top5_precision": 0.40384615384615385,
+        "positive_rate": 0.4051724137931034,
+        "rows": 464,
+        "checkpoints": 65
+      },
+      "turnover": {
+        "average_precision": 0.34462461708239644,
+        "top5_precision": 0.36076923076923073,
+        "positive_rate": 0.4051724137931034,
+        "rows": 464,
+        "checkpoints": 65
+      }
+    },
+    "Spot": {
+      "model": {
+        "average_precision": 0.37301655261531674,
+        "top5_precision": 0.22857142857142856,
+        "positive_rate": 0.4388059701492537,
+        "rows": 335,
+        "checkpoints": 35
+      },
+      "recency": {
+        "average_precision": 0.37125702972954794,
+        "top5_precision": 0.21142857142857144,
+        "positive_rate": 0.4388059701492537,
+        "rows": 335,
+        "checkpoints": 35
+      },
+      "turnover": {
+        "average_precision": 0.3832870560717759,
+        "top5_precision": 0.17714285714285716,
+        "positive_rate": 0.4388059701492537,
+        "rows": 335,
+        "checkpoints": 35
+      }
+    },
+    "Perps": {
+      "model": {
+        "average_precision": 0.45366130405625826,
+        "top5_precision": 0.47941176470588237,
+        "positive_rate": 0.25663716814159293,
+        "rows": 113,
+        "checkpoints": 17
+      },
+      "recency": {
+        "average_precision": 0.4611138411782011,
+        "top5_precision": 0.49117647058823527,
+        "positive_rate": 0.25663716814159293,
+        "rows": 113,
+        "checkpoints": 17
+      },
+      "turnover": {
+        "average_precision": 0.24571627530635315,
+        "top5_precision": 0.39705882352941174,
+        "positive_rate": 0.25663716814159293,
+        "rows": 113,
+        "checkpoints": 17
+      }
+    },
+    "Prediction": {
+      "model": {
+        "average_precision": 0.9614769489769489,
+        "top5_precision": 0.8076923076923077,
+        "positive_rate": 0.75,
+        "rows": 16,
+        "checkpoints": 13
+      },
+      "recency": {
+        "average_precision": 0.9230769230769231,
+        "top5_precision": 0.8076923076923077,
+        "positive_rate": 0.75,
+        "rows": 16,
+        "checkpoints": 13
+      },
+      "turnover": {
+        "average_precision": 0.939031339031339,
+        "top5_precision": 0.8076923076923077,
+        "positive_rate": 0.75,
+        "rows": 16,
+        "checkpoints": 13
+      }
+    }
+  },
+  "sources": {
+    "Spot": {
+      "tapes": 8,
+      "fills": 2400,
+      "held_out_participants": 25
+    },
+    "Perps": {
+      "tapes": 3,
+      "fills": 695,
+      "held_out_participants": 20
+    },
+    "Prediction": {
+      "tapes": 3,
+      "fills": 373,
+      "held_out_participants": 2
+    }
+  },
+  "capture_errors": [],
+  "definition": "A candidate records at least $25 and at least 25% of their recent observed fill turnover in the next 24 observed tape fills, including equal-timestamp fills at the end.",
+  "spot_benchmark_sha256": "5cc29d53045c1a82db40dac878df78c5ee3fbf869497f9cd05dbd99dd021a71d"
+}

@@ -1,0 +1,70 @@
+"""Run the Casebook prototype and its read-only APIs on localhost."""
+
+import argparse
+import gzip
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
+
+from evidence import ROOT, receipt, recent_funding
+from market import address_activity
+from workflow import review
+from wallet import kamino_positions, wallet_history
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
+
+    def json_response(self, data, status=200):
+        body = json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        port = self.server.server_port
+        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
+        path = urlsplit(self.path)
+        if not path.path.startswith("/api/"):
+            return super().do_GET()
+        try:
+            query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=4).items()}
+            if path.path == "/api/replay":
+                data = review(query.get("market", "Spot"))
+            elif path.path == "/api/activity":
+                through = int(query["through"]) if "through" in query else None
+                with gzip.open(ROOT / "model" / "fills.json.gz", "rt", encoding="utf-8") as stream:
+                    data = address_activity(json.load(stream), query.get("address", ""), through)
+            elif path.path == "/api/receipt":
+                data = receipt(query.get("signature", ""))
+            elif path.path == "/api/funding":
+                data = recent_funding(query.get("address", ""), int(query.get("depth", "2")), query.get("before"))
+            elif path.path == "/api/wallet-history":
+                data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
+            elif path.path == "/api/positions":
+                data = kamino_positions(query.get("address", ""))
+            else:
+                return self.json_response({"error": "Unknown endpoint."}, 404)
+        except ValueError as error:
+            return self.json_response({"error": str(error)}, 400)
+        except LookupError as error:
+            return self.json_response({"error": str(error)}, 404)
+        except (RuntimeError, URLError, TimeoutError) as error:
+            return self.json_response({"error": str(error)}, 502)
+        self.json_response(data)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8787)
+    args = parser.parse_args()
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        print(f"Casebook listening on http://127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()

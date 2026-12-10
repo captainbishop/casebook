@@ -1,0 +1,46 @@
+{
+  "stake-history": {
+    "gross_lamports": 192623410088043,
+    "withdrawal_file": "qwen4/case-replays/swissborg-withdrawals.json"
+  },
+  "liquidity-close": {
+    "slot": 479700631,
+    "success": true,
+    "program_observed": true,
+    "action_state": "decoded",
+    "actions": [
+      ["5", "decrease_liquidity_v2"],
+      ["6", "collect_fees_v2"],
+      ["7", "close_position_with_token_extensions"]
+    ],
+    "transfer": {
+      "path": "5.1",
+      "asset": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
+      "atomic": "207164955",
+      "decimals": 6,
+      "source": "EQCDoN8WHzYxCRmhxHBSEYCL5muMaZ2HHWbY121fEYsu",
+      "source_owner": "6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd",
+      "destination": "7xTPpFmJZLWakJoG2L1Mt1w7wLCjHYfMxSL3HkRf73Ns",
+      "destination_owner": "Gxv1yNcDxXgifWETXAB32EMTRac3n7LtQmUovejhw4na"
+    }
+  },
+  "lending-action": {
+    "slot": 479697496,
+    "success": true,
+    "program_observed": true,
+    "action_state": "decoded",
+    "actions": [["6", "borrow_obligation_liquidity_v2"]]
+  },
+  "unsupported-method": {
+    "slot": 479695526,
+    "success": true,
+    "program_observed": true,
+    "action_state": "unresolved",
+    "actions": []
+  },
+  "failed-receipt": {
+    "slot": 365533283,
+    "success": false,
+    "decoded_movements": 0
+  }
+}
