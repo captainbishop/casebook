@@ -126,6 +126,14 @@ tbody tr.selected { background: var(--mint-tint); }
 .form-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
 .optional { color: var(--subtle); font-size: 11px; }
 .receipt-form { grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; }
+.funding-check { margin-top: 24px; }
+.funding-check > h2 { margin-bottom: 10px; }
+.funding-check-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; }
+#funding-check-result { margin-top: 14px; }
+.balance-check { margin: 14px 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-low); }
+.balance-check h3 { margin: 0 0 5px; font-size: 14px; }
+.balance-check .detail-stats { margin: 9px 0 4px; }
+.balance-check .detail-stats strong { overflow-wrap: anywhere; }
 .wrap { overflow-wrap: anywhere; }
 .subtext { color: var(--muted); font-size: 12px; }
 .message { padding: 0 18px 15px; color: var(--muted); }
@@ -177,6 +185,8 @@ footer { border-top: 1px solid var(--line); display: flex; justify-content: spac
   th, td { padding-inline: 9px; }
   .receipt-form { grid-template-columns: 1fr 1fr; }
   .receipt-form label { grid-column: 1 / -1; }
+  .funding-check-form { grid-template-columns: minmax(0, 1fr); }
+  .funding-check-form .button { justify-self: start; }
   .account-form { grid-template-columns: 1fr; }
   .account-form .button { justify-self: start; }
   .brief-heading { align-items: flex-start; }

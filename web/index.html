@@ -161,6 +161,16 @@
       </form>
       <p class="standalone-status" id="funding-status" role="status"></p>
       <div class="panel" id="funding-result" hidden></div>
+      <section class="funding-check" aria-labelledby="funding-check-title">
+        <h2 id="funding-check-title">Check a proposed funding link</h2>
+        <form class="panel form-panel funding-check-form" id="funding-check-form">
+          <label>Proposed source<input name="source" required spellcheck="false" autocomplete="off" placeholder="Transaction signature"></label>
+          <label>Transaction it may have funded<input name="target" required spellcheck="false" autocomplete="off" placeholder="Transaction signature"></label>
+          <button type="submit" class="button primary">Check timing</button>
+        </form>
+        <p class="standalone-status" id="funding-check-status" role="status" hidden></p>
+        <div class="panel" id="funding-check-result" aria-live="polite" hidden></div>
+      </section>
     </section>
 
     <section id="receipts" data-view="receipts" aria-labelledby="receipt-title" hidden>

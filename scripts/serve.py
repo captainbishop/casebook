@@ -7,8 +7,9 @@ import json
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
-from evidence import ROOT, receipt, recent_funding
+from evidence import ROOT, recent_funding
 from market import address_activity
+from verification import check_funding_timing, inspect_receipt
 from workflow import review
 from wallet import kamino_positions, wallet_history
 
@@ -43,9 +44,11 @@ class Handler(SimpleHTTPRequestHandler):
                 with gzip.open(ROOT / "model" / "fills.json.gz", "rt", encoding="utf-8") as stream:
                     data = address_activity(json.load(stream), query.get("address", ""), through)
             elif path.path == "/api/receipt":
-                data = receipt(query.get("signature", ""))
+                data = inspect_receipt(query.get("signature", ""))
             elif path.path == "/api/funding":
                 data = recent_funding(query.get("address", ""), int(query.get("depth", "2")), query.get("before"))
+            elif path.path == "/api/funding-timing":
+                data = check_funding_timing(query.get("source", ""), query.get("target", ""))
             elif path.path == "/api/wallet-history":
                 data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
             elif path.path == "/api/positions":

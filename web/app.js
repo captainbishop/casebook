@@ -295,6 +295,20 @@ function panelTitle(title, description, link) {
   return head;
 }
 
+function balanceCheck(check, totals) {
+  const box = element("section", undefined, "balance-check");
+  const heading = {reconciled: "Native SOL totals reconcile", different: "Native SOL totals differ", unavailable: "Native SOL check unavailable"};
+  box.append(element("h3", heading[check.status]));
+  if (totals) {
+    const values = element("div", undefined, "detail-stats");
+    values.append(label("Opening lamports", integer.format(BigInt(totals.opening))),
+      label("Closing lamports", integer.format(BigInt(totals.closing))), label("Network fee", integer.format(BigInt(totals.fee))));
+    box.append(values);
+  }
+  box.append(element("p", check.reason || "Lean 4 checked whether closing balances plus the network fee equal opening balances.", "subtext"));
+  return box;
+}
+
 function paintReceipt(data) {
   const output = find("#receipt-result");
   output.replaceChildren(panelTitle(data.success ? "Finalized receipt" : "Finalized failed transaction", "Slot " + integer.format(data.slot) + " · " + fmtTime(data.time), sourceLink(data.source, "Open explorer ↗")));
@@ -307,6 +321,7 @@ function paintReceipt(data) {
   });
   meta.append(element("div", "Transaction signers", "small-heading"), signers);
   output.append(meta);
+  if (data.balance_check) output.append(balanceCheck(data.balance_check, data.balance_totals));
   output.append(element("div", data.transfers.length + " decoded transfers", "participant-detail small-heading"));
   const {container, body} = makeTable(["Path", "From account", "To account", "Asset", "Amount"]);
   for (const transfer of data.transfers) {
@@ -375,6 +390,26 @@ function paintFunding(data) {
   if (data.edges.length) output.append(container);
   else output.append(element("p", "No incoming native SOL transfers were found in the scanned history.", "message"));
   if (data.errors.length) output.append(element("p", data.errors.length + " provider read errors. Coverage is partial.", "message"));
+  output.hidden = false;
+}
+
+function paintFundingTiming(data) {
+  const output = find("#funding-check-result");
+  const descriptions = {
+    contradicted: ["Funding link contradicted", "The proposed source appears in a later slot. Lean 4 checked the ordering rule."],
+    unresolved: ["Funding link unresolved", "Lean 4 checked that the proposed source appears in the same or an earlier slot."],
+    unavailable: ["Funding timing unavailable", data.reason],
+  };
+  output.replaceChildren(panelTitle(...descriptions[data.status]));
+  const {container, body} = makeTable(["Role", "Finalized slot", "Receipt"]);
+  data.receipts.forEach((record, index) => {
+    const row = element("tr");
+    cell(row, index === 0 ? "Proposed source" : "Transaction to check");
+    cell(row, integer.format(BigInt(record.slot)), "mono");
+    cell(row, sourceLink(record.source, short(record.signature) + " ↗"), "mono");
+    body.append(row);
+  });
+  output.append(container);
   output.hidden = false;
 }
 
@@ -476,6 +511,26 @@ find("#funding-form").addEventListener("submit", async event => {
   }
 });
 const capturedFunding = window.CASEBOOK_FUNDING_EXAMPLE;
+find("#funding-check-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector("[type=submit]");
+  const fields = form.querySelectorAll("input");
+  const params = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+  submit.disabled = true;
+  fields.forEach(field => { field.readOnly = true; });
+  find("#funding-check-result").hidden = true;
+  showStatus("#funding-check-status", "Reading both finalized receipts…");
+  try {
+    paintFundingTiming(await query("/api/funding-timing", params));
+    showStatus("#funding-check-status", "");
+  } catch (error) {
+    showStatus("#funding-check-status", error.message);
+  } finally {
+    submit.disabled = false;
+    fields.forEach(field => { field.readOnly = false; });
+  }
+});
 find("#captured-funding").hidden = !capturedFunding;
 find("#captured-funding").addEventListener("click", () => {
   ++fundingRequest;

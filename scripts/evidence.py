@@ -96,6 +96,17 @@ def receipt(signature):
     return parse_receipt(signature, data)
 
 
+def native_balance_totals(meta, accounts):
+    opening, closing, fee = meta.get("preBalances"), meta.get("postBalances"), meta.get("fee")
+    if not accounts or not isinstance(opening, list) or not isinstance(closing, list):
+        return None
+    if len(opening) != accounts or len(closing) != accounts:
+        return None
+    if any(type(value) is not int or value < 0 for value in [*opening, *closing, fee]):
+        return None
+    return {"opening": str(sum(opening)), "closing": str(sum(closing)), "fee": str(fee), "accounts": accounts}
+
+
 def parse_receipt(signature, data):
     message = data["transaction"]["message"]
     keys = message["accountKeys"]
@@ -143,6 +154,7 @@ def parse_receipt(signature, data):
         "signature": signature, "slot": data["slot"], "time": data.get("blockTime"), "success": succeeded,
         "fee_payer": keys[0]["pubkey"], "signers": [key["pubkey"] for key in keys if key.get("signer")],
         "programs": sorted({row["programId"] for _, row in numbered if row.get("programId")}),
+        "balance_totals": native_balance_totals(meta, len(keys)),
         "transfers": transfers, "actions": [action for path, instruction in numbered
             if succeeded and (action := protocol_action(path, instruction))],
         "source": "https://explorer.solana.com/tx/" + signature,

@@ -1,6 +1,6 @@
 # Solana Casebook
 
-[Local setup](#run-locally) · [Training results](#training-results) · [Product design](docs/product.md) · [CoinGecko](#how-coingecko-api-is-used) · [Solana](#how-solana-is-used)
+[Local setup](#run-locally) · [Lean verification](#verify-evidence-with-lean) · [Training results](#training-results) · [Product design](docs/product.md) · [CoinGecko](#how-coingecko-api-is-used) · [Solana](#how-solana-is-used)
 
 Casebook is a Solana analytics terminal for market researchers and investigators. Open a wallet or transaction to review its observed transfers, counterparties, and receipts. The market replay lets you test an explanation against historical fills and export a sourced brief.
 
@@ -24,6 +24,15 @@ Open [Casebook on localhost](http://127.0.0.1:8787). The **Investigate** workspa
 4. A transaction receipt exposes its signers and transfer accounts. In **Connections**, choose **View captured trace** to inspect six observed transfers. Choose **Trace funding** to query the same addresses and reference transaction on mainnet. Each funding source also opens in the address search.
 
 ![Casebook spot market replay](docs/terminal.png)
+
+## Verify evidence with Lean
+
+Install Lean 4 and run `lean --version` from the `proofs` directory to load the pinned toolchain. The server finds `lean` on `PATH`. To use a specific executable, set `CASEBOOK_LEAN` in the process that starts `scripts/serve.py`. [Lean installation](https://lean-lang.org/install/)
+
+- Open a finalized signature in **Investigate** to see the receipt. When all account balances and the network fee are present, Lean checks whether closing lamports plus the fee equal opening lamports across the recorded accounts.
+- Open **Tools → Connections → Check a proposed funding link** and enter two successful finalized transaction signatures. A proposed source in a later slot contradicts the link. A source in the same or an earlier slot leaves the link unresolved by this rule.
+
+LangGraph loads the receipts before calling the checked rules in `proofs/Casebook.lean`. The proof applies to the decoded receipt inputs. If Lean is unavailable, the application reports that status and keeps the underlying receipts visible. [Lean rules](proofs/Casebook.lean)
 
 ## Rebuild the market replay model
 
@@ -70,6 +79,7 @@ This prototype queries bounded address history. The live inspector reads finaliz
 |---|---|
 | Interface | Static HTML, CSS and JavaScript for wallet investigation and market replay. |
 | Local API | Python reads finalized Solana activity, assembles evidence and serves the interface. |
+| Verification | Lean checks two predicates over receipt data loaded by LangGraph. |
 | Perps | Velocity's public data API. Training uses reported taker fills and preserves the subaccount role. |
 | Prediction | Jupiter Predict public history. Training uses reported filled orders with their recorded signatures and slots. The brief groups YES and NO fills by contract. |
 | AI | Local LangGraph loads the frozen case and trained coefficients, reranks candidates, and checks evidence against the cutoff. |
