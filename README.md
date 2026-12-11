@@ -31,6 +31,8 @@ Open [Casebook on localhost](http://127.0.0.1:8787). The **Investigate** workspa
 
 Load `COINGECKO_PRO_API_KEY` into the process and add `--analytics` to request CoinGecko's indexed Solana wallet balances and PnL. These views include the provider's scope and timestamps where supplied. The wallet endpoints require Analyst access or above. [Wallet balances](https://docs.coingecko.com/reference/wallet-token-balances) · [Wallet PnL](https://docs.coingecko.com/reference/wallet-pnl) · [Token pricing](https://docs.coingecko.com/reference/tokens-data-contract-addresses)
 
+Large RPC inventories can exceed the local response limit. The report keeps independently observed balances visible and marks that inventory unavailable. CoinGecko's indexed report can still be requested for the same wallet.
+
 ## Index wallet history
 
 `python scripts/wallet_archive.py ADDRESS --pages 10 --receipts 30` advances a local archive. Repeat to resume signature pagination and retry unresolved receipts. It discovers current SPL and Token-2022 accounts and follows older accounts identified in indexed receipts. The result includes observed transfer counterparties and one sample receipt for each, alongside signature and receipt coverage.

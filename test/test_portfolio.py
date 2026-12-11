@@ -1,4 +1,5 @@
 import os
+from io import BytesIO
 from pathlib import Path
 import sys
 import unittest
@@ -8,7 +9,7 @@ from solders.pubkey import Pubkey
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from evidence import SPL_PROGRAMS
+from evidence import SPL_PROGRAMS, rpc as remote_rpc
 from portfolio import portfolio
 
 
@@ -31,6 +32,21 @@ def rpc(method, args):
 
 
 class PortfolioTests(unittest.TestCase):
+    def test_large_inventory_response_keeps_other_wallet_evidence_visible(self):
+        def read(method, args):
+            if method == "getTokenAccountsByOwner" and args[1]["programId"] == PROGRAM:
+                with patch("evidence.RPC_RESPONSE_LIMIT", 5), patch("evidence.urlopen", return_value=BytesIO(b"x" * 6)):
+                    return remote_rpc(method, args)
+            return rpc(method, args)
+
+        with patch.dict(os.environ, {"COINGECKO_PRO_API_KEY": ""}):
+            report = portfolio(OWNER, read=read, market=lambda *args, **kwargs: {"solana": {"usd": 10}},
+                               positions=False)
+        self.assertEqual(report["balance_coverage"][PROGRAM]["status"], "unavailable")
+        self.assertEqual(report["balance_coverage"]["sol"]["status"], "observed")
+        self.assertEqual(report["valuation_status"], "partial")
+        self.assertEqual(report["priced_wallet_assets_usd"], "20.000000000")
+
     def test_aggregates_accounts_and_keeps_unpriced_holdings_and_positions_visible(self):
         def market(url, query=None, *, headers=None):
             self.assertIsNone(headers)

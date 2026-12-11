@@ -5,6 +5,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 RPC_URL = "https://api.mainnet-beta.solana.com"
+RPC_RESPONSE_LIMIT = 24 * 1024 * 1024
 SYSTEM = "11111111111111111111111111111111"
 STAKE = "Stake11111111111111111111111111111111111111"
 SPL_PROGRAMS = {"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"}
@@ -82,8 +84,14 @@ def rpc(method, params):
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     request = Request(os.environ.get("CASEBOOK_SOLANA_RPC") or RPC_URL, data=payload,
                       headers={"Content-Type": "application/json", "User-Agent": "Casebook/0.1"})
-    with urlopen(request, timeout=8) as response:
-        body = json.load(response)
+    try:
+        with urlopen(request, timeout=8) as response:
+            raw = response.read(RPC_RESPONSE_LIMIT + 1)
+    except HTTPException as error:
+        raise RuntimeError("The Solana RPC response was interrupted.") from error
+    if len(raw) > RPC_RESPONSE_LIMIT:
+        raise RuntimeError("The Solana RPC response exceeded the local size limit.")
+    body = json.loads(raw)
     if "error" in body:
         raise RuntimeError(body["error"].get("message", "Solana RPC error"))
     return body.get("result")
