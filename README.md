@@ -25,6 +25,12 @@ Open [Casebook on localhost](http://127.0.0.1:8787). The **Investigate** workspa
 
 ![Casebook spot market replay](docs/terminal.png)
 
+## Index wallet history
+
+`python scripts/wallet_archive.py ADDRESS --pages 10 --receipts 30` advances a local archive. Repeat to resume signature pagination and retry unresolved receipts. It discovers current SPL and Token-2022 accounts and follows older accounts identified in indexed receipts. The result includes observed transfer counterparties and one sample receipt for each, alongside signature and receipt coverage.
+
+Set `CASEBOOK_SOLANA_RPC` to an archive-capable Solana RPC for older receipts. The default database is `~/.casebook/wallets.sqlite3`. The local server reads it at `/api/address-archive?address=ADDRESS&offset=0`. Exhausted cursors describe the provider's results for the discovered addresses. Closed token accounts can be absent from both the current inventory and the available receipts.
+
 ## Study a program
 
 Inspect a mainnet program address or reconstruct a finalized receipt from the command line. The same functions are available under `/api/program?program=PROGRAM_ADDRESS` and `/api/trace?signature=SIGNATURE` on the local server.

@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 from urllib.error import URLError
@@ -79,7 +80,8 @@ def valid_key(value, size):
 
 def rpc(method, params):
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    request = Request(RPC_URL, data=payload, headers={"Content-Type": "application/json", "User-Agent": "Casebook/0.1"})
+    request = Request(os.environ.get("CASEBOOK_SOLANA_RPC") or RPC_URL, data=payload,
+                      headers={"Content-Type": "application/json", "User-Agent": "Casebook/0.1"})
     with urlopen(request, timeout=8) as response:
         body = json.load(response)
     if "error" in body:

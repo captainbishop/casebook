@@ -15,6 +15,7 @@ from solana_trace import trace_transaction
 from verification import check_funding_timing, inspect_receipt
 from workflow import review
 from wallet import kamino_positions, wallet_history
+from wallet_archive import wallet_archive
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -56,6 +57,8 @@ class Handler(SimpleHTTPRequestHandler):
                 data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
             elif path.path == "/api/positions":
                 data = kamino_positions(query.get("address", ""))
+            elif path.path == "/api/address-archive":
+                data = wallet_archive(query.get("address", ""), offset=int(query.get("offset", "0")))
             elif path.path == "/api/program":
                 data = inspect_program(query.get("program", ""), source_lookup=read_build_registry)
             elif path.path == "/api/trace":
