@@ -60,6 +60,16 @@ The Anadu study command accepts a saved adapter directory or ZIP and uses the CU
 python scripts/anadu_study.py --adapter PATH_TO_ADAPTER --program PROGRAM_ADDRESS "Explain the observed program actions and their asset movements."
 ```
 
+## Check bridge, launch and address evidence
+
+| Command | Evidence returned |
+| --- | --- |
+| `python scripts/cctp.py SIGNATURE --destination EVM_TX_HASH` | Circle CCTP V2 message from Solana and a matching finalized Ethereum, Arbitrum or Base event. Instead of a receipt hash, supply `--blocks FIRST LAST` for a bounded nonce search. |
+| `python scripts/launch_cohorts.py MINT ANCHOR_SIGNATURE` | Acquisitions in the selected mint window and groups linked by a slot, fee payer, signer or earlier SOL funder. Add `--funding SIGNATURE` to include a funding receipt. These signals leave relay bundle membership unresolved. |
+| `python scripts/attribution.py ADDRESS` | Published address labels for the registered programs and mint, checked against account type at a finalized slot. |
+
+The local server exposes `/api/bridge`, `/api/launch`, and `/api/attribution`. [Circle messages](https://developers.circle.com/api-reference/cctp/all/get-messages-v2) · [Circle deployments](https://developers.circle.com/cctp/references/contract-addresses)
+
 ## Verify evidence with Lean
 
 Install Lean 4 and run `lean --version` from the `proofs` directory to load the pinned toolchain. The server finds `lean` on `PATH`. To use a specific executable, set `CASEBOOK_LEAN` in the process that starts `scripts/serve.py`. [Lean installation](https://lean-lang.org/install/)

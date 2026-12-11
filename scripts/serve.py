@@ -8,7 +8,10 @@ from sqlite3 import Error as SQLiteError
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
+from attribution import attribute_address
+from cctp import pair_bridge
 from evidence import ROOT, recent_funding
+from launch_cohorts import launch_cohorts
 from market import address_activity
 from portfolio import portfolio
 from programs import inspect_program, read_build_registry
@@ -63,6 +66,18 @@ class Handler(SimpleHTTPRequestHandler):
                                  analytics=query.get("analytics") == "true")
             elif path.path == "/api/address-archive":
                 data = wallet_archive(query.get("address", ""), offset=int(query.get("offset", "0")))
+            elif path.path == "/api/attribution":
+                data = attribute_address(query.get("address", ""))
+            elif path.path == "/api/bridge":
+                blocks = None
+                if "first" in query or "last" in query:
+                    if not {"first", "last"} <= query.keys():
+                        raise ValueError("Supply both destination block bounds.")
+                    blocks = (int(query["first"]), int(query["last"]))
+                data = pair_bridge(query.get("signature", ""), destination=query.get("destination"), blocks=blocks)
+            elif path.path == "/api/launch":
+                data = launch_cohorts(query.get("mint", ""), query.get("anchor", ""),
+                                      before=query.get("before"), slots=int(query.get("slots", "64")))
             elif path.path == "/api/program":
                 data = inspect_program(query.get("program", ""), source_lookup=read_build_registry)
             elif path.path == "/api/trace":
@@ -75,6 +90,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_response({"error": str(error)}, 404)
         except (RuntimeError, URLError, TimeoutError, SQLiteError) as error:
             return self.json_response({"error": str(error)}, 502)
+        except (KeyError, IndexError, TypeError) as error:
+            return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         self.json_response(data)
 
 
