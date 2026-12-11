@@ -60,6 +60,14 @@ The Anadu study command accepts a saved adapter directory or ZIP and uses the CU
 python scripts/anadu_study.py --adapter PATH_TO_ADAPTER --program PROGRAM_ADDRESS "Explain the observed program actions and their asset movements."
 ```
 
+The live study benchmark checks a receipt from before a token-program upgrade, a token debit and credit, and a nested swap. Evidence preflight calls Solana directly and checks the expected facts. The model run starts from a signature and earns a pass by returning the right facts and citing a read that contains them.
+
+```powershell
+python scripts/live_study_benchmark.py --preflight
+python scripts/live_study_benchmark.py --base
+python scripts/live_study_benchmark.py --adapter PATH_TO_ADAPTER
+```
+
 ## Check bridge, launch and address evidence
 
 | Command | Evidence returned |
