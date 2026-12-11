@@ -1,6 +1,6 @@
 # Solana Casebook
 
-[Local setup](#run-locally) · [Agent training](#agent-training-and-evaluation) · [Lean verification](#verify-evidence-with-lean) · [Product design](docs/product.md) · [CoinGecko](#how-coingecko-api-is-used) · [Solana](#how-solana-is-used)
+[Local setup](#run-locally) · [Program study](#study-a-program) · [Agent training](#agent-training-and-evaluation) · [Lean verification](#verify-evidence-with-lean) · [Product design](docs/product.md) · [CoinGecko](#how-coingecko-api-is-used) · [Solana](#how-solana-is-used)
 
 Casebook is a Solana analytics terminal for market researchers and investigators. Its agent, **anadu**, works with Solana receipts and market evidence. Open a wallet or transaction to review its observed transfers, counterparties, and receipts. The market replay lets you test an explanation against historical fills and export a sourced brief.
 
@@ -24,6 +24,27 @@ Open [Casebook on localhost](http://127.0.0.1:8787). The **Investigate** workspa
 4. A transaction receipt exposes its signers and transfer accounts. In **Connections**, choose **View captured trace** to inspect six observed transfers. Choose **Trace funding** to query the same addresses and reference transaction on mainnet. Each funding source also opens in the address search.
 
 ![Casebook spot market replay](docs/terminal.png)
+
+## Study a program
+
+Inspect a mainnet program address or reconstruct a finalized receipt from the command line. The same functions are available under `/api/program?program=PROGRAM_ADDRESS` and `/api/trace?signature=SIGNATURE` on the local server.
+
+```powershell
+python scripts/programs.py PROGRAM_ADDRESS
+python scripts/programs.py PROGRAM_ADDRESS --watch 60
+python scripts/solana_trace.py SIGNATURE
+python scripts/solana_trace.py SIGNATURE --program PROGRAM_ADDRESS
+```
+
+The program study reads deployment metadata and executable hashes at a finalized slot. It looks for an onchain Anchor interface and uses the verified-build registry to find a source commit when its executable hash agrees with mainnet. Deployment observations are kept in `~/.casebook/programs.sqlite3`. Set `CASEBOOK_PROGRAM_STORE` to use a different file. Each study rechecks mainnet and marks an interface for review if it was seen on an earlier deployment. The watch command keeps checking while it runs and emits changes, read failures, and recoveries as JSON lines. [Anchor IDL discovery](https://github.com/solana-foundation/anchor/blob/v0.30.1/lang/src/idl.rs) · [Verified builds](https://github.com/otter-sec/solana-verify)
+
+The trace returns the outer instructions and recorded inner calls, account roles from the message header, resolved lookup-table addresses, available program logs, and observed SOL and token balance changes. Published interfaces can supply instruction names, argument values and declared account roles. Their deployment binding remains unverified. Earlier receipts and receipts in the upgrade slot retain raw instruction evidence when the current interface cannot be applied. [Solana transaction metadata](https://solana.com/docs/rpc/json-structures)
+
+The Anadu study command accepts a saved adapter directory or ZIP and uses the CUDA and Qwen4 runtime. The model can request a published interface, recent signatures, individual instruction paths, or directory listings and file excerpts from a verified source commit. Replies carry references to the observations retrieved in that run. Older adapter exports can declare the model without recording its training revision. The command reports whether the export recorded that revision.
+
+```powershell
+python scripts/anadu_study.py --adapter PATH_TO_ADAPTER --program PROGRAM_ADDRESS "Explain the observed program actions and their asset movements."
+```
 
 ## Verify evidence with Lean
 

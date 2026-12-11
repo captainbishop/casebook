@@ -4,11 +4,14 @@ import argparse
 import gzip
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+from sqlite3 import Error as SQLiteError
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
 from evidence import ROOT, recent_funding
 from market import address_activity
+from programs import inspect_program, read_build_registry
+from solana_trace import trace_transaction
 from verification import check_funding_timing, inspect_receipt
 from workflow import review
 from wallet import kamino_positions, wallet_history
@@ -53,13 +56,17 @@ class Handler(SimpleHTTPRequestHandler):
                 data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
             elif path.path == "/api/positions":
                 data = kamino_positions(query.get("address", ""))
+            elif path.path == "/api/program":
+                data = inspect_program(query.get("program", ""), source_lookup=read_build_registry)
+            elif path.path == "/api/trace":
+                data = trace_transaction(query.get("signature", ""), query.get("program"))
             else:
                 return self.json_response({"error": "Unknown endpoint."}, 404)
         except ValueError as error:
             return self.json_response({"error": str(error)}, 400)
         except LookupError as error:
             return self.json_response({"error": str(error)}, 404)
-        except (RuntimeError, URLError, TimeoutError) as error:
+        except (RuntimeError, URLError, TimeoutError, SQLiteError) as error:
             return self.json_response({"error": str(error)}, 502)
         self.json_response(data)
 
