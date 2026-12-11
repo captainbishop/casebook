@@ -1,0 +1,194 @@
+"""Value the observed holdings of a Solana address with CoinGecko market data."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, localcontext
+import json
+import os
+from urllib.parse import urlencode
+
+from collect import GECKO, GECKO_PRO, fetch
+from evidence import SPL_PROGRAMS, rpc, valid_key
+from wallet import kamino_positions, owned_token_accounts
+
+
+CG = "https://api.coingecko.com/api/v3"
+CG_PRO = "https://pro-api.coingecko.com/api/v3"
+WRAPPED_SOL = "So11111111111111111111111111111111111111112"
+EXPLORER = "https://explorer.solana.com/address/"
+READ_ERRORS = (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError)
+
+
+def decimal_price(value):
+    try:
+        amount = Decimal(str(value))
+        if amount.is_finite() and amount > 0 and -120 <= amount.adjusted() <= 120:
+            return amount
+    except (InvalidOperation, ValueError):
+        pass
+    return None
+
+
+def native_balance(address, read):
+    response = read("getBalance", [address, {"commitment": "finalized"}])
+    slot, amount = response["context"]["slot"], response["value"]
+    if type(slot) is not int or slot < 0 or type(amount) is not int or not 0 <= amount < 2**64:
+        raise RuntimeError("The provider did not return a finalized lamport balance.")
+    return slot, amount
+
+
+def token_holdings(accounts, program):
+    holdings = {}
+    for address, account in accounts.items():
+        mint = account["mint"]
+        quantity = account["tokenAmount"]
+        decimals, amount = quantity["decimals"], quantity["amount"]
+        if (not valid_key(mint, 32) or type(decimals) is not int or not 0 <= decimals <= 255
+                or not isinstance(amount, str) or len(amount) > 20 or not amount.isascii()
+                or not amount.isdecimal() or int(amount) >= 2**64):
+            raise RuntimeError("The provider returned an invalid token balance.")
+        if int(amount) == 0:
+            continue
+        holding = holdings.setdefault(mint, {"kind": "token", "mint": mint, "program": program,
+                                             "decimals": decimals, "atomic": 0, "accounts": []})
+        if holding["decimals"] != decimals:
+            raise RuntimeError("Token accounts reported conflicting decimals for the same mint.")
+        holding["atomic"] += int(amount)
+        holding["accounts"].append({"address": address, "source": EXPLORER + address, "atomic": amount,
+                                    "state": account.get("state")})
+    return list(holdings.values())
+
+
+def mark_prices(assets, quote_limit, auth, market):
+    quotes, errors = {}, {}
+    if any(row["kind"] == "sol" for row in assets):
+        endpoint = (CG_PRO if auth else CG) + "/simple/price"
+        query = {"ids": "solana", "vs_currencies": "usd", "include_last_updated_at": "true"}
+        try:
+            solana = market(endpoint, query, headers=auth)["solana"]
+            price = decimal_price(solana.get("usd"))
+            if price is not None:
+                quotes["SOL"] = {"usd": str(price), "provider": "CoinGecko", "name": "Solana", "symbol": "SOL",
+                                 "as_of_unix": solana.get("last_updated_at"), "source": endpoint + "?" + urlencode(query)}
+        except READ_ERRORS as error:
+            errors["sol_price"] = str(error)
+    mints = list(dict.fromkeys(row["mint"] for row in assets if row["mint"]))
+    if any(row["kind"] == "sol" for row in assets) and "SOL" not in quotes:
+        mints = list(dict.fromkeys([WRAPPED_SOL, *mints]))
+    batch_limit = 50 if auth else 30
+    selected = mints[:quote_limit]
+    for offset in range(0, len(selected), batch_limit):
+        batch = selected[offset:offset + batch_limit]
+        source = (GECKO_PRO if auth else GECKO) + "/networks/solana/tokens/multi/" + ",".join(batch)
+        try:
+            for item in market(source, headers=auth)["data"]:
+                attributes = item["attributes"]
+                mint = attributes["address"]
+                if mint not in batch:
+                    continue
+                price = decimal_price(attributes.get("price_usd"))
+                quotes[mint] = {"usd": str(price) if price is not None else None,
+                                "name": attributes.get("name"), "symbol": attributes.get("symbol"),
+                                "reported_token_reserve_usd": attributes.get("total_reserve_in_usd"),
+                                "provider": "CoinGecko onchain" if auth else "GeckoTerminal",
+                                "observed_at": datetime.now(timezone.utc).isoformat(), "source": source}
+        except READ_ERRORS as error:
+            errors[f"token_price_batch_{offset // batch_limit + 1}"] = str(error)
+            if getattr(error, "code", None) == 429:
+                break
+    if "SOL" not in quotes and WRAPPED_SOL in quotes:
+        quotes["SOL"] = {**quotes[WRAPPED_SOL], "name": "Solana", "symbol": "SOL", "price_reference": "wrapped_sol"}
+    return quotes, errors
+
+
+def coingecko_wallet(address, auth, market):
+    if not auth:
+        return {"status": "api_key_required"}
+    sections = {}
+    for name, page_size in (("balances", 100), ("pnl", 100)):
+        source = f"{GECKO_PRO}/wallets/{address}/{name}"
+        query = {"networks": "solana", "per_page": page_size, "page": 1}
+        link = source + "?" + urlencode(query)
+        try:
+            result = market(source, query, headers=auth)["data"]["attributes"]
+            if result["wallet_address"] != address:
+                raise RuntimeError("CoinGecko returned wallet data for a different address.")
+            sections[name] = {"status": "reported", "source": link, "data": result}
+        except READ_ERRORS as error:
+            sections[name] = {"status": "unavailable", "source": link, "error": str(error)}
+    return {"status": "requested", "sections": sections}
+
+
+def portfolio(address, *, quote_limit=60, analytics=False, positions=True, read=None, market=None):
+    if not valid_key(address, 32):
+        raise ValueError("Enter a valid Solana address.")
+    if type(quote_limit) is not int or not 1 <= quote_limit <= 200:
+        raise ValueError("Choose a token quote limit from 1 to 200.")
+    read, market = read or rpc, market or fetch
+    token = os.environ.get("COINGECKO_PRO_API_KEY")
+    auth = {"x-cg-pro-api-key": token} if token else None
+    assets, coverage = [], {}
+    with ThreadPoolExecutor(max_workers=3) as workers:
+        native = workers.submit(native_balance, address, read)
+        inventories = {program: workers.submit(owned_token_accounts, address, program, read)
+                       for program in sorted(SPL_PROGRAMS)}
+        try:
+            slot, amount = native.result()
+            coverage["sol"] = {"status": "observed", "slot": slot}
+            if amount:
+                assets.append({"kind": "sol", "mint": None, "program": None, "atomic": amount, "decimals": 9,
+                               "accounts": [{"address": address, "source": EXPLORER + address, "atomic": str(amount)}]})
+        except READ_ERRORS as error:
+            coverage["sol"] = {"status": "unavailable", "error": str(error)}
+        for program, future in inventories.items():
+            try:
+                slot, accounts = future.result()
+                assets.extend(token_holdings(accounts, program))
+                coverage[program] = {"status": "observed", "slot": slot, "accounts": len(accounts)}
+            except READ_ERRORS as error:
+                coverage[program] = {"status": "unavailable", "error": str(error)}
+    quotes, errors = mark_prices(assets, quote_limit, auth, market)
+    priced = []
+    with localcontext() as context:
+        context.prec = 80
+        for asset in assets:
+            atomic = asset["atomic"]
+            balance = Decimal(atomic).scaleb(-asset["decimals"])
+            quote = quotes.get(asset["mint"] or "SOL")
+            price = decimal_price(quote["usd"]) if quote else None
+            value = balance * price if price is not None else None
+            asset.update(atomic=str(atomic), balance=format(balance, "f"), quote=quote,
+                         value_usd=format(value, "f") if value is not None else None)
+            if value is not None:
+                priced.append(value)
+        total = format(sum(priced, start=Decimal(0)), "f") if priced or not assets else None
+    assets.sort(key=lambda row: (row["value_usd"] is None, -(Decimal(row["value_usd"] or "0")), row["mint"] or ""))
+    complete = all(row["status"] == "observed" for row in coverage.values())
+    report = {"address": address, "source": EXPLORER + address, "observed_at": datetime.now(timezone.utc).isoformat(),
+              "assets": assets, "priced_wallet_assets_usd": total if complete or priced else None,
+              "unpriced_assets": len(assets) - len(priced), "balance_coverage": coverage, "price_errors": errors,
+              "valuation_status": "covered_wallet_assets" if complete and len(priced) == len(assets) else "partial",
+              "market_attribution": "https://www.coingecko.com/en/api", "protocol_positions": {}}
+    if positions:
+        try:
+            report["protocol_positions"]["kamino"] = {"status": "reported", **kamino_positions(address)}
+        except READ_ERRORS as error:
+            report["protocol_positions"]["kamino"] = {"status": "unavailable", "error": str(error)}
+    if analytics:
+        report["coingecko_wallet"] = coingecko_wallet(address, auth, market)
+    return report
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("address")
+    parser.add_argument("--quote-limit", type=int, default=60)
+    parser.add_argument("--analytics", action="store_true")
+    parser.add_argument("--no-positions", action="store_true")
+    args = parser.parse_args()
+    try:
+        print(json.dumps(portfolio(args.address, quote_limit=args.quote_limit, analytics=args.analytics,
+                                   positions=not args.no_positions), indent=2, ensure_ascii=True, allow_nan=False))
+    except ValueError as error:
+        parser.exit(1, f"{error}\n")

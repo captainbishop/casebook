@@ -38,6 +38,26 @@ def wallet_history(address, before=None, until=None):
             "next": entries[-1]["signature"] if len(entries) == page_size else None}
 
 
+def owned_token_accounts(address, program, read):
+    result = read("getTokenAccountsByOwner", [address, {"programId": program}, {
+        "encoding": "jsonParsed", "commitment": "finalized",
+    }])
+    if not isinstance(result, dict) or not isinstance(result.get("value"), list):
+        raise RuntimeError("The provider did not return a token-account inventory.")
+    slot = (result.get("context") or {}).get("slot")
+    if type(slot) is not int or slot < 0:
+        raise RuntimeError("The provider did not return a finalized inventory slot.")
+    accounts = {}
+    for item in result["value"]:
+        key, account = item["pubkey"], item["account"]
+        parsed = account["data"]["parsed"]
+        if (account["owner"] != program or parsed["type"] != "account"
+                or parsed["info"]["owner"] != address or not valid_key(key, 32) or key in accounts):
+            raise RuntimeError("A token-account record did not match the requested owner and program.")
+        accounts[key] = parsed["info"]
+    return slot, accounts
+
+
 def kamino_positions(address):
     if not valid_key(address, 32):
         raise ValueError("Enter a valid Solana address.")

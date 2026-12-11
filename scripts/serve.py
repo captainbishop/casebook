@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from evidence import ROOT, recent_funding
 from market import address_activity
+from portfolio import portfolio
 from programs import inspect_program, read_build_registry
 from solana_trace import trace_transaction
 from verification import check_funding_timing, inspect_receipt
@@ -57,6 +58,9 @@ class Handler(SimpleHTTPRequestHandler):
                 data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
             elif path.path == "/api/positions":
                 data = kamino_positions(query.get("address", ""))
+            elif path.path == "/api/portfolio":
+                data = portfolio(query.get("address", ""), quote_limit=int(query.get("quote_limit", "60")),
+                                 analytics=query.get("analytics") == "true")
             elif path.path == "/api/address-archive":
                 data = wallet_archive(query.get("address", ""), offset=int(query.get("offset", "0")))
             elif path.path == "/api/program":

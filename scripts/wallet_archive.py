@@ -9,6 +9,7 @@ import sqlite3
 
 from evidence import SPL_PROGRAMS, parse_receipt, rpc, valid_key
 from solana_trace import load_transaction
+from wallet import owned_token_accounts
 
 
 PAGE_SIZE = 100
@@ -42,24 +43,10 @@ CREATE INDEX IF NOT EXISTS transfers_by_counterparty ON transfers(wallet, counte
 def observe_token_accounts(db, wallet, read):
     for program in sorted(SPL_PROGRAMS):
         try:
-            result = read("getTokenAccountsByOwner", [wallet, {"programId": program}, {
-                "encoding": "jsonParsed", "commitment": "finalized",
-            }])
-            if not isinstance(result, dict) or not isinstance(result.get("value"), list):
-                raise RuntimeError("The provider did not return a token-account inventory.")
-            slot = (result.get("context") or {}).get("slot")
-            if type(slot) is not int or slot < 0:
-                raise RuntimeError("The provider did not return a finalized inventory slot.")
-            accounts = []
-            for item in result["value"]:
-                account = item["account"]
-                parsed = account["data"]["parsed"]
-                if (account["owner"] != program or parsed["type"] != "account"
-                        or parsed["info"]["owner"] != wallet or not valid_key(item.get("pubkey"), 32)):
-                    raise RuntimeError("A token-account record did not match the requested owner and program.")
-                accounts.append((wallet, item["pubkey"], "current_token_account"))
+            slot, accounts = owned_token_accounts(wallet, program, read)
             with db:
-                db.executemany("INSERT OR IGNORE INTO sources(wallet,address,origin) VALUES (?,?,?)", accounts)
+                db.executemany("INSERT OR IGNORE INTO sources(wallet,address,origin) VALUES (?,?,?)",
+                               ((wallet, key, "current_token_account") for key in accounts))
                 db.execute("INSERT OR REPLACE INTO inventory VALUES (?,?,?,?,NULL)",
                            (wallet, program, slot, len(accounts)))
         except (RuntimeError, OSError, KeyError, TypeError) as error:
