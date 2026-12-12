@@ -65,6 +65,25 @@ class AnaduChatTests(unittest.TestCase):
         self.assertEqual(res["proofs"][0]["checker"], "Lean 4")
         self.assertIn("contradicted", res["answer"])
 
+    @unittest.skipUnless(shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean"), "Lean 4 is unavailable")
+    def test_deterministic_investigator_verifies_token_transfer_fee_difference_with_lean(self):
+        def fake_reader(req, profiles, traces):
+            return {
+                "signature": SAMPLE_SIG, "slot": 480352444, "success": True,
+                "instructions": {"items": [], "next_offset": None},
+                "program_interfaces": {}, "balance_check": {"status": "reconciled"},
+                "balances": {"tokens": {"items": [
+                    {"mint": SAMPLE_PDA, "delta_atomic": "-26925492"},
+                    {"mint": SAMPLE_PDA, "delta_atomic": "26117727"},
+                ]}},
+            }
+
+        with patch.dict(os.environ, {"ANADU_API_URL": ""}):
+            res = investigate(f"Check fee delta on {SAMPLE_SIG}", reader=fake_reader)
+        self.assertEqual(res["proofs"][0]["status"], "verified")
+        self.assertEqual(res["proofs"][0]["value"], 807765)
+        self.assertIn("807765", res["answer"])
+
 
 if __name__ == "__main__":
     unittest.main()

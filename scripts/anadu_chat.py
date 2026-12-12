@@ -122,7 +122,7 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
             tok_items = ((tr.get("balances") or {}).get("tokens") or {}).get("items") or []
             if len(tok_items) >= 2 and tok_items[0].get("mint") == tok_items[1].get("mint"):
                 try:
-                    d0, d1 = sorted(int(tok_items[0]["delta_atomic"]), int(tok_items[1]["delta_atomic"]))
+                    d0, d1 = sorted([int(tok_items[0]["delta_atomic"]), int(tok_items[1]["delta_atomic"])])
                     if d0 < 0 < d1:
                         diff = -d0 - d1
                         verdict = do_verify({"kind": "signed_sum", "terms": [-d0, -d1], "value": diff})
