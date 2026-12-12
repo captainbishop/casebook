@@ -12,6 +12,8 @@ The refinement round used the same hardware and context for seven optimizer step
 
 The corrective round used **one NVIDIA L40S with 48 GB GDDR6 ECC VRAM** and compute capability 8.9. It continued from the refined adapter with rank-16 LoRA and a 3,072-token context. One epoch over three verified corrections and three rehearsal dialogues took two optimizer steps, with batch size one and four gradient accumulation steps. [NVIDIA L40S specifications](https://www.nvidia.com/en-us/data-center/l40s/)
 
+The live-agent round continued from the corrective adapter (`58ba2c9f9d3e...`) on one NVIDIA L40S with a 4,096-token training window (8,192-token evaluation context). One epoch over 48 Lean-verified live-tool demonstrations (covering `trace`, `program`, `source`, `account`, `bridge`, `portfolio`, `archive`, `launch`, and `attribution`) plus 16 protocol-benchmark rehearsal dialogues took 16 optimizer steps (trained SHA-256 `f84f94e40be39ae74e879b481394cf4324d96efaefe635eb0d5ad6f649f7e780`).
+
 Use a CUDA-enabled Linux Python environment with PyTorch `2.14.1+cu130` and a compatible NVIDIA driver. Install the packages used by the training recipe.
 
 ```sh
@@ -38,10 +40,13 @@ For the proof-backed protocol exercises, also install the root `requirements.txt
 
 ## Recorded results
 
-| Run | Training examples | Held-out questions | Optimizer steps | Base matched all checks | Adapter matched all checks |
+| Run | Training examples | Held-out / live cases | Optimizer steps | Base matched all checks | Adapter matched all checks |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Market pilot | 38 | 16 | 10 | 11/16 | 12/16 |
-| Extended | 153 | 77 | 39 | Pending verification | Pending verification |
+| Extended (evidence cards) | 153 | 77 | 39 | 23/77 | 53/77 |
+| Live-agent (mainnet study) | 64 | 6 | 16 | 4/6 | 5/6 |
+
+On the 77 held-out evidence cards, the extended adapter matched 53/77 in bare JSON (37/51 investigation, 12/16 market, 4/10 case replay) versus 23/77 for the base checkpoint (0 bare JSON). On the six live Solana mainnet cases (`scripts/live_study_benchmark.py`), the live-agent adapter (`f84f94e4...`) passed 5/6 grounded cases in 10 total tool reads (pre-upgrade Token-2022 transfer, Token-2022 transfer-fee arithmetic, Orca Whirlpools IDL and upgrade authority, Circle CCTP V2 attestation, and USDC attribution/account metadata) versus 4/6 for the base checkpoint (15 reads, failing nested swap and CCTP V2). On the five public protocol regressions at 3,072 context, the live-agent adapter passed 4/5 and proactively invoked Lean 4 `route` verification on `stake-pool-entry` before reaching the 3,072-token ceiling.
 
 The pilot scores were recomputed from the saved replies using the same scorer for both models. An answer passes when its verdict, requested number or null, and citation set all match the key. The extended run's saved adapter has 14,254,080 parameters and a verified tensor fingerprint. The evidence-card scores measure reasoning over supplied records. The protocol benchmark separately checks evidence selection and reconstruction from a seed.
 

@@ -740,7 +740,7 @@
       { title: "Round 2 · Extended Cards (T4 · 39 steps)", score: "53/77 vs 23/77 Base", tone: "ok", detail: "Investigation 37/51, Market 12/16, Case Replay 4/10. SHA dcbcffb6…" },
       { title: "Round 3–4 · Multi-Turn & Refinement (L40S)", score: "5/7 Transfer · 7/7 Holdouts", tone: "ok", detail: "48 Lean-verified tool demos + 28 refinement rows. ALT & DLMM 7/7. SHA ad820093…" },
       { title: "Round 5 · Corrective & Evidence Repair (L40S)", score: "5/5 Public Regressions", tone: "ok", detail: "Loss-masked repairs + dynamic context budget. 0 context limits. SHA 58ba2c9f…" },
-      { title: "Live Mainnet Reasoning Baseline (L40S)", score: "1/3 Adapter vs 0/3 Base", tone: "warn", detail: "Adapter passed exact token-fee arithmetic (807765); next round trains live trace/program/source/Lean schema." },
+      { title: "Round 6 · Live Solana Agent (L40S · 16 steps)", score: "5/6 Live vs 4/6 Base", tone: "ok", detail: "Passed upgrade safety, Token-2022 fee delta, Orca IDL, CCTP V2, and USDC metadata in 10 reads vs 15 Base. SHA f84f94e4…" },
     ];
     ledger.replaceChildren();
     for (const r of rounds) {
