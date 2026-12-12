@@ -693,6 +693,7 @@
     if (prior) showWallet(prior.address, prior.recorded, true);
   };
   el("copy-subject").onclick = () => currentWallet && window.Casebook.copyText(currentWallet.address, "Copied " + short(currentWallet.address));
+  el("ask-anadu-wallet").onclick = () => currentWallet && window.Casebook.askAnadu(`Analyze this Solana address, its holdings, archive coverage, and any protocol role: ${currentWallet.address}`);
   el("open-as-program").onclick = () => currentWallet && window.Casebook.openProgram(currentWallet.address);
   el("watch-wallet").onclick = () => { if (currentWallet.watching) { stopWatch(); render(); } else startWatch(); };
   el("load-portfolio").onclick = () => currentWallet && fetchPortfolio(currentWallet);

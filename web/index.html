@@ -121,6 +121,7 @@
               </div>
             </div>
             <div class="subject-actions">
+              <button type="button" id="ask-anadu-wallet" class="btn primary compact">Ask Anadu</button>
               <button type="button" id="open-as-program" class="btn ghost compact">Inspect as Program</button>
               <button type="button" id="watch-wallet" class="btn secondary compact">Watch address</button>
               <p id="watch-status" class="muted xs" role="status" hidden></p>
@@ -538,40 +539,69 @@
         </div>
 
         <div class="desk-grid">
-          <section class="panel">
+          <section class="panel chat-panel">
             <div class="panel-head">
               <div>
-                <h2>Live Evidence Session</h2>
-                <p>Dispatch real Solana mainnet &amp; Lean 4 reads into a numbered evidence chain (<code>E1</code>, <code>E2</code>…).</p>
+                <h2>Ask Anadu · Live On-Chain Investigator</h2>
+                <p id="anadu-backend-label">Runs live Solana mainnet reads, Anchor PDA decoding, and Lean 4 proofs.</p>
               </div>
-              <button type="button" id="anadu-clear" class="btn ghost compact">Clear Session</button>
+              <div class="head-actions">
+                <button type="button" id="anadu-export-md" class="btn secondary compact">Export Dossier (.md)</button>
+                <button type="button" id="anadu-clear" class="btn ghost compact">Clear</button>
+              </div>
             </div>
-            <form id="anadu-tool-form" class="form-grid">
-              <div class="form-row">
-                <label>Evidence tool
-                  <select name="tool" id="anadu-tool-select">
-                    <option value="trace">trace — Full CPI execution + Lean balance check</option>
-                    <option value="program">program — Deployment, IDL, upgrade diff &amp; verified source</option>
-                    <option value="account">account — Decode Anchor PDA, Token-2022 extensions &amp; mints</option>
-                    <option value="portfolio">portfolio — SOL/SPL/Token-2022 + CoinGecko USD</option>
-                    <option value="archive">archive — Resumable SQLite wallet archive</option>
-                    <option value="attribution">attribution — Published address check</option>
-                    <option value="bridge">bridge — Circle CCTP V2 message pair</option>
-                    <option value="funding-timing">funding-timing — Lean 4 slot chronology check</option>
-                  </select>
-                </label>
-                <label id="anadu-key-label">Primary key (address or signature)<input name="key" required spellcheck="false" autocomplete="off" placeholder="Paste Solana address or tx signature…"></label>
-              </div>
-              <div class="form-row" id="anadu-extra-row" hidden>
-                <label id="anadu-extra-label">Secondary signature<input name="extra" spellcheck="false" autocomplete="off" placeholder="Target tx signature…"></label>
-              </div>
-              <div class="form-row">
-                <button type="submit" class="btn primary">Run Evidence Read</button>
-                <button type="button" id="anadu-export-md" class="btn secondary compact">Export Evidence Dossier (.md)</button>
-              </div>
+
+            <div class="chip-bar" style="padding:10px 16px 0;margin-bottom:0">
+              <span class="chip-label">Live Prompts:</span>
+              <button type="button" class="chip" data-anadu-prompt="Decode this Orca Whirlpool PDA state and inspect its owning program: HJPjoWUrhoZzkNfRpHuieeFk9WcZWjwy6PBjZ81ngndJ">Orca Whirlpool PDA</button>
+              <button type="button" class="chip" data-anadu-prompt="Inspect Token-2022 transfer fee delta and verify with Lean 4: 5rDXC5sZ974hJ7cjg8LCLbKUk8GCc6u2HQi1NamUZijLdFKxLWZk7DYgcnH1PUT21ffJsfgBCYKHnZKaDLUHf4qr">Token-2022 Fee + Lean</button>
+              <button type="button" class="chip" data-anadu-prompt="Check if this receipt predates deployment for Token-2022: 5koiuFqbzWExz54bdeQyKhfTxLGsRwjG9m7vCYTiNLxZvkKjmCvGhnWYKn8w59DDHdB9dBa3NZFpNfQX77WdWTky">Upgrade-Slot Check</button>
+              <button type="button" class="chip" data-anadu-prompt="Audit Orca Whirlpools deployment, upgrade authority, and Anchor IDL: whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc">Orca Program Audit</button>
+              <button type="button" class="chip" data-anadu-prompt="Verify Circle CCTP V2 cross-chain attestation: 3GeJZJuhF4Gmm2vxuZNvAtN9hcneimAvuLQ6wDa934WA4YQZSg5HkJeWG1BTVATiVQWs8vFhk5hDD4B9MGeaBj89">CCTP V2 Bridge</button>
+            </div>
+
+            <div id="anadu-chat-log" class="chat-log" aria-live="polite"></div>
+
+            <form id="anadu-chat-form" class="chat-composer">
+              <textarea id="anadu-chat-input" name="question" rows="2" required spellcheck="true"
+                        aria-label="Ask Anadu an on-chain Solana question"
+                        placeholder="Ask Anadu about any Solana wallet, program, PDA, mint, or tx signature (paste addresses/sigs inline)…"></textarea>
+              <button type="submit" class="btn primary">Investigate</button>
             </form>
             <p id="anadu-status" class="status-line" role="status" hidden></p>
-            <div id="anadu-evidence-list" class="evidence-feed"></div>
+
+            <details class="manual-tool-drawer">
+              <summary class="panel-head" style="cursor:pointer;border-top:1px solid var(--line)">
+                <div>
+                  <h3>Direct Single-Tool Evidence Runner</h3>
+                  <p>Run an individual Casebook tool manually into the session evidence chain.</p>
+                </div>
+              </summary>
+              <form id="anadu-tool-form" class="form-grid">
+                <div class="form-row">
+                  <label>Evidence tool
+                    <select name="tool" id="anadu-tool-select">
+                      <option value="trace">trace — Full CPI execution + Lean balance check</option>
+                      <option value="program">program — Deployment, IDL, upgrade diff &amp; verified source</option>
+                      <option value="account">account — Decode Anchor PDA, Token-2022 extensions &amp; mints</option>
+                      <option value="portfolio">portfolio — SOL/SPL/Token-2022 + CoinGecko USD</option>
+                      <option value="archive">archive — Resumable SQLite wallet archive</option>
+                      <option value="attribution">attribution — Published address check</option>
+                      <option value="bridge">bridge — Circle CCTP V2 message pair</option>
+                      <option value="funding-timing">funding-timing — Lean 4 slot chronology check</option>
+                    </select>
+                  </label>
+                  <label id="anadu-key-label">Primary key (address or signature)<input name="key" required spellcheck="false" autocomplete="off" placeholder="Paste Solana address or tx signature…"></label>
+                </div>
+                <div class="form-row" id="anadu-extra-row" hidden>
+                  <label id="anadu-extra-label">Secondary signature<input name="extra" spellcheck="false" autocomplete="off" placeholder="Target tx signature…"></label>
+                </div>
+                <div class="form-row">
+                  <button type="submit" class="btn secondary compact">Run Tool Read</button>
+                </div>
+              </form>
+              <div id="anadu-evidence-list" class="evidence-feed"></div>
+            </details>
           </section>
 
           <aside class="panel">

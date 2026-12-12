@@ -48,7 +48,11 @@
     // Top summary strip
     const headerPanel = element("section", undefined, "panel");
     const headActions = element("div", undefined, "head-actions");
+    const askBtn = element("button", "Ask Anadu", "btn primary compact");
+    askBtn.type = "button";
+    askBtn.addEventListener("click", () => window.Casebook.askAnadu(`Explain this Solana transaction, its CPI execution path, balance changes, and Lean 4 checks: ${data.signature}`));
     headActions.append(
+      askBtn,
       badge(data.success ? "Finalized · Success" : "Finalized · Failed", data.success ? "ok" : "bad"),
       copyButton(data.signature, "Copy Sig"),
       sourceLink(data.source, "Explorer ↗"),
@@ -317,6 +321,10 @@
 
     const top = element("section", undefined, "panel");
     const badges = element("div", undefined, "head-actions");
+    const askProg = element("button", "Ask Anadu", "btn primary compact");
+    askProg.type = "button";
+    askProg.addEventListener("click", () => window.Casebook.askAnadu(`Audit this Solana program's deployment, upgrade authority, Anchor IDL, and verified build: ${profile.program}`));
+    badges.append(askProg);
     if (attr?.label) badges.append(badge(`${attr.label.entity} · ${attr.label.role}`, "info"));
     badges.append(
       badge(profile.revision || "observed", profile.revision === "deployment_changed" ? "warn" : "ok"),
@@ -616,9 +624,119 @@
   });
 
   /* ========================================================================
-     4. ANADU INVESTIGATOR LAB
+     4. ANADU INVESTIGATOR CHAT & EVIDENCE LAB
      ======================================================================== */
   const sessionEvidence = [];
+  const chatHistory = [];
+
+  function renderChatLog() {
+    const log = el("anadu-chat-log");
+    log.replaceChildren();
+    if (!chatHistory.length) {
+      log.append(element("p", "Ask Anadu any question containing a Solana wallet, program, PDA, mint, or transaction signature — or pick a live prompt above.", "muted small"));
+      return;
+    }
+    for (const msg of chatHistory) {
+      const box = element("article", undefined, "chat-msg " + msg.role);
+      const head = element("div", undefined, "chat-msg-head");
+      head.append(element("strong", msg.role === "user" ? "Analyst" : "Anadu", "small"));
+      const right = element("div", undefined, "head-actions");
+      if (msg.model) right.append(badge(msg.model, msg.mode === "remote_model" ? "ok" : "info"));
+      for (const proof of msg.proofs || []) {
+        right.append(badge(`Lean 4: ${proof.status}`, proof.status === "verified" ? "ok" : proof.status === "contradicted" ? "bad" : "warn"));
+      }
+      head.append(right);
+      box.append(head, element("div", msg.text, "chat-msg-body"));
+
+      if (msg.observations?.length) {
+        const strip = element("div", undefined, "chat-ev-strip");
+        for (const obs of msg.observations) {
+          if (obs.evidence && obs.request) {
+            const chip = element("button", `${obs.evidence} · ${obs.request.tool}`, "chip");
+            chip.type = "button";
+            chip.title = JSON.stringify(obs.request);
+            chip.addEventListener("click", () => {
+              const t = obs.request.tool, k = obs.request.key;
+              if (t === "trace") window.Casebook.openTrace(k);
+              else if (t === "program") window.Casebook.openProgram(k);
+              else if (t === "account") { window.Casebook.openProgram(); runAccountDecode(k); }
+              else if (t === "bridge") window.Casebook.openBridge(k);
+              else window.Casebook.openWallet(k);
+            });
+            strip.append(chip);
+          }
+        }
+        const details = element("details");
+        details.append(element("summary", `Inspect ${msg.observations.length} live read & proof trace(s)`, "small muted"));
+        details.append(element("pre", JSON.stringify(msg.observations, null, 2), "code-block"));
+        box.append(strip, details);
+      }
+      log.append(box);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function submitAnaduChat(questionText) {
+    if (!localServer) {
+      showStatus("#anadu-status", "Start scripts/serve.py locally to run live Anadu investigations.");
+      return;
+    }
+    const q = questionText.trim();
+    if (!q) return;
+    const form = el("anadu-chat-form");
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    chatHistory.push({ role: "user", text: q });
+    renderChatLog();
+    showStatus("#anadu-status", "Anadu is reading live Solana mainnet evidence and running Lean 4 checks…");
+    try {
+      const response = await fetch("/api/anadu-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Anadu investigation failed.");
+      chatHistory.push({
+        role: "assistant", text: data.answer, model: data.model, mode: data.mode,
+        observations: data.observations || [], proofs: data.proofs || [],
+      });
+      for (const obs of data.observations || []) {
+        if (obs.evidence && obs.request) {
+          sessionEvidence.push({
+            id: "E" + (sessionEvidence.length + 1), tool: obs.request.tool,
+            key: obs.request.key, verdict: data.mode, summary: obs.result,
+            observed_at: new Date().toISOString(),
+          });
+        }
+      }
+      renderChatLog();
+      renderEvidenceFeed();
+      showStatus("#anadu-status", "");
+    } catch (err) {
+      showStatus("#anadu-status", err.message);
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  el("anadu-chat-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const box = el("anadu-chat-input");
+    const text = box.value.trim();
+    if (!text) return;
+    box.value = "";
+    submitAnaduChat(text);
+  });
+  el("anadu-chat-input").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      el("anadu-chat-form").requestSubmit();
+    }
+  });
+  document.querySelectorAll("[data-anadu-prompt]").forEach(b => {
+    b.addEventListener("click", () => submitAnaduChat(b.dataset.anaduPrompt));
+  });
 
   el("anadu-tool-select").addEventListener("change", () => {
     const tool = el("anadu-tool-select").value;
@@ -720,13 +838,18 @@
 
   el("anadu-clear").addEventListener("click", () => {
     sessionEvidence.length = 0;
+    chatHistory.length = 0;
+    renderChatLog();
     renderEvidenceFeed();
     showStatus("#anadu-status", "Session cleared.");
   });
 
   el("anadu-export-md").addEventListener("click", () => {
-    if (!sessionEvidence.length) { window.Casebook.toast("Run at least one evidence read first"); return; }
-    const lines = ["# Casebook Anadu Evidence Dossier", "", `Generated: ${new Date().toISOString()}`, ""];
+    if (!sessionEvidence.length && !chatHistory.length) { window.Casebook.toast("Run an Anadu investigation first"); return; }
+    const lines = ["# Casebook Anadu Investigation Dossier", "", `Generated: ${new Date().toISOString()}`, ""];
+    for (const msg of chatHistory) {
+      lines.push(`### ${msg.role === "user" ? "Question" : "Anadu (" + (msg.model || "investigator") + ")"}`, "", msg.text, "");
+    }
     for (const item of sessionEvidence) {
       lines.push(`## ${item.id} · ${item.tool} (${item.key})`, "", `Verdict: **${item.verdict || "observed"}**`, "", "```json", JSON.stringify(item.summary, null, 2), "```", "");
     }
@@ -752,6 +875,7 @@
     }
   }
 
+  renderChatLog();
   renderEvidenceFeed();
   renderLedger();
 

@@ -10,6 +10,7 @@ from sqlite3 import Error as SQLiteError
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
+from anadu_chat import backend_status as anadu_backend_status, investigate as anadu_investigate
 from attribution import attribute_address
 from cctp import pair_bridge
 from evidence import ROOT, recent_funding
@@ -55,6 +56,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "lean_available": lean_bin is not None,
                     "coingecko_pro": bool(os.environ.get("COINGECKO_PRO_API_KEY")),
                     "custom_rpc": bool(os.environ.get("CASEBOOK_SOLANA_RPC")),
+                    "anadu": anadu_backend_status(),
                 }
             elif path.path == "/api/replay":
                 data = review(query.get("market", "Spot"))
@@ -107,6 +109,31 @@ class Handler(SimpleHTTPRequestHandler):
         except (RuntimeError, URLError, TimeoutError, SQLiteError) as error:
             return self.json_response({"error": str(error)}, 502)
         except (KeyError, IndexError, TypeError) as error:
+            return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
+        self.json_response(data)
+
+    def do_POST(self):
+        port = self.server.server_port
+        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
+        path = urlsplit(self.path)
+        if path.path != "/api/anadu-chat":
+            return self.json_response({"error": "Unknown endpoint."}, 404)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 65536:
+                raise ValueError("Request body must be between 1 and 65536 bytes.")
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a JSON object with question and optional seed.")
+            data = anadu_investigate(body.get("question", ""), body.get("seed"))
+        except (ValueError, json.JSONDecodeError) as error:
+            return self.json_response({"error": str(error)}, 400)
+        except LookupError as error:
+            return self.json_response({"error": str(error)}, 404)
+        except (RuntimeError, URLError, TimeoutError, SQLiteError) as error:
+            return self.json_response({"error": str(error)}, 502)
+        except (KeyError, IndexError, TypeError):
             return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         self.json_response(data)
 

@@ -478,6 +478,10 @@ async function checkEngineStatus() {
       anaduLean.textContent = st.lean_available ? "Lean 4.36.0 Ready" : "Unavailable";
       anaduLean.classList.toggle("accent-text", st.lean_available);
     }
+    const backendLbl = find("#anadu-backend-label");
+    if (backendLbl && st.anadu) {
+      backendLbl.textContent = `Backend: ${st.anadu.model} (${st.anadu.mode === "remote_model" ? "LLM + live tools" : "Live mainnet tools + Lean 4"})`;
+    }
   } catch {
     pill.classList.add("warn");
     text.textContent = "Server Offline";
@@ -601,6 +605,14 @@ window.Casebook = {
     selectView("forensics");
     const form = find("#bridge-form");
     if (form && signature) form.elements.signature.value = signature;
+  },
+  askAnadu(promptText) {
+    selectView("anadu");
+    const box = find("#anadu-chat-input");
+    if (box) {
+      box.value = promptText;
+      box.focus();
+    }
   },
   monoNode, badge, copyButton, copyText, toast, fmtUsd, keyBytes,
 };
