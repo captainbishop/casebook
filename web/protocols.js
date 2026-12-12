@@ -864,6 +864,7 @@
       { title: "Round 3–4 · Multi-Turn & Refinement (L40S)", score: "5/7 Transfer · 7/7 Holdouts", tone: "ok", detail: "48 Lean-verified tool demos + 28 refinement rows. ALT & DLMM 7/7. SHA ad820093…" },
       { title: "Round 5 · Corrective & Evidence Repair (L40S)", score: "5/5 Public Regressions", tone: "ok", detail: "Loss-masked repairs + dynamic context budget. 0 context limits. SHA 58ba2c9f…" },
       { title: "Round 6 · Live Solana Agent (L40S · 16 steps)", score: "5/6 Live vs 4/6 Base", tone: "ok", detail: "Passed upgrade safety, Token-2022 fee delta, Orca IDL, CCTP V2, and USDC metadata in 10 reads vs 15 Base. SHA f84f94e4…" },
+      { title: "Round 7 · Protocol & PDA Mastery (L40S · 11 steps)", score: "7/8 Live vs 6/8 Base", tone: "ok", detail: "Passed live Orca Whirlpool Anchor PDA state + Token-2022 transfer-fee extension in 21 turns vs 39 Base. SHA 6d9fd8bf…" },
     ];
     ledger.replaceChildren();
     for (const r of rounds) {
