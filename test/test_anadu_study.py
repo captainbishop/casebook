@@ -86,3 +86,29 @@ class AnaduStudyTests(unittest.TestCase):
                     main()
             load.assert_not_called()
             self.assertIn("different base_revision", stderr.getvalue())
+
+    def test_account_tool_and_live_lean_verification_work_in_study(self):
+        import os
+        import shutil
+        from anadu_live_curriculum import build_live_demonstrations, verify_disjoint_from_live_benchmark
+        from anadu_study import read_tool
+
+        fake_account = {
+            "context": {"slot": 480000001},
+            "value": {
+                "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                "executable": False,
+                "lamports": 1461600,
+                "space": 82,
+                "data": {"parsed": {"type": "mint", "info": {"decimals": 6}}},
+            },
+        }
+        with patch("anadu_study.rpc", return_value=fake_account):
+            info = read_tool({"tool": "account", "key": PROGRAM}, {}, {})
+        self.assertTrue(info["exists"])
+        self.assertEqual(info["parsed"]["info"]["decimals"], 6)
+
+        if shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean"):
+            rows, keys = build_live_demonstrations(per_family=1)
+            verify_disjoint_from_live_benchmark(keys)
+            self.assertEqual(len(rows), 8)
