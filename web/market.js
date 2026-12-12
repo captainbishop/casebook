@@ -18,20 +18,22 @@ function openActivity(address, through) {
   const form = find("#activity-form");
   form.elements.account.value = address;
   form.elements.through.value = through == null ? "" : new Date(through * 1000).toISOString().slice(0, 19);
-  selectView("activity");
+  selectView("replay");
+  find("#activity-section")?.scrollIntoView({ behavior: "smooth" });
   searchActivity();
 }
 
 function activityButton(address, through, title) {
   const button = element("button", title, "data-link");
   button.type = "button";
-  button.title = "Look up " + address;
+  button.setAttribute("translate", "no");
+  button.title = "Search captured fills for " + address;
   button.addEventListener("click", () => openActivity(address, through));
   return button;
 }
 
 function fillTable(records, family, through) {
-  const {container, body} = makeTable(["Time", family ? "Address" : "Market and role", "Instrument", "Action", "Turnover", "Receipt"]);
+  const { container, body } = makeTable(["Time", family ? "Address" : "Market & Role", "Instrument", "Action", "Turnover", "Receipt"]);
   container.classList.add("activity-table");
   for (const fill of records) {
     const row = element("tr");
@@ -43,14 +45,21 @@ function fillTable(records, family, through) {
     cell(row, instrument, "mono wrap").title = fill.instrument;
     cell(row, actionName(fill, fillMarket));
     cell(row, dollars.format(fill.usd), "numeric");
-    cell(row, fill.signature ? sourceLink(explorer + fill.signature, "Open ↗") : "Unavailable");
+    if (fill.signature && localServer) {
+      const btn = element("button", "Trace ↗", "data-link");
+      btn.type = "button";
+      btn.addEventListener("click", () => window.Casebook.openTrace(fill.signature));
+      cell(row, btn);
+    } else {
+      cell(row, fill.signature ? sourceLink(explorer + fill.signature, "Open ↗") : "Unavailable");
+    }
     body.append(row);
   }
   return container;
 }
 
 function benchmarkSentence(benchmark) {
-  const format = new Intl.NumberFormat("en-GB", {style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero"});
+  const format = new Intl.NumberFormat("en-GB", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
   return "Over the hour ending " + fmtTime(benchmark.end) + ", " + benchmark.symbol + " returned " +
     format.format(benchmark.token_return_usd) + " in USD and SOL returned " + format.format(benchmark.sol_return_usd) +
     ". Measured in SOL, " + benchmark.symbol + " returned " + format.format(benchmark.token_return_sol) + ".";
@@ -72,12 +81,12 @@ function paintMarketBrief() {
     const benchmark = current.benchmark;
     benchmarkText.textContent = benchmarkSentence(benchmark);
     source.append(" · SOL benchmark powered by ", sourceLink("https://www.coingecko.com/en/api", "CoinGecko API"));
-    const {container, body} = makeTable(["Benchmark time", benchmark.symbol + " close (USD)", "SOL (USD)"]);
+    const { container, body } = makeTable(["Benchmark time", benchmark.symbol + " close (USD)", "SOL (USD)"]);
     [benchmark.start, benchmark.end].forEach((time, index) => {
       const row = element("tr");
       cell(row, fmtTime(time), "mono");
-      cell(row, String(benchmark.token_usd[index]), "mono");
-      cell(row, String(benchmark.sol_usd[index]), "mono");
+      cell(row, String(benchmark.token_usd[index]), "mono numeric");
+      cell(row, String(benchmark.sol_usd[index]), "mono numeric");
       body.append(row);
     });
     evidence.append(container);
@@ -88,7 +97,7 @@ function paintMarketBrief() {
 }
 
 function downloadText(filename, text, mime) {
-  const url = URL.createObjectURL(new Blob([text], {type: mime}));
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const link = element("a");
   link.href = url;
   link.download = filename;
@@ -101,6 +110,7 @@ function markdownText(value) {
 }
 
 function exportBrief() {
+  if (!current) return;
   const brief = current.brief;
   const [credit, provider, providerUrl] = sourceCredit(market, current.source);
   const utc = seconds => new Date(seconds * 1000).toISOString();
@@ -136,14 +146,14 @@ async function searchActivity() {
   const form = find("#activity-form");
   const address = form.elements.account.value.trim();
   const value = form.elements.through.value;
-  const params = {address};
+  const params = { address };
   if (value) params.through = String(Date.parse(value + "Z") / 1000);
   const request = ++activityRequest;
   const button = form.querySelector("[type=submit]");
   const output = find("#activity-result");
   button.disabled = true;
   output.hidden = true;
-  showStatus("#activity-status", "Searching the captured fills…");
+  showStatus("#activity-status", "Searching captured fills…");
   try {
     const result = await query("/api/activity", params);
     if (request !== activityRequest) return;
@@ -152,7 +162,7 @@ async function searchActivity() {
     const description = result.address + (result.through == null ? " · Full capture" : " · Through " + fmtTime(result.through));
     output.replaceChildren(panelTitle(integer.format(records.length) + (records.length === 1 ? " captured fill" : " captured fills"), description));
     if (records.length) {
-      const sources = element("p", "", "subtext flow-source");
+      const sources = element("p", "", "desk-note");
       families.forEach((family, index) => {
         const [credit, name, url] = sourceCredit(family, records.find(row => row.market === family).source);
         if (index) sources.append(" · ");
@@ -160,7 +170,7 @@ async function searchActivity() {
       });
       output.append(sources, fillTable(records, null, result.through));
     } else {
-      output.append(element("p", "This address has no matching fills in the selected archive window. Other venues and onchain activity fall outside this search.", "message"));
+      output.append(element("p", "No matching fills in the selected archive window. Other venues and onchain activity fall outside this search.", "message"));
     }
     showStatus("#activity-status", integer.format(result.scanned) + " archived fills searched · Capture updated " + fmtTime(Date.parse(result.snapshot_at) / 1000));
     output.hidden = false;

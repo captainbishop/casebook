@@ -4,17 +4,26 @@ const training = window.CASEBOOK_TRAINING;
 const reference = window.CASEBOOK_REFERENCE;
 const localServer = location.protocol !== "file:";
 const explorer = "https://explorer.solana.com/tx/";
-const views = ["investigate", "replay", "activity", "connections", "receipts", "coverage"];
-const venues = {Spot: "PumpSwap · spot", Perps: "Velocity · perpetuals", Prediction: "Jupiter · prediction"};
-const dateTime = new Intl.DateTimeFormat("en-GB", {timeZone: "Africa/Lagos", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
-const dollars = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 2});
+const views = ["wallet", "trace", "program", "forensics", "replay", "anadu", "coverage"];
+const legacyAliases = { investigate: "wallet", receipts: "trace", connections: "wallet", activity: "replay" };
+const venues = { Spot: "PumpSwap · spot", Perps: "Velocity · perpetuals", Prediction: "Jupiter · prediction" };
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const integer = new Intl.NumberFormat("en-US");
+
+let timeZoneMode = localStorage.getItem("casebook-tz") || "UTC";
 let market = "Spot";
 let current;
 let selected;
 let revealed = false;
-let receiptRequest = 0;
-let fundingRequest = 0;
+
+function makeDateFormatter() {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: timeZoneMode === "UTC" ? "UTC" : undefined,
+    year: "numeric", month: "short", day: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+}
+let dateTime = makeDateFormatter();
 
 function find(selector) {
   return document.querySelector(selector);
@@ -27,8 +36,15 @@ function element(tag, text, className) {
   return item;
 }
 
+function monoNode(tag, text, className = "") {
+  const item = element(tag, text, (className ? className + " " : "") + "mono");
+  item.setAttribute("translate", "no");
+  return item;
+}
+
 function cell(row, content, className) {
   const td = element("td", undefined, className);
+  if (className && className.includes("mono")) td.setAttribute("translate", "no");
   td.append(content instanceof Node ? content : document.createTextNode(content ?? "—"));
   row.append(td);
   return td;
@@ -36,8 +52,14 @@ function cell(row, content, className) {
 
 function label(text, value) {
   const item = element("div");
-  item.append(element("span", text), element("strong", value));
+  const strong = element("strong", value);
+  strong.setAttribute("translate", "no");
+  item.append(element("span", text), strong);
   return item;
+}
+
+function badge(text, tone = "neutral") {
+  return element("span", text, "badge " + tone);
 }
 
 function short(key) {
@@ -45,11 +67,20 @@ function short(key) {
 }
 
 function fmtTime(seconds) {
-  return seconds ? dateTime.format(new Date(seconds * 1000)) + " WAT" : "Time unavailable";
+  if (!seconds) return "Time unavailable";
+  return dateTime.format(new Date(seconds * 1000)) + (timeZoneMode === "UTC" ? " UTC" : "");
 }
 
 function percent(n) {
   return n == null ? "—" : (n * 100).toFixed(1) + "%";
+}
+
+function fmtUsd(value) {
+  if (value == null || value === "") return "—";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "—";
+  if (Math.abs(num) > 0 && Math.abs(num) < 0.01) return "$" + num.toFixed(4);
+  return dollars.format(num);
 }
 
 function sourceLink(url, title) {
@@ -62,30 +93,85 @@ function sourceLink(url, title) {
   return anchor;
 }
 
-const toolsMenu = find(".utility-nav");
+function toast(text) {
+  const region = find("#toast-region");
+  if (!region) return;
+  const node = element("div", text, "toast");
+  region.append(node);
+  setTimeout(() => {
+    node.style.opacity = "0";
+    node.style.transform = "translateY(6px)";
+    setTimeout(() => node.remove(), 220);
+  }, 2200);
+}
 
-function closeTools() {
-  if (!toolsMenu.open) return;
-  const summary = toolsMenu.querySelector("summary");
-  const restoreFocus = toolsMenu.contains(document.activeElement);
-  toolsMenu.open = false;
-  if (restoreFocus) summary.focus();
+function copyText(value, msg = "Copied to clipboard") {
+  if (!value) return;
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(value).then(() => toast(msg)).catch(() => toast("Copy failed"));
+  } else {
+    toast(value);
+  }
+}
+
+function copyButton(value, text = "Copy") {
+  const btn = element("button", text, "btn ghost xs");
+  btn.type = "button";
+  btn.addEventListener("click", () => copyText(value, "Copied " + short(value)));
+  return btn;
+}
+
+function keyBytes(value) {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,88}$/.test(value)) return 0;
+  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let number = 0n;
+  for (const char of value) number = number * 58n + BigInt(alphabet.indexOf(char));
+  const leadingZeroBytes = value.match(/^1*/)[0].length;
+  return leadingZeroBytes + (number === 0n ? 0 : Math.ceil(number.toString(16).length / 2));
+}
+
+function isEvmHash(value) {
+  return /^0x[0-9a-fA-F]{64}$/.test(value);
+}
+
+function parseRoute() {
+  const raw = location.hash.slice(1);
+  const [rawView, rawQuery = ""] = raw.split("?");
+  const mapped = legacyAliases[rawView] || rawView;
+  const view = views.includes(mapped) ? mapped : "wallet";
+  const params = new URLSearchParams(rawQuery);
+  if (rawView === "connections" && !params.has("tab")) params.set("tab", "funding");
+  return { view, params, legacy: rawView };
+}
+
+function selectView(view, params = null) {
+  const target = views.includes(view) ? view : "wallet";
+  const queryText = params && [...params.entries()].length ? "?" + params.toString() : "";
+  const nextHash = "#" + target + queryText;
+  if (location.hash !== nextHash) location.hash = nextHash;
+  else showView();
+}
+
+const routeListeners = [];
+function onRoute(fn) {
+  routeListeners.push(fn);
+  fn(parseRoute());
 }
 
 function showView() {
-  const name = location.hash.slice(1);
-  const view = views.includes(name) ? name : "investigate";
-  document.querySelectorAll("[data-view]").forEach(node => { node.hidden = node.dataset.view !== view; });
+  const route = parseRoute();
+  document.querySelectorAll("[data-view]").forEach(node => { node.hidden = node.dataset.view !== route.view; });
   document.querySelectorAll("[data-page]").forEach(node => {
-    if (node.dataset.page === view) node.setAttribute("aria-current", "page");
+    if (node.dataset.page === route.view) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   });
-  closeTools();
-}
-
-function selectView(view) {
-  location.hash = view;
-  showView();
+  if (route.view === "replay" && route.params.get("market") && route.params.get("market") !== market) {
+    changeMarket(route.params.get("market"), false);
+  }
+  if (route.legacy === "activity") {
+    find("#activity-section")?.scrollIntoView({ behavior: "smooth" });
+  }
+  for (const listener of routeListeners) listener(route);
 }
 
 function actionName(fill, exchange = market) {
@@ -99,14 +185,17 @@ function makeJournal(records) {
     const line = element("li");
     const summary = element("div");
     const side = market === "Prediction" ? " " + fill.instrument : "";
-    summary.append(element("div", actionName(fill) + side + " · " + dollars.format(fill.usd), "action"), element("div", fmtTime(fill.time), "time"));
+    summary.append(
+      element("div", actionName(fill) + side + " · " + dollars.format(fill.usd), "action"),
+      element("div", fmtTime(fill.time), "time")
+    );
     line.append(summary);
     if (fill.signature && !localServer) {
       line.append(sourceLink(explorer + fill.signature, "Open receipt ↗"));
     } else if (fill.signature) {
-      const open = element("button", "Inspect ↗", "tx-link");
+      const open = element("button", "Trace ↗", "tx-link");
       open.type = "button";
-      open.addEventListener("click", () => inspect(fill.signature));
+      open.addEventListener("click", () => window.Casebook.openTrace(fill.signature));
       line.append(open);
     }
     list.append(line);
@@ -136,7 +225,7 @@ function paintRanking() {
   rows.replaceChildren();
   current.candidates.forEach((candidate, index) => {
     const row = element("tr", undefined, candidate.actor === selected?.actor ? "selected" : "");
-    const choice = element("button", short(candidate.actor), "wallet-button");
+    const choice = monoNode("button", short(candidate.actor), "wallet-button");
     choice.type = "button";
     choice.title = candidate.actor;
     choice.setAttribute("aria-pressed", String(selected?.actor === candidate.actor));
@@ -157,7 +246,7 @@ function paintRanking() {
     bar.style.width = (candidate.score * 100) + "%";
     track.append(bar);
     score.append(element("span", (candidate.score * 100).toFixed(0)), track);
-    cell(row, String(index + 1).padStart(2, "0"), "rank-cell mono");
+    cell(row, String(index + 1).padStart(2, "0"), "mono muted");
     cell(row, choice);
     cell(row, score);
     cell(row, dollars.format(candidate.recent_usd), "numeric");
@@ -170,27 +259,22 @@ function paintParticipant() {
   panel.replaceChildren();
   if (!selected) return;
   find("#participant-role").textContent = "Address role · " + selected.role;
-  panel.append(element("code", selected.actor, "address-chip"));
+  const chip = monoNode("code", selected.actor, "address-chip");
+  panel.append(chip);
   const stats = element("div", undefined, "detail-stats");
   stats.append(label("Recent turnover", dollars.format(selected.recent_usd)), label("Follow-up threshold", dollars.format(selected.threshold)));
   panel.append(stats, element("h3", "Trades before cutoff", "small-heading"), makeJournal(selected.before));
-  const lookup = activityButton(selected.actor, current.cut, "View address activity");
-  lookup.className = "button secondary compact";
-  panel.append(lookup);
-  if (market !== "Perps") {
-    const button = element("button", "Open in funding connections", "button secondary compact");
-    button.type = "button";
-    button.addEventListener("click", () => {
-      const form = find("#funding-form");
-      form.elements.address.value = selected.actor;
-      form.elements.before.value = selected.before.at(-1)?.signature || "";
-      find("#funding-status").textContent = "";
-      find("#funding-result").hidden = true;
-      selectView("connections");
-      form.elements.address.focus();
-    });
-    panel.append(button);
+  const actions = element("div", undefined, "desk-actions");
+  const lookup = activityButton(selected.actor, current.cut, "Search fills");
+  lookup.className = "btn secondary compact";
+  actions.append(lookup, copyButton(selected.actor, "Copy key"));
+  if (market !== "Perps" && keyBytes(selected.actor) === 32) {
+    const openBtn = element("button", "Open in Wallet Desk", "btn secondary compact");
+    openBtn.type = "button";
+    openBtn.addEventListener("click", () => window.Casebook.openWallet(selected.actor));
+    actions.append(openBtn);
   }
+  panel.append(actions);
   paintOutcome();
 }
 
@@ -203,11 +287,16 @@ function paintOutcome() {
   target.replaceChildren();
   if (revealed && selected) {
     const state = selected.outcome ? "Threshold reached" : "Below threshold";
-    target.append(element("h3", state, "small-heading"), element("p", dollars.format(selected.future_usd) + " of recorded turnover through " + fmtTime(selected.end) + "."), makeJournal(selected.after));
+    target.append(
+      element("h3", state, "small-heading"),
+      element("p", dollars.format(selected.future_usd) + " of recorded turnover through " + fmtTime(selected.end) + ".", "muted small"),
+      makeJournal(selected.after)
+    );
   }
 }
 
 function paintReplay() {
+  if (!current) return;
   find("#symbol-icon").textContent = current.name.trim().slice(0, 1);
   find("#market-venue").textContent = venues[market];
   find("#market-title").textContent = current.name;
@@ -216,8 +305,8 @@ function paintReplay() {
   const report = training.report.metrics[market];
   const metrics = [
     ["Candidates", current.candidates.length, "At this cutoff"],
-    ["Held-out examples", report.model.rows, "Across this market sample"],
-    ["Top-five precision", percent(report.model.top5_precision), report.model.rows < 30 ? "Small comparison sample" : "Across held-out windows"],
+    ["Held-out rows", report.model.rows, "Across market sample"],
+    ["Top-five P@5", percent(report.model.top5_precision), report.model.rows < 30 ? "Small sample" : "Held-out windows"],
   ];
   const figures = find("#key-figures");
   figures.replaceChildren();
@@ -233,7 +322,7 @@ function paintReplay() {
   paintParticipant();
 }
 
-function changeMarket(name) {
+function changeMarket(name, syncUrl = true) {
   const next = training?.cases.find(caseData => caseData.market === name);
   if (!next) return;
   market = name;
@@ -243,11 +332,21 @@ function changeMarket(name) {
   find("#ranking-status").hidden = true;
   document.querySelectorAll("[data-market]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.market === name)));
   paintReplay();
+  if (syncUrl && parseRoute().view === "replay") {
+    const p = new URLSearchParams();
+    p.set("market", name);
+    history.replaceState(null, "", "#replay?" + p.toString());
+  }
 }
 
-async function query(path, params) {
-  if (!localServer) throw new Error("Start the local Casebook server to run a new query. The captured replay and receipt can be opened from this file.");
-  const response = await fetch(path + "?" + new URLSearchParams(params), {headers: {"Accept": "application/json"}});
+async function query(path, params = {}) {
+  if (!localServer) throw new Error("Start scripts/serve.py locally to run live mainnet queries.");
+  const clean = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && String(v).trim() !== "") clean[k] = String(v).trim();
+  }
+  const qs = new URLSearchParams(clean).toString();
+  const response = await fetch(path + (qs ? "?" + qs : ""), { headers: { Accept: "application/json" } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "The query did not complete.");
   return data;
@@ -255,6 +354,7 @@ async function query(path, params) {
 
 function showStatus(selector, text) {
   const node = find(selector);
+  if (!node) return;
   node.hidden = !text;
   node.textContent = text;
 }
@@ -275,214 +375,197 @@ function makeTable(headers) {
   const head = element("thead");
   const line = element("tr");
   for (const header of headers) {
-    const cell = element("th", header);
-    cell.scope = "col";
-    line.append(cell);
+    const th = element("th", header);
+    th.scope = "col";
+    line.append(th);
   }
   head.append(line);
   const body = element("tbody");
   table.append(head, body);
   container.append(table);
-  return {container, body};
+  return { container, body };
 }
 
 function panelTitle(title, description, link) {
   const head = element("div", undefined, "panel-head");
   const left = element("div");
-  left.append(element("h2", title), element("p", description));
+  left.append(element("h2", title));
+  if (description) left.append(element("p", description));
   head.append(left);
   if (link) head.append(link);
   return head;
 }
 
-function balanceCheck(check, totals) {
-  const box = element("section", undefined, "balance-check");
-  const heading = {reconciled: "Native SOL totals reconcile", different: "Native SOL totals differ", unavailable: "Native SOL check unavailable"};
-  box.append(element("h3", heading[check.status]));
-  if (totals) {
-    const values = element("div", undefined, "detail-stats");
-    values.append(label("Opening lamports", integer.format(BigInt(totals.opening))),
-      label("Closing lamports", integer.format(BigInt(totals.closing))), label("Network fee", integer.format(BigInt(totals.fee))));
-    box.append(values);
-  }
-  box.append(element("p", check.reason || "Lean 4 checked whether closing balances plus the network fee equal opening balances.", "subtext"));
-  return box;
-}
-
-function paintReceipt(data) {
-  const output = find("#receipt-result");
-  output.replaceChildren(panelTitle(data.success ? "Finalized receipt" : "Finalized failed transaction", "Slot " + integer.format(data.slot) + " · " + fmtTime(data.time), sourceLink(data.source, "Open explorer ↗")));
-  const meta = element("div", undefined, "participant-detail");
-  meta.append(element("div", "Fee payer", "small-heading"), activityButton(data.fee_payer, data.time, data.fee_payer));
-  const signers = element("div", undefined, "mono wrap");
-  data.signers.forEach((address, index) => {
-    if (index) signers.append(" · ");
-    signers.append(activityButton(address, data.time, address));
-  });
-  meta.append(element("div", "Transaction signers", "small-heading"), signers);
-  output.append(meta);
-  if (data.balance_check) output.append(balanceCheck(data.balance_check, data.balance_totals));
-  output.append(element("div", data.transfers.length + " decoded transfers", "participant-detail small-heading"));
-  const {container, body} = makeTable(["Path", "From account", "To account", "Asset", "Amount"]);
-  for (const transfer of data.transfers) {
-    const row = element("tr");
-    cell(row, transfer.path, "mono");
-    cell(row, activityButton(transfer.source, data.time, short(transfer.source)), "mono");
-    cell(row, activityButton(transfer.destination, data.time, short(transfer.destination)), "mono");
-    cell(row, short(transfer.asset), "mono").title = transfer.asset || "";
-    cell(row, amount(transfer), "mono");
-    body.append(row);
-  }
-  if (data.transfers.length) output.append(container);
-  else output.append(element("p", "No supported transfers were decoded for this receipt.", "message"));
-  output.hidden = false;
-}
-
-async function inspect(signature, useReference = false) {
-  const request = ++receiptRequest;
-  const form = find("#receipt-form");
-  form.elements.signature.value = signature;
-  const button = form.querySelector("[type=submit]");
-  button.disabled = true;
-  const output = find("#receipt-result");
-  output.hidden = true;
-  selectView("receipts");
-  showStatus("#receipt-status", "Loading finalized receipt…");
-  try {
-    const data = useReference ? reference : await query("/api/receipt", {signature});
-    if (request !== receiptRequest) return;
-    if (!data) throw new Error("The captured reference receipt is unavailable.");
-    paintReceipt(data);
-    showStatus("#receipt-status", useReference ? "Captured PumpSwap example." : "Receipt loaded from Solana mainnet.");
-  } catch (error) {
-    if (request === receiptRequest) showStatus("#receipt-status", error.message);
-  } finally {
-    if (request === receiptRequest) button.disabled = false;
-  }
-}
-
-function paintFunding(data) {
-  const output = find("#funding-result");
-  const description = data.seed + " · " + data.scanned + " address-history entries scanned · Up to " + data.per_address + " per address · Depth " + data.depth;
-  output.replaceChildren(panelTitle(data.edges.length + " observed inbound transfers", description));
-  const {container, body} = makeTable(["Hop", "From", "To", "Amount", "Receipt", "Source activity"]);
-  for (const edge of data.edges) {
-    const row = element("tr");
-    cell(row, edge.hop, "mono");
-    const pivot = element("button", short(edge.source), "wallet-button");
-    pivot.type = "button";
-    pivot.title = "Trace " + edge.source;
-    pivot.addEventListener("click", () => {
-      const form = find("#funding-form");
-      form.elements.address.value = edge.source;
-      form.elements.before.value = edge.signature;
-      output.hidden = true;
-      showStatus("#funding-status", "Source address and reference transaction selected. Trace funding to search earlier transfers.");
-      form.elements.address.focus();
-    });
-    cell(row, pivot, "mono");
-    cell(row, short(edge.destination), "mono").title = edge.destination;
-    cell(row, amount(edge), "mono");
-    cell(row, sourceLink(edge.source_url, "Path " + edge.path + " ↗"));
-    cell(row, activityButton(edge.source, edge.time, "Search fills"));
-    body.append(row);
-  }
-  if (data.edges.length) output.append(container);
-  else output.append(element("p", "No incoming native SOL transfers were found in the scanned history.", "message"));
-  if (data.errors.length) output.append(element("p", data.errors.length + " provider read errors. Coverage is partial.", "message"));
-  output.hidden = false;
-}
-
-function paintFundingTiming(data) {
-  const output = find("#funding-check-result");
-  const descriptions = {
-    contradicted: ["Funding link contradicted", "The proposed source appears in a later slot. Lean 4 checked the ordering rule."],
-    unresolved: ["Funding link unresolved", "Lean 4 checked that the proposed source appears in the same or an earlier slot."],
-    unavailable: ["Funding timing unavailable", data.reason],
-  };
-  output.replaceChildren(panelTitle(...descriptions[data.status]));
-  const {container, body} = makeTable(["Role", "Finalized slot", "Receipt"]);
-  data.receipts.forEach((record, index) => {
-    const row = element("tr");
-    cell(row, index === 0 ? "Proposed source" : "Transaction to check");
-    cell(row, integer.format(BigInt(record.slot)), "mono");
-    cell(row, sourceLink(record.source, short(record.signature) + " ↗"), "mono");
-    body.append(row);
-  });
-  output.append(container);
-  output.hidden = false;
-}
-
 function paintCoverage() {
   const report = training?.report;
-  if (!report) return;
   const output = find("#training-summary");
-  output.append(panelTitle("Training run", integer.format(report.fills) + " fills · " + integer.format(report.train_rows) + " training rows · " + integer.format(report.test_rows) + " held-out rows"));
-  const {container, body} = makeTable(["Market", "Captured fills", "Held-out rows", "Model P@5", "Recency P@5", "Turnover P@5"]);
-  for (const family of ["All", "Spot", "Perps", "Prediction"]) {
-    const measures = report.metrics[family];
-    const row = element("tr");
-    cell(row, family);
-    cell(row, integer.format(report.sources[family]?.fills ?? report.fills), "mono");
-    cell(row, integer.format(measures.model.rows), "mono");
-    cell(row, percent(measures.model.top5_precision), "mono");
-    cell(row, percent(measures.recency.top5_precision), "mono");
-    cell(row, percent(measures.turnover.top5_precision), "mono");
-    body.append(row);
+  output.replaceChildren();
+  if (report) {
+    output.append(panelTitle("Replay Ranking Baseline", integer.format(report.fills) + " fills · " + integer.format(report.train_rows) + " training rows · " + integer.format(report.test_rows) + " held-out rows"));
+    const { container, body } = makeTable(["Market", "Captured fills", "Held-out rows", "Model P@5", "Recency P@5", "Turnover P@5"]);
+    for (const family of ["All", "Spot", "Perps", "Prediction"]) {
+      const measures = report.metrics[family];
+      const row = element("tr");
+      cell(row, family);
+      cell(row, integer.format(report.sources[family]?.fills ?? report.fills), "mono");
+      cell(row, integer.format(measures.model.rows), "mono");
+      cell(row, percent(measures.model.top5_precision), "mono");
+      cell(row, percent(measures.recency.top5_precision), "mono");
+      cell(row, percent(measures.turnover.top5_precision), "mono");
+      body.append(row);
+    }
+    output.append(container, element("p", report.definition, "desk-note"));
   }
-  const owners = report.sources.Prediction.held_out_participants;
-  const scope = owners ? " from " + owners + " sampled position owners" : "";
-  output.append(container, element("p", report.definition + " Prediction has " + report.metrics.Prediction.model.rows + " held-out rows" + scope + ".", "panel-head subtext"));
   const rows = [
-    ["Accounts and funding", "Incoming SOL, fee payer, signers and transfer paths at a known cutoff.", "Bounded live trace and receipt inspection"],
-    ["Launchpads and spot", "Launch chronology, early allocations, accumulation and exits, pool changes, and verified bundle membership when a bundle record exists.", "Buy/sell turnover and two-sided sender counts on PumpSwap"],
-    ["Perps", "Reconstruct fills, position changes, collateral, funding payments and liquidations.", "Velocity taker flow with and without the largest subaccount"],
-    ["Prediction", "Funds committed, breadth behind odds moves, position changes and settlements.", "Contract turnover and sampled owner counts from Jupiter Predict"],
-    ["Lending and staking", "Borrow, collateral and redemption history, shared collateral exposure and liquidation scenarios.", "Proposed"],
-    ["LP and yield", "Migrations, vault ownership, liquidity removed and effect on executable depth.", "Transfer evidence in reference receipt"],
-    ["Payments, bridges and RWAs", "Trace stablecoin deployment, venue handoffs, issuer flows, tokenized asset prices and governance context.", "Proposed"],
-    ["Consumer apps and NFTs", "Retention beyond incentives, asset ownership activity and program participation over time.", "Proposed"],
-    ["Investigations", "Save an evidence path, cross-check prior public incident roles, review hypotheses, and compare against a dated control group.", "Address search at a cutoff, funding and receipt pivots, brief and replay exports"],
+    ["Wallet History & Archive", "Finalized mentions, live WebSocket watch, SPL/Token-2022 account discovery, resumable SQLite counterparty index.", "Live · /api/wallet-history & /api/address-archive"],
+    ["Portfolio & Valuation", "Finalized SOL, SPL & Token-2022 balances grouped by mint with CoinGecko/GeckoTerminal USD quotes and optional Analyst PnL.", "Live · /api/portfolio"],
+    ["Transaction & CPI Tracing", "Outer & nested inner CPI execution tree, resolved lookup tables, Anchor IDL decoding, deployment-slot safety, balance deltas, logs.", "Live · /api/trace & /api/receipt"],
+    ["Program & Protocol Study", "Upgradeable / LoaderV4 / native deployment slots, executable SHA-256, OtterSec verified builds, on-chain Anchor IDL, upgrade diffs & SQLite history.", "Live · /api/program"],
+    ["Universal Account & PDA Decoding", "Decode raw Solana PDA state via owner Anchor IDLs, plus Token-2022 extensions (transfer fee, permanent delegate), ALTs, and Stake accounts.", "Live · /api/account"],
+    ["Formal Verification (Lean 4)", "Native lamport conservation, slot-order funding contradiction, replay cutoffs, signed sums/flows, owner counts, ordered transfer routes.", "Live · Compiled native Lean 4.36.0 checker"],
+    ["Cross-Chain Bridges", "Circle CCTP V2 Solana message attestations paired with finalized Ethereum, Arbitrum, or Base logs by hash or block range.", "Live · /api/bridge"],
+    ["Launch Cohorts", "Early mint acquisition windows, same-slot / shared fee-payer / shared signer / earlier SOL funder signals (bundle membership kept explicit).", "Live · /api/launch"],
+    ["Lending & Liquidity", "Kamino lending obligations, leveraged positions, and liquidity snapshots separated from spot wallet holdings.", "Live · /api/positions"],
+    ["Market Replay (Spot / Perps / Prediction)", "PumpSwap fills + CoinGecko SOL/USD benchmark, Velocity taker flow, Jupiter Predict owner concentration, LangGraph + Lean 4 verification.", "Live · /api/replay & /api/activity"],
+    ["Address Attribution", "Published Circle, Orca, and Token-2022 declarations checked against live account types at a finalized slot.", "Live · /api/attribution"],
   ];
   const matrix = find("#capability-rows");
+  matrix.replaceChildren();
   for (const values of rows) {
     const row = element("tr");
-    values.forEach(value => cell(row, value));
+    cell(row, values[0]);
+    cell(row, values[1]);
+    cell(row, badge(values[2], "ok"));
     matrix.append(row);
   }
 }
 
-toolsMenu.addEventListener("click", event => {
-  if (event.target.closest("a")) closeTools();
+/* ---------- Theme, Timezone & Live Status ---------- */
+function applyTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("casebook-theme", next);
+  const meta = find('meta[name="theme-color"]');
+  if (meta) meta.content = next === "dark" ? "#080c12" : "#f4f7f9";
+}
+
+function applyTimezone(mode) {
+  timeZoneMode = mode === "LOCAL" ? "LOCAL" : "UTC";
+  localStorage.setItem("casebook-tz", timeZoneMode);
+  dateTime = makeDateFormatter();
+  const btn = find("#tz-toggle");
+  if (btn) btn.textContent = timeZoneMode;
+  if (current) paintReplay();
+  window.dispatchEvent(new CustomEvent("casebook:tz"));
+}
+
+async function checkEngineStatus() {
+  const pill = find("#engine-status");
+  const text = find("#engine-status-text");
+  const anaduLean = find("#anadu-lean-badge");
+  if (!localServer) {
+    pill.classList.add("warn");
+    text.textContent = "Offline Mode";
+    if (anaduLean) anaduLean.textContent = "Offline";
+    return;
+  }
+  try {
+    const st = await query("/api/status");
+    pill.classList.toggle("ok", st.lean_available);
+    pill.classList.toggle("warn", !st.lean_available);
+    text.textContent = st.lean_available ? "Mainnet · Lean 4 Ready" : "Mainnet · Lean Unavailable";
+    if (anaduLean) {
+      anaduLean.textContent = st.lean_available ? "Lean 4.36.0 Ready" : "Unavailable";
+      anaduLean.classList.toggle("accent-text", st.lean_available);
+    }
+  } catch {
+    pill.classList.add("warn");
+    text.textContent = "Server Offline";
+    if (anaduLean) anaduLean.textContent = "Offline";
+  }
+}
+
+/* ---------- Universal Omnibox ---------- */
+find("#omnibox-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = find("#omnibox-input");
+  const val = input.value.trim();
+  showStatus("#omnibox-status", "");
+  if (!val) return;
+  const bytes = keyBytes(val);
+  if (bytes === 64) {
+    window.Casebook.openTrace(val);
+    input.blur();
+    return;
+  }
+  if (isEvmHash(val)) {
+    selectView("forensics");
+    const bridgeForm = find("#bridge-form");
+    if (bridgeForm) {
+      bridgeForm.elements.destination.value = val;
+      bridgeForm.elements.signature.focus();
+    }
+    toast("EVM hash loaded in CCTP V2 Bridge Pairer — add Solana source signature");
+    return;
+  }
+  if (bytes === 32) {
+    if (localServer) {
+      try {
+        const attr = await query("/api/attribution", { address: val });
+        if (attr.label?.kind === "program") {
+          window.Casebook.openProgram(val);
+          input.blur();
+          return;
+        }
+      } catch { /* fall through to wallet */ }
+    }
+    window.Casebook.openWallet(val);
+    input.blur();
+    return;
+  }
+  showStatus("#omnibox-status", "Unrecognized identifier. Enter a 32-byte Solana address/program/mint, a 64-byte Solana tx signature, or a 0x EVM tx hash.");
 });
-toolsMenu.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeTools();
+
+document.addEventListener("keydown", event => {
+  const tag = document.activeElement?.tagName;
+  const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  if ((event.key === "/" && !editing) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")) {
+    event.preventDefault();
+    const box = find("#omnibox-input");
+    box.focus();
+    box.select();
+  }
 });
-document.addEventListener("click", event => {
-  if (!toolsMenu.contains(event.target)) closeTools();
+
+/* ---------- Replay & Theme Wiring ---------- */
+find("#theme-toggle").addEventListener("click", () => {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 });
-addEventListener("hashchange", showView);
-showView();
+find("#tz-toggle").addEventListener("click", () => {
+  applyTimezone(timeZoneMode === "UTC" ? "LOCAL" : "UTC");
+});
 document.querySelectorAll("[data-market]").forEach(button => button.addEventListener("click", () => changeMarket(button.dataset.market)));
 find("#reveal-outcome").addEventListener("click", () => { revealed = !revealed; paintOutcome(); });
-find("#export-brief").addEventListener("click", exportBrief);
+find("#export-brief").addEventListener("click", () => exportBrief());
 find("#activity-form").addEventListener("submit", event => { event.preventDefault(); searchActivity(); });
 find("#run-ranking").addEventListener("click", async event => {
   const button = event.currentTarget;
   const requested = market;
   button.disabled = true;
-  showStatus("#ranking-status", "Checking the replay with anadu…");
+  showStatus("#ranking-status", "Verifying replay cutoff and flows with Lean 4…");
+  const t0 = performance.now();
   try {
-    const result = await query("/api/replay", {market: requested});
+    const result = await query("/api/replay", { market: requested });
     if (market !== requested) return;
     current = result;
     selected = current.candidates[0];
     revealed = false;
     paintReplay();
+    const ms = Math.round(performance.now() - t0);
     const proofs = result.proofs || [];
-    const findings = proofs.map(proof => proof.claim + " " + proof.status);
-    const checker = proofs.some(proof => proof.checker) ? "Lean 4" : "Proof checks";
-    showStatus("#ranking-status", findings.length ? [checker, ...findings].join(" · ") : "Replay ranking ready.");
+    const findings = proofs.map(p => `${p.claim}: ${p.status}${p.theorem ? ` (${p.theorem})` : ""}`);
+    const checker = proofs.some(p => p.checker) ? "Lean 4" : "Proof checks";
+    showStatus("#ranking-status", findings.length ? `${checker} (${ms} ms) · ` + findings.join(" · ") : "Replay ranking ready.");
   } catch (error) {
     if (market === requested) showStatus("#ranking-status", error.message);
   } finally {
@@ -491,68 +574,47 @@ find("#run-ranking").addEventListener("click", async event => {
 });
 find("#export-replay").addEventListener("click", () => {
   if (!current) return;
-  const payload = {...current, training_snapshot_sha256: training.report.snapshot_sha256, target: training.report.definition};
+  const payload = { ...current, training_snapshot_sha256: training.report.snapshot_sha256, target: training.report.definition };
   downloadText("casebook-" + market.toLowerCase() + "-replay.json", JSON.stringify(payload, null, 2), "application/json");
 });
-find("#funding-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const request = ++fundingRequest;
-  const form = event.currentTarget;
-  const submit = form.querySelector("[type=submit]");
-  submit.disabled = true;
-  find("#funding-result").hidden = true;
-  showStatus("#funding-status", "Searching finalized address history…");
-  try {
-    const result = await query("/api/funding", Object.fromEntries(new FormData(form).entries()));
-    if (request !== fundingRequest) return;
-    paintFunding(result);
-    showStatus("#funding-status", "Transfers are linked to their finalized receipts.");
-  } catch (error) {
-    if (request === fundingRequest) showStatus("#funding-status", error.message);
-  } finally {
-    if (request === fundingRequest) submit.disabled = false;
-  }
-});
-const capturedFunding = window.CASEBOOK_FUNDING_EXAMPLE;
-find("#funding-check-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const submit = form.querySelector("[type=submit]");
-  const fields = form.querySelectorAll("input");
-  const params = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
-  submit.disabled = true;
-  fields.forEach(field => { field.readOnly = true; });
-  find("#funding-check-result").hidden = true;
-  showStatus("#funding-check-status", "Reading both finalized receipts…");
-  try {
-    paintFundingTiming(await query("/api/funding-timing", params));
-    showStatus("#funding-check-status", "");
-  } catch (error) {
-    showStatus("#funding-check-status", error.message);
-  } finally {
-    submit.disabled = false;
-    fields.forEach(field => { field.readOnly = false; });
-  }
-});
-find("#captured-funding").hidden = !capturedFunding;
-find("#captured-funding").addEventListener("click", () => {
-  ++fundingRequest;
-  const form = find("#funding-form");
-  form.elements.address.value = capturedFunding.seed;
-  form.elements.before.value = capturedFunding.before || "";
-  form.elements.depth.value = String(capturedFunding.depth);
-  form.querySelector("[type=submit]").disabled = false;
-  paintFunding(capturedFunding);
-  showStatus("#funding-status", "Captured on " + fmtTime(Date.parse(capturedFunding.captured_at) / 1000) + " from finalized Solana receipts.");
-});
-find("#receipt-form").addEventListener("submit", event => { event.preventDefault(); inspect(event.currentTarget.elements.signature.value.trim()); });
-find("#reference-receipt").addEventListener("click", () => { if (reference) inspect(reference.signature, true); });
-if (reference) find("#receipt-form").elements.signature.value = reference.signature;
+
+window.Casebook = {
+  onRoute,
+  openWallet(address, tab = "timeline") {
+    const p = new URLSearchParams();
+    if (address) p.set("address", address);
+    if (tab && tab !== "timeline") p.set("tab", tab);
+    selectView("wallet", p);
+  },
+  openTrace(signature, program = "") {
+    const p = new URLSearchParams();
+    if (signature) p.set("signature", signature);
+    if (program) p.set("program", program);
+    selectView("trace", p);
+  },
+  openProgram(program) {
+    const p = new URLSearchParams();
+    if (program) p.set("program", program);
+    selectView("program", p);
+  },
+  openBridge(signature) {
+    selectView("forensics");
+    const form = find("#bridge-form");
+    if (form && signature) form.elements.signature.value = signature;
+  },
+  monoNode, badge, copyButton, copyText, toast, fmtUsd, keyBytes,
+};
+
+applyTheme(localStorage.getItem("casebook-theme") || "dark");
+applyTimezone(timeZoneMode);
 if (training?.cases?.length) {
-  changeMarket("Spot");
+  changeMarket("Spot", false);
   paintCoverage();
 } else {
-  showStatus("#ranking-status", "Run training to generate a replay.");
+  showStatus("#ranking-status", "Run scripts/train.py to generate replay data.");
   find("#run-ranking").disabled = true;
   find("#reveal-outcome").disabled = true;
 }
+addEventListener("hashchange", showView);
+showView();
+checkEngineStatus();

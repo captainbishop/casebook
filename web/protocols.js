@@ -1,0 +1,773 @@
+"use strict";
+
+(() => {
+  const el = id => document.getElementById(id);
+  const { monoNode, badge, copyButton, fmtUsd } = window.Casebook;
+
+  function kv(title, valueNodeOrText) {
+    const box = element("div", undefined, "kv-box");
+    box.append(element("span", title));
+    const strong = element("strong");
+    if (valueNodeOrText instanceof Node) strong.append(valueNodeOrText);
+    else strong.textContent = valueNodeOrText ?? "—";
+    strong.setAttribute("translate", "no");
+    box.append(strong);
+    return box;
+  }
+
+  /* ========================================================================
+     1. TRANSACTION & CPI TRACER (/api/trace + offline fallback)
+     ======================================================================== */
+  let traceReq = 0;
+
+  async function runTrace(signature, program = "", useCaptured = false) {
+    const req = ++traceReq;
+    el("trace-sig-input").value = signature || "";
+    el("trace-prog-input").value = program || "";
+    const out = el("trace-result");
+    out.hidden = true;
+    showStatus("#trace-status", useCaptured ? "Loading captured PumpSwap receipt…" : "Tracing outer instructions, CPI stack, program IDLs, and Lean 4 lamport totals…");
+    try {
+      const data = useCaptured
+        ? reference
+        : await query("/api/trace", { signature, program });
+      if (req !== traceReq) return;
+      if (!data) throw new Error("Receipt data is unavailable.");
+      paintTrace(data, useCaptured);
+      showStatus("#trace-status", "");
+      out.hidden = false;
+    } catch (err) {
+      if (req === traceReq) showStatus("#trace-status", err.message);
+    }
+  }
+
+  function paintTrace(data, isLegacyReceipt = false) {
+    const out = el("trace-result");
+    out.replaceChildren();
+
+    // Top summary strip
+    const headerPanel = element("section", undefined, "panel");
+    const headActions = element("div", undefined, "head-actions");
+    headActions.append(
+      badge(data.success ? "Finalized · Success" : "Finalized · Failed", data.success ? "ok" : "bad"),
+      copyButton(data.signature, "Copy Sig"),
+      sourceLink(data.source, "Explorer ↗"),
+    );
+    headerPanel.append(panelTitle(
+      short(data.signature),
+      `Slot ${integer.format(data.slot)} · ${fmtTime(data.time)}${data.transaction_version != null ? ` · tx ${typeof data.transaction_version === "number" ? "v" + data.transaction_version : data.transaction_version}` : ""}`,
+      headActions,
+    ));
+
+    const strip = element("div", undefined, "kpi-strip");
+    strip.style.padding = "12px 16px";
+    strip.style.margin = "0";
+    const bc = data.balance_check || { status: "unavailable" };
+    const bcTone = bc.status === "reconciled" ? "ok" : bc.status === "different" ? "bad" : "warn";
+    const feeCard = element("div", undefined, "kpi-card");
+    feeCard.append(
+      element("span", "Network Fee", "kpi-label"),
+      monoNode("strong", data.fee_lamports ? `${integer.format(BigInt(data.fee_lamports))} lamports` : (data.balance_totals?.fee ? `${integer.format(BigInt(data.balance_totals.fee))} lamports` : "—"), "kpi-value"),
+      element("span", "Paid by account #0", "kpi-sub"),
+    );
+    const leanCard = element("div", undefined, "kpi-card");
+    leanCard.append(
+      element("span", "Lean 4 Balance Proof", "kpi-label"),
+      badge(bc.status === "reconciled" ? "Reconciled" : bc.status === "different" ? "Mismatch" : "Unavailable", bcTone),
+      element("span", bc.theorem || bc.reason || "Casebook.nativeBalancesReconcileIff", "kpi-sub mono"),
+    );
+    const ixCard = element("div", undefined, "kpi-card");
+    const ixCount = (data.instructions || data.transfers || []).length;
+    ixCard.append(
+      element("span", isLegacyReceipt ? "Decoded Transfers" : "Instructions (Outer + CPI)", "kpi-label"),
+      monoNode("strong", String(ixCount), "kpi-value"),
+      element("span", `${(data.invoked_programs || []).length || "—"} invoked programs`, "kpi-sub"),
+    );
+    const covCard = element("div", undefined, "kpi-card");
+    const cov = data.coverage || {};
+    covCard.append(
+      element("span", "Trace Coverage", "kpi-label"),
+      badge(cov.lookup_addresses === "resolved" ? "ALT Resolved" : isLegacyReceipt ? "Captured" : (cov.lookup_addresses || "Basic"), cov.lookup_addresses === "resolved" ? "ok" : "neutral"),
+      element("span", cov.inner_instructions ? `CPI: ${cov.inner_instructions} · Logs: ${(data.logs || []).length}` : "Captured receipt", "kpi-sub"),
+    );
+    strip.append(feeCard, leanCard, ixCard, covCard);
+    headerPanel.append(strip);
+    out.append(headerPanel);
+
+    if (isLegacyReceipt) {
+      const panel = element("section", undefined, "panel");
+      panel.append(panelTitle("Captured Transfers", "Offline PumpSwap example receipt."));
+      const { container, body } = makeTable(["Path", "From", "To", "Asset", "Amount"]);
+      for (const t of data.transfers || []) {
+        const tr = element("tr");
+        cell(tr, t.path, "mono");
+        cell(tr, short(t.source), "mono");
+        cell(tr, short(t.destination), "mono");
+        cell(tr, short(t.asset), "mono");
+        cell(tr, amount(t), "mono numeric");
+        body.append(tr);
+      }
+      panel.append(container);
+      out.append(panel);
+      return;
+    }
+
+    // Invoked programs bar
+    if (data.invoked_programs?.length) {
+      const progPanel = element("section", undefined, "panel");
+      progPanel.append(panelTitle("Invoked Programs & Interface Binding", "Click any program to inspect its deployment, Anchor IDL, and verified source in Program Lab."));
+      const { container, body } = makeTable(["Program", "Interface @ Tx Slot", "Deployment Slot", "Revision", "Action"]);
+      for (const pid of data.invoked_programs) {
+        const prof = data.programs?.[pid] || {};
+        const tr = element("tr");
+        const pBtn = monoNode("button", short(pid), "data-link");
+        pBtn.type = "button";
+        pBtn.title = pid;
+        pBtn.addEventListener("click", () => window.Casebook.openProgram(pid));
+        cell(tr, pBtn);
+        const status = prof.trace_interface || "unavailable";
+        const tone = status === "published" ? "ok" : status.includes("predates") || status.includes("shares") ? "warn" : "neutral";
+        cell(tr, badge(status, tone));
+        cell(tr, prof.deployment?.slot != null ? integer.format(prof.deployment.slot) : "Native / N/A", "mono numeric");
+        cell(tr, prof.revision || "—", "mono");
+        cell(tr, copyButton(pid, "Copy"));
+        body.append(tr);
+      }
+      progPanel.append(container);
+      out.append(progPanel);
+    }
+
+    // Nested CPI Execution Tree
+    const cpiPanel = element("section", undefined, "panel");
+    cpiPanel.append(panelTitle("CPI Execution Tree", "Expand any instruction to inspect decoded Anchor roles, arguments, raw base58 data, and RPC parsed fields."));
+    const list = element("div", undefined, "cpi-list");
+    for (const ix of data.instructions || []) {
+      const depth = Math.max(1, ix.stack_height || (ix.path.includes(".") ? 2 : 1));
+      const item = element("details", undefined, "cpi-item" + (depth > 1 ? " cpi-nested" : ""));
+      item.style.setProperty("--depth", String(depth - 1));
+      const summary = element("summary", undefined, "cpi-summary");
+      const left = element("div", undefined, "cpi-left");
+      left.append(element("span", "#" + ix.path, "cpi-path"));
+      const progBadge = monoNode("button", short(ix.program), "data-link");
+      progBadge.type = "button";
+      progBadge.title = ix.program;
+      progBadge.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); window.Casebook.openProgram(ix.program); });
+      left.append(progBadge);
+      if (ix.decoded?.instruction) left.append(element("span", ix.decoded.instruction, "cpi-action"));
+      else if (ix.rpc_parsed?.type) left.append(element("span", ix.rpc_parsed.type, "cpi-action"));
+      else left.append(element("span", "raw instruction", "muted small mono"));
+      summary.append(left);
+
+      const right = element("div", undefined, "head-actions");
+      if (ix.parent) right.append(badge("parent #" + ix.parent, "neutral"));
+      const iface = data.programs?.[ix.program]?.trace_interface;
+      if (iface === "receipt_predates_deployment") right.append(badge("Pre-upgrade receipt", "warn"));
+      if (ix.decoded) right.append(badge("Anchor IDL", "ok"));
+      else if (ix.rpc_parsed) right.append(badge("RPC parsed", "info"));
+      summary.append(right);
+      item.append(summary);
+
+      const body = element("div", undefined, "cpi-body");
+      if (ix.decoded?.roles?.length) {
+        const { container, body: tbody } = makeTable(["#", "Declared Role", "Account Address", "Optional"]);
+        for (const r of ix.decoded.roles) {
+          const tr = element("tr");
+          cell(tr, String(r.index), "mono");
+          cell(tr, r.role, "mono");
+          cell(tr, r.address ? monoNode("button", r.address, "data-link wrap") : "—");
+          if (r.address) tr.querySelector("button").addEventListener("click", () => window.Casebook.openWallet(r.address));
+          cell(tr, r.optional ? "Yes" : "No");
+          tbody.append(tr);
+        }
+        body.append(element("h3", "Decoded Account Roles", "small-heading"), container);
+      } else if (ix.accounts?.length) {
+        const { container, body: tbody } = makeTable(["Index", "Account", "Signer", "Writable", "Origin"]);
+        for (const a of ix.accounts) {
+          const tr = element("tr");
+          cell(tr, String(a.index), "mono");
+          const aBtn = a.address ? monoNode("button", short(a.address), "data-link") : element("span", "Unresolved", "muted");
+          if (a.address) { aBtn.type = "button"; aBtn.title = a.address; aBtn.addEventListener("click", () => window.Casebook.openWallet(a.address)); }
+          cell(tr, aBtn);
+          cell(tr, a.signer ? badge("Signer", "ok") : "—");
+          cell(tr, a.writable ? badge("Writable", "info") : "Readonly");
+          cell(tr, a.origin || "—", "mono");
+          tbody.append(tr);
+        }
+        body.append(element("h3", "Instruction Accounts", "small-heading"), container);
+      }
+      if (ix.decoded?.arguments) {
+        body.append(element("h3", "Decoded Arguments", "small-heading"), element("pre", JSON.stringify(ix.decoded.arguments, null, 2), "code-block"));
+      }
+      if (ix.rpc_parsed) {
+        body.append(element("h3", "RPC Parsed Payload", "small-heading"), element("pre", JSON.stringify(ix.rpc_parsed, null, 2), "code-block"));
+      }
+      if (ix.data_base58) {
+        body.append(element("h3", "Raw Base58 Data", "small-heading"), element("pre", ix.data_base58, "code-block"));
+      }
+      item.append(body);
+      list.append(item);
+    }
+    cpiPanel.append(list);
+    out.append(cpiPanel);
+
+    // Balance Changes (SOL + Tokens)
+    const balGrid = element("div", undefined, "two-col-grid");
+    const nativePanel = element("section", undefined, "panel");
+    nativePanel.append(panelTitle("Native SOL Balance Deltas", `${(data.balance_changes?.native || []).length} accounts changed`));
+    if (data.balance_changes?.native?.length) {
+      const { container, body } = makeTable(["#", "Account", "Delta (lamports)", "After (lamports)"]);
+      for (const n of data.balance_changes.native) {
+        const tr = element("tr");
+        cell(tr, String(n.index), "mono");
+        const b = monoNode("button", short(n.address), "data-link");
+        b.type = "button"; b.title = n.address;
+        b.addEventListener("click", () => window.Casebook.openWallet(n.address));
+        cell(tr, b);
+        const deltaBig = BigInt(n.delta_lamports);
+        cell(tr, (deltaBig > 0n ? "+" : "") + integer.format(deltaBig), "mono numeric " + (deltaBig >= 0n ? "pos" : "neg"));
+        cell(tr, integer.format(BigInt(n.after_lamports)), "mono numeric");
+        body.append(tr);
+      }
+      nativePanel.append(container);
+    } else {
+      nativePanel.append(element("p", "No native lamport changes recorded.", "desk-note"));
+    }
+
+    const tokPanel = element("section", undefined, "panel");
+    tokPanel.append(panelTitle("SPL & Token-2022 Balance Deltas", `${(data.balance_changes?.tokens || []).length} token account changes`));
+    if (data.balance_changes?.tokens?.length) {
+      const { container, body } = makeTable(["Owner / Account", "Mint", "Delta (atomic)", "Decimals"]);
+      for (const t of data.balance_changes.tokens) {
+        const tr = element("tr");
+        const owner = t.owner_after || t.owner_before || t.address;
+        const b = monoNode("button", short(owner), "data-link");
+        b.type = "button"; b.title = owner;
+        b.addEventListener("click", () => window.Casebook.openWallet(owner));
+        cell(tr, b);
+        cell(tr, short(t.mint), "mono").title = t.mint;
+        const deltaStr = t.delta_atomic ?? "—";
+        const cls = deltaStr.startsWith("-") ? "neg" : deltaStr !== "—" ? "pos" : "muted";
+        cell(tr, (deltaStr !== "—" && !deltaStr.startsWith("-") ? "+" : "") + deltaStr, "mono numeric " + cls);
+        cell(tr, String(t.decimals_after ?? t.decimals_before ?? "—"), "mono numeric");
+        body.append(tr);
+      }
+      tokPanel.append(container);
+    } else {
+      tokPanel.append(element("p", "No SPL or Token-2022 balance changes recorded.", "desk-note"));
+    }
+    balGrid.append(nativePanel, tokPanel);
+    out.append(balGrid);
+
+    // Program Logs
+    if (data.logs?.length) {
+      const logPanel = element("section", undefined, "panel");
+      const det = element("details");
+      const sum = element("summary", `Program Execution Logs (${data.logs.length} lines)`, "panel-head");
+      sum.style.cursor = "pointer";
+      det.append(sum, element("pre", data.logs.join("\n"), "code-block"));
+      logPanel.append(det);
+      out.append(logPanel);
+    }
+  }
+
+  el("trace-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const sig = el("trace-sig-input").value.trim();
+    const prog = el("trace-prog-input").value.trim();
+    window.Casebook.openTrace(sig, prog);
+  });
+  el("trace-ex-pumpswap").addEventListener("click", () => {
+    if (reference) runTrace(reference.signature, "", !localServer);
+  });
+  document.querySelectorAll("[data-trace-sig]").forEach(b => {
+    b.addEventListener("click", () => window.Casebook.openTrace(b.dataset.traceSig));
+  });
+
+  /* ========================================================================
+     2. PROGRAM & PROTOCOL LAB (/api/program)
+     ======================================================================== */
+  let programReq = 0;
+
+  async function runProgram(programId) {
+    const req = ++programReq;
+    el("program-input").value = programId;
+    const out = el("program-result");
+    out.hidden = true;
+    showStatus("#program-status", "Reading deployment metadata, executable hash, OtterSec verified build, and on-chain Anchor IDL…");
+    try {
+      const [profile, attr] = await Promise.all([
+        query("/api/program", { program: programId }),
+        query("/api/attribution", { address: programId }).catch(() => null),
+      ]);
+      if (req !== programReq) return;
+      paintProgram(profile, attr);
+      showStatus("#program-status", "");
+      out.hidden = false;
+    } catch (err) {
+      if (req === programReq) showStatus("#program-status", err.message);
+    }
+  }
+
+  function paintProgram(profile, attr) {
+    const out = el("program-result");
+    out.replaceChildren();
+    const dep = profile.deployment || {};
+    const vs = profile.verified_source || {};
+    const iface = profile.interface || {};
+
+    const top = element("section", undefined, "panel");
+    const badges = element("div", undefined, "head-actions");
+    if (attr?.label) badges.append(badge(`${attr.label.entity} · ${attr.label.role}`, "info"));
+    badges.append(
+      badge(profile.revision || "observed", profile.revision === "deployment_changed" ? "warn" : "ok"),
+      badge(vs.status === "verified" ? "OtterSec Verified Build" : `Source: ${vs.status || "unverified"}`, vs.status === "verified" ? "ok" : "warn"),
+      copyButton(profile.program, "Copy Program ID"),
+      sourceLink(profile.source, "Explorer ↗"),
+    );
+    top.append(panelTitle(short(profile.program), `Finalized snapshot @ slot ${integer.format(profile.context_slot)}`, badges));
+
+    const grid = element("div", undefined, "kv-grid");
+    grid.style.padding = "14px 16px";
+    const authNode = dep.upgrade_authority
+      ? (() => { const b = monoNode("button", dep.upgrade_authority, "data-link wrap"); b.type = "button"; b.addEventListener("click", () => window.Casebook.openWallet(dep.upgrade_authority)); return b; })()
+      : "Immutable / None";
+    grid.append(
+      kv("Loader", dep.loader || "—"),
+      kv("Deployment State & Slot", `${dep.state || "—"} ${dep.slot != null ? "@ slot " + integer.format(dep.slot) : ""}`),
+      kv("Upgrade Authority", authNode),
+      kv("ProgramData Account", dep.programdata || "—"),
+      kv("Executable SHA-256", dep.executable_sha256 || "—"),
+      kv("Verified Commit", vs.pinned_source ? sourceLink(vs.pinned_source, (vs.commit || "").slice(0, 12) + " ↗") : (vs.reason || "Not matched")),
+    );
+    top.append(grid);
+    out.append(top);
+
+    // Anchor IDL Explorer
+    const idlPanel = element("section", undefined, "panel");
+    const instructions = iface.definition?.instructions || [];
+    idlPanel.append(panelTitle(
+      `Anchor IDL Explorer (${instructions.length} instructions)`,
+      iface.reason || `Status: ${iface.status} · Binding: ${iface.binding}${iface.sha256 ? " · SHA-256 " + iface.sha256.slice(0, 12) : ""}`,
+      badge(iface.status, iface.status === "published" ? "ok" : iface.status === "needs_review" ? "warn" : "neutral"),
+    ));
+    if (instructions.length) {
+      const searchBar = element("div", undefined, "idl-search");
+      const searchInput = element("input");
+      searchInput.type = "search";
+      searchInput.placeholder = "Filter instructions by name or account role…";
+      searchBar.append(searchInput);
+      const gridWrap = element("div", undefined, "idl-grid");
+
+      function drawIdl(term = "") {
+        gridWrap.replaceChildren();
+        const q = term.trim().toLowerCase();
+        const matched = instructions.filter(ix => !q || ix.name?.toLowerCase().includes(q)
+          || JSON.stringify(ix.accounts || []).toLowerCase().includes(q));
+        if (!matched.length) { gridWrap.append(element("p", "No instructions match that filter.", "muted small")); return; }
+        for (const ix of matched) {
+          const card = element("details", undefined, "idl-card");
+          const sum = element("summary");
+          sum.append(monoNode("span", ix.name), badge(`${(ix.accounts || []).length} accounts · ${(ix.args || []).length} args`, "neutral"));
+          card.append(sum);
+          const body = element("div", undefined, "idl-card-body");
+          if (ix.discriminator) body.append(element("div", "Discriminator: [" + ix.discriminator.join(", ") + "]", "mono xs muted"));
+          if (ix.accounts?.length) {
+            body.append(element("h3", "Accounts", "small-heading"), element("pre", JSON.stringify(ix.accounts, null, 2), "code-block"));
+          }
+          if (ix.args?.length) {
+            body.append(element("h3", "Arguments", "small-heading"), element("pre", JSON.stringify(ix.args, null, 2), "code-block"));
+          }
+          card.append(body);
+          gridWrap.append(card);
+        }
+      }
+      searchInput.addEventListener("input", () => drawIdl(searchInput.value));
+      drawIdl();
+      idlPanel.append(searchBar, gridWrap);
+    } else {
+      idlPanel.append(element("p", "No on-chain Anchor IDL account found (non-Anchor or native program). Verified source or raw bytecode is required for decoding.", "desk-note"));
+    }
+    out.append(idlPanel);
+
+    // Upgrade & IDL diffs
+    if (profile.upgrade_diffs?.length) {
+      const diffPanel = element("section", undefined, "panel");
+      diffPanel.append(panelTitle("Observed Upgrade & IDL Diffs", `${profile.upgrade_diffs.length} transition(s) detected across recorded snapshots`));
+      const { container, body } = makeTable(["Slots", "Code Changed", "Authority Changed", "IDL Diff"]);
+      for (const d of profile.upgrade_diffs) {
+        const tr = element("tr");
+        cell(tr, `${integer.format(d.from_slot)} → ${integer.format(d.to_slot)}`, "mono");
+        cell(tr, badge(d.code_changed ? "Binary Upgraded" : "Same Binary", d.code_changed ? "warn" : "neutral"));
+        cell(tr, badge(d.authority_changed ? "Authority Changed" : "Unchanged", d.authority_changed ? "bad" : "neutral"));
+        const idlSummary = d.interface_diff
+          ? `+${d.interface_diff.added_instructions.length} / -${d.interface_diff.removed_instructions.length} / ~${d.interface_diff.changed_instructions.length} ix`
+          : d.interface_changed ? "IDL hash changed" : "Unchanged";
+        cell(tr, badge(idlSummary, d.interface_changed ? "info" : "neutral"));
+        body.append(tr);
+      }
+      diffPanel.append(container);
+      out.append(diffPanel);
+    }
+
+    // Upgrade observation history
+    if (profile.history?.length) {
+      const histPanel = element("section", undefined, "panel");
+      histPanel.append(panelTitle("Recorded Deployment Observations (SQLite)", `${profile.history.length} recorded snapshots in ~/.casebook/programs.sqlite3`));
+      const { container, body } = makeTable(["First Observed Slot", "Last Observed Slot", "Deploy Slot", "Executable SHA-256", "IDL Status"]);
+      for (const h of profile.history) {
+        const tr = element("tr");
+        cell(tr, integer.format(h.first_observed_slot), "mono numeric");
+        cell(tr, integer.format(h.last_observed_slot), "mono numeric");
+        cell(tr, h.deployment?.slot != null ? integer.format(h.deployment.slot) : "—", "mono numeric");
+        cell(tr, short(h.deployment?.executable_sha256 || "—"), "mono");
+        cell(tr, badge(h.interface?.status || "—", h.interface?.status === "published" ? "ok" : "neutral"));
+        body.append(tr);
+      }
+      histPanel.append(container);
+      out.append(histPanel);
+    }
+  }
+
+  el("program-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const pid = el("program-input").value.trim();
+    if (pid) window.Casebook.openProgram(pid);
+  });
+  document.querySelectorAll("[data-program-id]").forEach(b => {
+    b.addEventListener("click", () => window.Casebook.openProgram(b.dataset.programId));
+  });
+
+  /* ========================================================================
+     2B. UNIVERSAL ACCOUNT & PDA STATE DECODER (/api/account)
+     ======================================================================== */
+  let accountReq = 0;
+
+  async function runAccountDecode(address) {
+    const req = ++accountReq;
+    el("account-input").value = address;
+    const out = el("account-result");
+    out.hidden = true;
+    showStatus("#account-status", "Fetching finalized account bytes and decoding native, Token-2022, or Anchor PDA state…");
+    try {
+      const data = await query("/api/account", { address });
+      if (req !== accountReq) return;
+      paintAccountDecode(data);
+      showStatus("#account-status", "");
+      out.hidden = false;
+    } catch (err) {
+      if (req === accountReq) showStatus("#account-status", err.message);
+    }
+  }
+
+  function paintAccountDecode(data) {
+    const out = el("account-result");
+    out.replaceChildren();
+    if (!data.exists) {
+      out.append(element("p", `Account ${data.address} does not exist at finalized slot ${integer.format(data.slot)}.`, "muted small"));
+      return;
+    }
+    const grid = element("div", undefined, "kv-grid");
+    const ownerNode = data.owner ? (() => {
+      const b = monoNode("button", short(data.owner), "data-link");
+      b.type = "button"; b.title = data.owner;
+      b.addEventListener("click", () => window.Casebook.openProgram(data.owner));
+      return b;
+    })() : "—";
+    grid.append(
+      kv("Account", short(data.address)),
+      kv("Owner Program", ownerNode),
+      kv("Finalized Slot", integer.format(data.slot)),
+      kv("Lamports", integer.format(BigInt(data.lamports))),
+      kv("Data Size", `${integer.format(data.data_length)} bytes`),
+      kv("Executable", data.executable ? "Yes (Program)" : "No (State / Data)"),
+    );
+    out.append(grid);
+
+    if (data.builtin) {
+      const b = data.builtin;
+      const head = element("div", undefined, "head-actions");
+      head.append(badge(`Built-in Decoder · ${b.kind}`, "ok"));
+      if (b.extensions?.length) head.append(badge(`${b.extensions.length} Token-2022 extension(s)`, "info"));
+      out.append(head, element("pre", JSON.stringify(b, null, 2), "code-block"));
+    }
+    if (data.decoded_account) {
+      const d = data.decoded_account;
+      const head = element("div", undefined, "head-actions");
+      const tone = d.status === "decoded" ? "ok" : "warn";
+      head.append(
+        badge(`Anchor PDA · ${d.account || d.status}`, tone),
+        d.discriminator ? badge(`disc ${d.discriminator}`, "neutral") : element("span"),
+        d.trailing_bytes ? badge(`${d.trailing_bytes} trailing bytes`, "neutral") : element("span"),
+      );
+      out.append(head, element("pre", JSON.stringify(d.fields ?? d, null, 2), "code-block"));
+    }
+    if (!data.builtin && !data.decoded_account) {
+      out.append(element("p", "System-owned or raw unparsed account with no Anchor PDA match.", "muted small"));
+    }
+  }
+
+  el("account-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const addr = el("account-input").value.trim();
+    if (addr) runAccountDecode(addr);
+  });
+  document.querySelectorAll("[data-account-id]").forEach(b => {
+    b.addEventListener("click", () => runAccountDecode(b.dataset.accountId));
+  });
+
+  /* ========================================================================
+     3. BRIDGE & LAUNCH FORENSICS (/api/bridge & /api/launch)
+     ======================================================================== */
+  el("bridge-ex-cctp").addEventListener("click", () => {
+    const f = el("bridge-form");
+    f.elements.signature.value = "3GeJZJuhF4Gmm2vxuZNvAtN9hcneimAvuLQ6wDa934WA4YQZSg5HkJeWG1BTVATiVQWs8vFhk5hDD4B9MGeaBj89";
+    f.elements.destination.value = "";
+    f.elements.first.value = "";
+    f.elements.last.value = "";
+  });
+
+  el("bridge-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    const out = el("bridge-result");
+    out.hidden = true;
+    showStatus("#bridge-status", "Verifying Solana CCTP V2 transmitter receipt and Circle Iris attestation…");
+    try {
+      const fd = Object.fromEntries(new FormData(form).entries());
+      const data = await query("/api/bridge", fd);
+      out.replaceChildren(panelTitle(
+        `${data.protocol} · ${data.status}`,
+        `Source slot ${integer.format(data.source_slot)} · Transmitter paths: ${(data.transmitter_paths || []).join(", ")}`,
+        sourceLink(data.source, "Solana Tx ↗"),
+      ));
+      const { container, body } = makeTable(["Domain", "Attestation", "Status", "Nonce", "Destination"]);
+      for (const m of data.messages || []) {
+        const tr = element("tr");
+        cell(tr, m.destination_domain != null ? String(m.destination_domain) : "—", "mono");
+        cell(tr, badge(m.attestation_status || "unknown", m.attestation_status === "complete" ? "ok" : "warn"));
+        cell(tr, badge(m.status, m.status === "paired" ? "ok" : m.status === "source_message" ? "info" : "warn"));
+        cell(tr, short(m.nonce || "—"), "mono");
+        cell(tr, m.destination ? sourceLink(m.destination.source, `${m.destination.chain} #${m.destination.block} ↗`) : "Not paired");
+        body.append(tr);
+      }
+      if (data.messages?.length) out.append(container);
+      else out.append(element("p", "No Circle Iris V2 messages returned for this signature yet.", "desk-note"));
+      showStatus("#bridge-status", "");
+      out.hidden = false;
+    } catch (err) {
+      showStatus("#bridge-status", err.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  el("launch-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    const out = el("launch-result");
+    out.hidden = true;
+    showStatus("#launch-status", "Scanning finalized launch window and computing coordination signals…");
+    try {
+      const fd = Object.fromEntries(new FormData(form).entries());
+      const data = await query("/api/launch", fd);
+      out.replaceChildren(panelTitle(
+        `${data.acquisitions.length} acquisitions · ${data.coordination_signals.length} signals`,
+        `Slots ${integer.format(data.start_slot)}–${integer.format(data.end_slot)} · Anchor: ${data.anchor_kind} · Bundle membership: ${data.coverage.bundle_membership}`,
+        sourceLink(data.anchor, "Anchor Tx ↗"),
+      ));
+      if (data.coordination_signals.length) {
+        const { container, body } = makeTable(["Signal", "Shared Value", "Owners", "Evidence"]);
+        for (const s of data.coordination_signals) {
+          const tr = element("tr");
+          cell(tr, badge(s.signal, "warn"));
+          cell(tr, short(String(s.value)), "mono");
+          cell(tr, `${s.owners.length} wallets`, "mono");
+          cell(tr, `${s.evidence.length} receipts`, "mono");
+          body.append(tr);
+        }
+        out.append(element("h3", "Observed Coordination Signals (Leads Only)", "small-heading desk-note"), container);
+      }
+      if (data.acquisitions.length) {
+        const { container, body } = makeTable(["Slot", "Owner", "Gain (atomic)", "Fee Payer", "Receipt"]);
+        for (const a of data.acquisitions) {
+          const tr = element("tr");
+          cell(tr, integer.format(a.slot), "mono numeric");
+          cell(tr, monoNode("button", short(a.owner), "data-link")).querySelector("button").addEventListener("click", () => window.Casebook.openWallet(a.owner));
+          cell(tr, a.gain_atomic, "mono numeric pos");
+          cell(tr, short(a.payer), "mono");
+          cell(tr, monoNode("button", "Trace ↗", "data-link")).querySelector("button").addEventListener("click", () => window.Casebook.openTrace(a.signature));
+          body.append(tr);
+        }
+        out.append(container);
+      } else {
+        out.append(element("p", "No net token acquisitions found in the scanned window.", "desk-note"));
+      }
+      showStatus("#launch-status", "");
+      out.hidden = false;
+    } catch (err) {
+      showStatus("#launch-status", err.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  /* ========================================================================
+     4. ANADU INVESTIGATOR LAB
+     ======================================================================== */
+  const sessionEvidence = [];
+
+  el("anadu-tool-select").addEventListener("change", () => {
+    const tool = el("anadu-tool-select").value;
+    el("anadu-extra-row").hidden = tool !== "funding-timing";
+    el("anadu-key-label").firstChild.textContent = tool === "funding-timing" ? "Proposed source signature" : "Primary key (address or signature)";
+  });
+
+  function renderEvidenceFeed() {
+    const feed = el("anadu-evidence-list");
+    feed.replaceChildren();
+    if (!sessionEvidence.length) {
+      feed.append(element("p", "No evidence cards recorded in this session yet. Select a tool above and run a live mainnet or Lean 4 check.", "muted small"));
+      return;
+    }
+    for (const item of [...sessionEvidence].reverse()) {
+      const card = element("article", undefined, "ev-card");
+      const head = element("div", undefined, "ev-head");
+      const left = element("div", undefined, "cpi-left");
+      left.append(element("span", item.id, "ev-id"), badge(item.tool, "info"), monoNode("span", short(item.key), "small"));
+      const right = element("div", undefined, "head-actions");
+      if (item.verdict) right.append(badge(item.verdict, item.verdict.includes("verified") || item.verdict.includes("reconciled") ? "ok" : item.verdict.includes("contradicted") ? "bad" : "warn"));
+      if (item.tool === "trace") {
+        const jump = element("button", "Open CPI Tracer", "btn ghost xs");
+        jump.type = "button";
+        jump.addEventListener("click", () => window.Casebook.openTrace(item.key));
+        right.append(jump);
+      } else if (item.tool === "program") {
+        const jump = element("button", "Open Program Lab", "btn ghost xs");
+        jump.type = "button";
+        jump.addEventListener("click", () => window.Casebook.openProgram(item.key));
+        right.append(jump);
+      } else if (["portfolio", "archive", "attribution"].includes(item.tool)) {
+        const jump = element("button", "Open Wallet Desk", "btn ghost xs");
+        jump.type = "button";
+        jump.addEventListener("click", () => window.Casebook.openWallet(item.key));
+        right.append(jump);
+      }
+      head.append(left, right);
+      const body = element("div", undefined, "ev-body");
+      body.append(element("pre", JSON.stringify(item.summary, null, 2), "code-block"));
+      card.append(head, body);
+      feed.append(card);
+    }
+  }
+
+  el("anadu-tool-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const tool = form.elements.tool.value;
+    const key = form.elements.key.value.trim();
+    const extra = form.elements.extra?.value.trim();
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    showStatus("#anadu-status", `Running ${tool} evidence read…`);
+    try {
+      let data, summary, verdict = "";
+      if (tool === "trace") {
+        data = await query("/api/trace", { signature: key });
+        verdict = "Lean balance: " + (data.balance_check?.status || "unavailable");
+        summary = { slot: data.slot, success: data.success, fee_lamports: data.fee_lamports, balance_check: data.balance_check, invoked_programs: data.invoked_programs, instructions: (data.instructions || []).length };
+      } else if (tool === "program") {
+        data = await query("/api/program", { program: key });
+        verdict = data.verified_source?.status || data.revision;
+        summary = { program: data.program, context_slot: data.context_slot, revision: data.revision, deployment: data.deployment, interface_status: data.interface?.status, upgrade_diffs: data.upgrade_diffs, verified_source: data.verified_source };
+      } else if (tool === "account") {
+        data = await query("/api/account", { address: key });
+        verdict = data.decoded_account?.account || data.builtin?.kind || (data.exists ? "raw_account" : "missing");
+        summary = data;
+      } else if (tool === "portfolio") {
+        data = await query("/api/portfolio", { address: key });
+        verdict = data.valuation_status;
+        summary = { address: data.address, priced_wallet_assets_usd: data.priced_wallet_assets_usd, asset_count: data.assets.length, unpriced_assets: data.unpriced_assets, balance_coverage: data.balance_coverage };
+      } else if (tool === "archive") {
+        data = await query("/api/address-archive", { address: key, offset: 0 });
+        verdict = (data.counterparties || []).length + " counterparties";
+        summary = { address: data.address, coverage: { receipt_counts: data.coverage?.receipt_counts, sources: (data.coverage?.sources || []).length }, counterparties: (data.counterparties || []).slice(0, 5) };
+      } else if (tool === "attribution") {
+        data = await query("/api/attribution", { address: key });
+        verdict = data.status;
+        summary = data;
+      } else if (tool === "bridge") {
+        data = await query("/api/bridge", { signature: key });
+        verdict = data.status;
+        summary = data;
+      } else if (tool === "funding-timing") {
+        data = await query("/api/funding-timing", { source: key, target: extra });
+        verdict = "Lean timing: " + data.status;
+        summary = data;
+      }
+      sessionEvidence.push({ id: "E" + (sessionEvidence.length + 1), tool, key, verdict, summary, observed_at: new Date().toISOString() });
+      renderEvidenceFeed();
+      showStatus("#anadu-status", `Captured ${sessionEvidence.at(-1).id} (${tool}).`);
+    } catch (err) {
+      showStatus("#anadu-status", err.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  el("anadu-clear").addEventListener("click", () => {
+    sessionEvidence.length = 0;
+    renderEvidenceFeed();
+    showStatus("#anadu-status", "Session cleared.");
+  });
+
+  el("anadu-export-md").addEventListener("click", () => {
+    if (!sessionEvidence.length) { window.Casebook.toast("Run at least one evidence read first"); return; }
+    const lines = ["# Casebook Anadu Evidence Dossier", "", `Generated: ${new Date().toISOString()}`, ""];
+    for (const item of sessionEvidence) {
+      lines.push(`## ${item.id} · ${item.tool} (${item.key})`, "", `Verdict: **${item.verdict || "observed"}**`, "", "```json", JSON.stringify(item.summary, null, 2), "```", "");
+    }
+    downloadText("casebook-anadu-dossier.md", lines.join("\n"), "text/markdown;charset=utf-8");
+  });
+
+  function renderLedger() {
+    const ledger = el("anadu-ledger");
+    const rounds = [
+      { title: "Round 1 · Market Pilot (T4 · 10 steps)", score: "12/16 vs 11/16 Base", tone: "ok", detail: "100% bare JSON formatting vs 0% base. SHA 4d55e5df…" },
+      { title: "Round 2 · Extended Cards (T4 · 39 steps)", score: "53/77 vs 23/77 Base", tone: "ok", detail: "Investigation 37/51, Market 12/16, Case Replay 4/10. SHA dcbcffb6…" },
+      { title: "Round 3–4 · Multi-Turn & Refinement (L40S)", score: "5/7 Transfer · 7/7 Holdouts", tone: "ok", detail: "48 Lean-verified tool demos + 28 refinement rows. ALT & DLMM 7/7. SHA ad820093…" },
+      { title: "Round 5 · Corrective & Evidence Repair (L40S)", score: "5/5 Public Regressions", tone: "ok", detail: "Loss-masked repairs + dynamic context budget. 0 context limits. SHA 58ba2c9f…" },
+      { title: "Live Mainnet Reasoning Baseline (L40S)", score: "1/3 Adapter vs 0/3 Base", tone: "warn", detail: "Adapter passed exact token-fee arithmetic (807765); next round trains live trace/program/source/Lean schema." },
+    ];
+    ledger.replaceChildren();
+    for (const r of rounds) {
+      const card = element("div", undefined, "ledger-row");
+      const top = element("div", undefined, "ledger-top");
+      top.append(element("strong", r.title, "small"), badge(r.score, r.tone));
+      card.append(top, element("p", r.detail, "muted xs"));
+      ledger.append(card);
+    }
+  }
+
+  renderEvidenceFeed();
+  renderLedger();
+
+  /* ---------- Route Deep-Link Handling ---------- */
+  window.Casebook.onRoute(route => {
+    if (route.view === "trace") {
+      const sig = route.params.get("signature");
+      const prog = route.params.get("program") || "";
+      if (sig && window.Casebook.keyBytes(sig) === 64) {
+        runTrace(sig, prog, !localServer && sig === reference?.signature);
+      }
+    } else if (route.view === "program") {
+      const pid = route.params.get("program");
+      if (pid && window.Casebook.keyBytes(pid) === 32) {
+        runProgram(pid);
+      }
+    }
+  });
+})();

@@ -4,13 +4,15 @@
   const example = window.CASEBOOK_FUNDING_EXAMPLE;
   const el = id => document.getElementById(id);
   const input = el("subject-input");
-  const history = [];
+  const historyStack = [];
   let currentWallet;
   let detail = "timeline";
   let mapPoints = [];
+  let fundingRequest = 0;
+
   const empty = text => element("p", text, "desk-note");
 
-  function button(text, run, style = "quiet-button") {
+  function btn(text, run, style = "btn ghost xs") {
     const control = element("button", text, style);
     control.type = "button";
     control.addEventListener("click", run);
@@ -21,30 +23,57 @@
     const events = new Map();
     for (const tx of example?.edges || []) {
       if (tx.source !== address && tx.destination !== address) continue;
-      if (!events.has(tx.signature)) events.set(tx.signature, {signature: tx.signature, slot: tx.slot,
-        time: tx.time, source: tx.source_url, state: "captured", transfers: []});
+      if (!events.has(tx.signature)) {
+        events.set(tx.signature, {
+          signature: tx.signature, slot: tx.slot, time: tx.time,
+          source: tx.source_url, state: "captured", transfers: [],
+        });
+      }
       events.get(tx.signature).transfers.push(tx);
     }
     return events;
   }
 
-  function showWallet(address, recorded, previous = false) {
+  function syncUrl(state) {
+    if (!state) return;
+    if (location.hash.startsWith("#wallet") || location.hash === "" || location.hash.startsWith("#investigate")) {
+      const p = new URLSearchParams();
+      if (!state.recorded || state.address !== example?.seed) p.set("address", state.address);
+      if (detail !== "timeline") p.set("tab", detail);
+      const qs = p.toString();
+      history.replaceState(null, "", "#wallet" + (qs ? "?" + qs : ""));
+    }
+  }
+
+  function showWallet(address, recorded, previous = false, targetTab = "timeline") {
     if (currentWallet) {
       stopWatch();
-      if (!previous && currentWallet.address !== address) history.push({address: currentWallet.address, recorded: currentWallet.recorded});
+      if (!previous && currentWallet.address !== address) {
+        historyStack.push({ address: currentWallet.address, recorded: currentWallet.recorded });
+      }
     }
-    currentWallet = {address, recorded, events: recorded ? captured(address) : new Map(), cursor: null,
-      head: null, gap: null, busy: false, watching: false, selected: null, positions: null, positionBusy: false};
-    detail = "timeline";
+    currentWallet = {
+      address, recorded,
+      events: recorded ? captured(address) : new Map(),
+      cursor: null, head: null, gap: null, busy: false,
+      watching: false, selected: null,
+      positions: null, positionBusy: false, positionError: "",
+      portfolio: null, portfolioBusy: false, portfolioError: "",
+      archive: null, archiveBusy: false, archiveError: "",
+      attribution: null,
+    };
+    detail = ["timeline", "portfolio", "archive", "positions", "funding"].includes(targetTab) ? targetTab : "timeline";
     const showingExample = recorded && address === example?.seed;
     input.value = showingExample ? "" : address;
     input.removeAttribute("aria-invalid");
     showStatus("#lookup-status", "");
     el("recorded-wallet").hidden = !example || showingExample;
     el("wallet-workspace").hidden = false;
-    el("desk-timeline").replaceChildren();
     el("subject-name").textContent = short(address);
     el("subject-full").textContent = address;
+    el("subject-attribution").hidden = true;
+    const fundingForm = el("funding-form");
+    if (fundingForm) fundingForm.elements.address.value = address;
     const icon = el("identicon");
     icon.replaceChildren();
     for (let i = 0; i < 25; i++) {
@@ -52,10 +81,38 @@
       icon.append(element("i", undefined, address.charCodeAt(index % address.length) % 2 ? "on" : ""));
     }
     el("investigation-status").textContent = recorded
-      ? "Recorded SOL transfer sample · Captured " + (example?.captured_at || "").slice(0, 10).replaceAll("-", "‑")
-      : "Checking finalized transactions that mention this address…";
-    if (recorded) render();
-    else loadPage(currentWallet, "initial");
+      ? "Recorded SOL transfer sample · Captured " + (example?.captured_at || "").slice(0, 10)
+      : "Reading finalized transactions mentioning this address…";
+    el("kpi-portfolio-usd").textContent = "—";
+    el("kpi-portfolio-sub").textContent = localServer ? "Open Portfolio tab to value" : "Local server required";
+    el("kpi-archive-count").textContent = "—";
+    el("kpi-archive-sub").textContent = "Token-account aware";
+    syncUrl(currentWallet);
+    if (localServer) checkAttribution(currentWallet);
+    if (recorded) {
+      render();
+    } else {
+      loadPage(currentWallet, "initial");
+    }
+    if (localServer && detail === "portfolio") fetchPortfolio(currentWallet);
+    if (localServer && detail === "archive") fetchArchive(currentWallet, 0, 0);
+    if (localServer && detail === "positions") fetchPositions(currentWallet);
+  }
+
+  async function checkAttribution(state) {
+    try {
+      const attr = await query("/api/attribution", { address: state.address });
+      if (state !== currentWallet) return;
+      state.attribution = attr;
+      const node = el("subject-attribution");
+      if (attr.label) {
+        node.textContent = `${attr.label.entity} · ${attr.label.role} (${attr.status === "published_address_confirmed" ? "Confirmed" : attr.status})`;
+        node.className = "badge " + (attr.status === "published_address_confirmed" ? "ok" : "warn");
+        node.hidden = false;
+      } else {
+        node.hidden = true;
+      }
+    } catch { /* optional badge */ }
   }
 
   function activity(state) {
@@ -69,13 +126,20 @@
         const self = out && incoming;
         const peer = self ? null : incoming ? t.source_owner || t.source : t.destination_owner || t.destination;
         const endpointKind = t.asset === "SOL" ? "Transfer address" : (incoming ? t.source_owner : t.destination_owner) ? "Token-account owner" : "Token account";
-        rows.push({id: rec.signature + "/t/" + t.path, rec, path: t.path, transfer: t, peer, endpointKind,
-          title: t.operation || (self ? "Transfer between own accounts" : incoming ? "Received" : "Sent"), incoming});
+        rows.push({
+          id: rec.signature + "/t/" + t.path, rec, path: t.path, transfer: t, peer, endpointKind,
+          title: t.operation || (self ? "Self transfer" : incoming ? "Received" : "Sent"), incoming,
+        });
       }
-      for (const a of rec.actions || []) rows.push({id: rec.signature + "/a/" + a.path, rec, path: a.path,
-        title: a.label, action: a});
-      if (rows.length === before) rows.push({id: rec.signature, rec, title: rec.state === "failed" || rec.success === false
-        ? "Failed transaction" : rec.state === "unavailable" ? "Receipt unavailable" : "Address mentioned"});
+      for (const a of rec.actions || []) {
+        rows.push({ id: rec.signature + "/a/" + a.path, rec, path: a.path, title: a.label, action: a });
+      }
+      if (rows.length === before) {
+        rows.push({
+          id: rec.signature, rec,
+          title: rec.state === "failed" || rec.success === false ? "Failed transaction" : rec.state === "unavailable" ? "Receipt unavailable" : "Address mentioned",
+        });
+      }
     }
     return rows;
   }
@@ -88,11 +152,6 @@
   function select(row) {
     currentWallet.selected = row.id;
     render();
-    const stacked = matchMedia("(max-width: 760px)").matches;
-    const selection = detail === "timeline" && !stacked
-      ? el("desk-timeline").querySelector('[aria-pressed="true"]')
-      : el("receipt-pane-title");
-    selection?.focus({preventScroll: !stacked});
   }
 
   function render() {
@@ -102,46 +161,251 @@
     const selected = rows.find(r => r.id === state.selected) || rows[0];
     if (selected) state.selected = selected.id;
     const peers = new Map();
-    for (const row of rows) if (row.peer) {
-      if (!peers.has(row.peer)) peers.set(row.peer, []);
-      peers.get(row.peer).push(row);
+    for (const row of rows) {
+      if (row.peer) {
+        if (!peers.has(row.peer)) peers.set(row.peer, []);
+        peers.get(row.peer).push(row);
+      }
     }
-    el("previous-wallet").hidden = !history.length;
+    el("previous-wallet").hidden = !historyStack.length;
     el("watch-wallet").textContent = state.watching ? "Stop watching" : "Watch address";
     showStatus("#watch-status", state.watchMessage || "");
-    document.querySelectorAll("[data-detail]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.detail === detail)));
-    for (const key of ["timeline", "positions", "peers"]) el("desk-" + key).hidden = key !== detail;
+    el("kpi-events-count").textContent = integer.format(state.events.size);
+    el("kpi-events-sub").textContent = state.recorded ? "Captured sample" : (state.cursor ? "Paginated · more available" : "Loaded mentions");
+    el("kpi-peers-count").textContent = integer.format(peers.size);
+
+    document.querySelectorAll("[data-detail]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.detail === detail)));
+    for (const key of ["timeline", "portfolio", "archive", "positions", "funding"]) {
+      el("desk-" + key).hidden = key !== detail;
+    }
     drawReceipt(selected, peers);
     if (detail === "timeline") drawTimeline(state, rows);
+    if (detail === "portfolio") drawPortfolio(state);
+    if (detail === "archive" && !el("wallet").hidden) {
+      drawCounterparties(state, peers, selected);
+      drawArchive(state);
+    }
     if (detail === "positions") drawPositions(state);
-    if (detail === "peers" && !el("investigate").hidden) drawCounterparties(state, peers, selected);
+  }
+
+  function makeDeskTable(headers, rows, selectedIdx = -1) {
+    const container = element("div", undefined, "desk-table");
+    const table = element("table");
+    const head = table.createTHead().insertRow();
+    for (const h of headers) {
+      const th = element("th", h);
+      th.scope = "col";
+      head.append(th);
+    }
+    const body = table.createTBody();
+    rows.forEach((values, i) => {
+      const tr = body.insertRow();
+      if (i === selectedIdx) tr.className = "selected";
+      for (const v of values) cell(tr, v);
+    });
+    container.append(table);
+    return container;
   }
 
   function drawTimeline(state, rows) {
-    const panel = el("desk-timeline");
-    const previousTable = panel.querySelector(".desk-table");
-    const scrollTop = previousTable?.scrollTop ?? 0;
-    const focusedRow = panel.contains(document.activeElement) ? document.activeElement.dataset.receiptRow : undefined;
+    const panel = el("desk-timeline-body");
     panel.replaceChildren();
     if (rows.length) {
-      const table = makeTable(["Action", "Amount", "Counterparty / protocol", "Slot"], rows.map(row => {
+      const table = makeDeskTable(["Action", "Amount", "Counterparty / Protocol", "Slot"], rows.map(row => {
         const peer = row.peer ? short(row.peer) : row.action?.venue || "—";
         const slot = integer.format(row.rec.slot);
-        const action = button(row.title, () => select(row), "receipt-select");
-        action.dataset.receiptRow = row.id;
-        action.setAttribute("aria-pressed", String(row.id === state.selected));
-        action.setAttribute("aria-controls", "desk-receipt");
-        action.setAttribute("aria-label", "Inspect " + row.title + " · " + qty(row.transfer) + " · " + peer + " · Slot " + slot);
-        return [action, qty(row.transfer), peer, slot];
+        const actionBtn = btn(row.title, () => select(row), "receipt-select");
+        actionBtn.setAttribute("aria-pressed", String(row.id === state.selected));
+        const amtNode = element("span", qty(row.transfer), "mono " + (row.transfer ? (row.incoming ? "pos" : "neg") : "muted"));
+        const peerNode = element("span", peer, "mono muted");
+        peerNode.setAttribute("translate", "no");
+        return [actionBtn, amtNode, peerNode, element("span", slot, "mono muted")];
       }), rows.findIndex(row => row.id === state.selected));
       panel.append(table);
-      table.scrollTop = scrollTop;
-      if (focusedRow) table.querySelector(`[data-receipt-row="${CSS.escape(focusedRow)}"]`)?.focus({preventScroll: true});
-    } else panel.append(empty(state.busy ? "Reading address history…" : "No activity in the loaded records."));
+    } else {
+      panel.append(empty(state.busy ? "Reading finalized address history…" : "No activity in the loaded records."));
+    }
     if (state.cursor) {
-      const older = button(state.busy ? "Reading address history…" : "Load older transactions", () => loadPage(state, "older"));
+      const older = btn(state.busy ? "Loading older…" : "Load older transactions", () => loadPage(state, "older"), "btn secondary compact");
       older.disabled = state.busy;
-      const controls = element("div", undefined, "desk-controls"); controls.append(older); panel.append(controls);
+      const controls = element("div", undefined, "desk-controls");
+      controls.append(older);
+      panel.append(controls);
+    }
+  }
+
+  function drawReceipt(row, peers) {
+    const box = el("desk-receipt");
+    box.replaceChildren();
+    if (!row) { box.append(empty("Select an activity row to inspect its receipt.")); return; }
+    box.append(element("h3", row.title + (row.transfer ? " · " + qty(row.transfer) : "")));
+    const facts = element("dl", undefined, "receipt-facts");
+    function fact(name, value, mono = false) {
+      const dd = element("dd", value);
+      if (mono) dd.setAttribute("translate", "no");
+      facts.append(element("dt", name), dd);
+    }
+    fact("Slot", integer.format(row.rec.slot), true);
+    fact("Time", fmtTime(row.rec.time));
+    fact("Signature", short(row.rec.signature), true);
+    if (row.path !== undefined) fact("Instruction path", row.path, true);
+    if (row.peer) {
+      fact(row.endpointKind, short(row.peer), true);
+      fact("Observed transfers", String(peers.get(row.peer).length), true);
+    }
+    if (row.action) {
+      fact("Protocol", row.action.venue);
+      fact("Instruction", row.action.instruction, true);
+    }
+    if (row.rec.reason) fact("Provider note", row.rec.reason);
+    box.append(facts);
+    if (row.action) box.append(empty("Program executed this instruction. Wallet authority requires account-role evidence in CPI Tracer."));
+    if (row.transfer?.withheld_fee != null) box.append(empty("Token-2022 withheld transfer fee detected. Amount shown is gross."));
+    const links = element("div", undefined, "desk-actions");
+    if (localServer) links.append(btn("Open Full CPI Trace", () => window.Casebook.openTrace(row.rec.signature), "btn primary compact"));
+    if (row.peer) links.append(btn("Open Counterparty", () => pivot(row.peer), "btn secondary compact"));
+    links.append(copyButton(row.rec.signature, "Copy Sig"), sourceLink(row.rec.source, "Explorer ↗"));
+    box.append(links);
+  }
+
+  /* ---------- Portfolio & CoinGecko PnL ---------- */
+  async function fetchPortfolio(state) {
+    if (!localServer || state.portfolioBusy) return;
+    state.portfolioBusy = true;
+    state.portfolioError = "";
+    showStatus("#portfolio-status", "Fetching SOL, SPL & Token-2022 balances and CoinGecko USD quotes…");
+    render();
+    try {
+      const analytics = el("portfolio-analytics")?.checked ? "true" : "false";
+      state.portfolio = await query("/api/portfolio", { address: state.address, analytics });
+      if (state !== currentWallet) return;
+      el("kpi-portfolio-usd").textContent = window.Casebook.fmtUsd(state.portfolio.priced_wallet_assets_usd);
+      el("kpi-portfolio-sub").textContent = `${state.portfolio.assets.length} assets · ${state.portfolio.unpriced_assets} unpriced`;
+      showStatus("#portfolio-status", `Valuation status: ${state.portfolio.valuation_status} · Observed ${fmtTime(Date.parse(state.portfolio.observed_at) / 1000)}`);
+    } catch (e) {
+      if (state === currentWallet) {
+        state.portfolioError = e.message;
+        showStatus("#portfolio-status", e.message);
+      }
+    } finally {
+      state.portfolioBusy = false;
+      if (state === currentWallet) render();
+    }
+  }
+
+  function drawPortfolio(state) {
+    const body = el("portfolio-body");
+    body.replaceChildren();
+    el("load-portfolio").disabled = state.portfolioBusy;
+    if (!localServer) { body.append(empty("Start scripts/serve.py locally to fetch live wallet balances and CoinGecko USD quotes.")); return; }
+    if (!state.portfolio) {
+      body.append(empty(state.portfolioBusy ? "Querying Solana RPC and CoinGecko…" : "Click Fetch Portfolio to load finalized SOL, SPL, and Token-2022 balances."));
+      return;
+    }
+    const p = state.portfolio;
+    const summary = element("div", undefined, "desk-controls");
+    summary.append(
+      badge("Priced: " + window.Casebook.fmtUsd(p.priced_wallet_assets_usd), "ok"),
+      badge(p.assets.length + " assets", "info"),
+      badge(p.unpriced_assets + " unpriced", p.unpriced_assets ? "warn" : "neutral"),
+    );
+    for (const [key, cov] of Object.entries(p.balance_coverage || {})) {
+      const lbl = key === "sol" ? "SOL" : key.startsWith("Tokenz") ? "Token-2022" : "SPL Token";
+      summary.append(badge(`${lbl}: ${cov.status}`, cov.status === "observed" ? "ok" : "bad"));
+    }
+    body.append(summary);
+
+    if (p.assets.length) {
+      const { container, body: tbody } = makeTable(["Asset / Mint", "Program", "Balance", "Unit USD", "Value USD", "Accounts"]);
+      for (const a of p.assets) {
+        const tr = element("tr");
+        const mintLabel = a.kind === "sol" ? "Native SOL" : short(a.mint);
+        const mintNode = a.mint ? btn(mintLabel, () => window.Casebook.openWallet(a.mint), "data-link") : element("strong", "Native SOL");
+        if (a.mint) mintNode.title = a.mint;
+        cell(tr, mintNode, "mono");
+        cell(tr, a.program ? (a.program.startsWith("Tokenz") ? badge("Token-2022", "info") : badge("SPL", "neutral")) : badge("System", "ok"));
+        cell(tr, a.balance, "mono numeric");
+        cell(tr, a.quote ? window.Casebook.fmtUsd(a.quote.usd) : "Unpriced", "mono numeric");
+        cell(tr, a.value_usd != null ? window.Casebook.fmtUsd(a.value_usd) : "—", "mono numeric");
+        cell(tr, String((a.accounts || []).length), "mono numeric");
+        tbody.append(tr);
+      }
+      body.append(container);
+    } else {
+      body.append(empty("No non-zero SOL or token balances reported for this wallet."));
+    }
+
+    if (p.coingecko_wallet) {
+      const cg = element("div", undefined, "desk-controls");
+      cg.append(element("strong", "CoinGecko Analyst Analytics: "), element("span", JSON.stringify(p.coingecko_wallet).slice(0, 320), "mono small muted wrap"));
+      body.append(cg);
+    }
+    if (p.price_errors && Object.keys(p.price_errors).length) {
+      body.append(empty("Price feed warnings: " + Object.entries(p.price_errors).map(([k, v]) => `${k}: ${v}`).join(" · ")));
+    }
+  }
+
+  /* ---------- Archive & Counterparty Map ---------- */
+  async function fetchArchive(state, pages, receipts) {
+    if (!localServer || state.archiveBusy) return;
+    state.archiveBusy = true;
+    state.archiveError = "";
+    showStatus("#archive-status", pages ? `Indexing +${pages} signature pages and up to ${receipts} receipts into ~/.casebook/wallets.sqlite3…` : "Reading local SQLite wallet archive…");
+    render();
+    try {
+      state.archive = await query("/api/address-archive", { address: state.address, offset: 0, pages, receipts });
+      if (state !== currentWallet) return;
+      const counts = state.archive.coverage?.receipt_counts || {};
+      const total = Object.values(counts).reduce((a, b) => a + b, 0);
+      el("kpi-archive-count").textContent = integer.format(total);
+      el("kpi-archive-sub").textContent = `${(state.archive.coverage?.sources || []).length} tracked accounts · ${(state.archive.counterparties || []).length} counterparties`;
+      showStatus("#archive-status", state.archive.scope);
+    } catch (e) {
+      if (state === currentWallet) {
+        state.archiveError = e.message;
+        showStatus("#archive-status", e.message);
+      }
+    } finally {
+      state.archiveBusy = false;
+      if (state === currentWallet) render();
+    }
+  }
+
+  function drawArchive(state) {
+    const body = el("archive-body");
+    body.replaceChildren();
+    el("read-archive").disabled = state.archiveBusy;
+    el("index-archive").disabled = state.archiveBusy;
+    if (!localServer) { body.append(empty("Start scripts/serve.py to read or advance the local SQLite wallet archive.")); return; }
+    if (!state.archive) {
+      body.append(empty(state.archiveBusy ? "Accessing SQLite archive…" : "Click Read Local to view cached records, or Index +2 Pages to scan SPL/Token-2022 accounts."));
+      return;
+    }
+    const a = state.archive;
+    const cov = a.coverage || {};
+    const bar = element("div", undefined, "desk-controls");
+    bar.append(
+      badge(`${(cov.sources || []).length} sources`, "info"),
+      badge(cov.all_discovered_sources_exhausted ? "All sources exhausted" : "More history available", cov.all_discovered_sources_exhausted ? "ok" : "warn"),
+    );
+    for (const [k, v] of Object.entries(cov.receipt_counts || {})) {
+      bar.append(badge(`${k}: ${v}`, k === "indexed" ? "ok" : k === "failed" ? "bad" : "neutral"));
+    }
+    body.append(bar);
+
+    if (a.counterparties?.length) {
+      const { container, body: tbody } = makeTable(["Archived Counterparty", "Transfers", "Last Slot", "Sample"]);
+      for (const cp of a.counterparties) {
+        const tr = element("tr");
+        cell(tr, btn(short(cp.counterparty), () => window.Casebook.openWallet(cp.counterparty), "data-link"), "mono");
+        cell(tr, String(cp.transfer_count), "mono numeric");
+        cell(tr, integer.format(cp.last_slot), "mono numeric");
+        cell(tr, btn("Trace ↗", () => window.Casebook.openTrace(cp.sample_signature), "data-link"));
+        tbody.append(tr);
+      }
+      body.append(container);
+    } else {
+      body.append(empty("No archived counterparties yet. Click Index +2 Pages to pull finalized receipts into SQLite."));
     }
   }
 
@@ -154,122 +418,117 @@
         + " · " + transfers + (transfers === 1 ? " transfer" : " transfers");
       drawMap(state, peerList, selected);
     }
-    el("peer-rows").replaceChildren(peerList.length ? makeTable(["Counterparty", "Address role", "Transfers", "Investigate"], peerList.map(([addr, rr]) => [
-      button(short(addr), () => select(rr[0]), "receipt-select"), rr[0].endpointKind, rr.length,
-      button("Open address", () => pivot(addr))])) : empty("No direct transfer counterparty in the loaded records."));
-  }
-
-  function makeTable(headers, rows, selected = -1) {
-    const container = element("div", undefined, "desk-table");
-    const table = element("table");
-    const head = table.createTHead().insertRow();
-    for (const h of headers) { const th = element("th", h); th.scope = "col"; head.append(th); }
-    const body = table.createTBody();
-    rows.forEach((values, i) => { const tr = body.insertRow(); if (i === selected) tr.className = "selected"; for (const v of values) cell(tr, v); });
-    container.append(table);
-    return container;
+    el("peer-rows").replaceChildren(peerList.length
+      ? makeDeskTable(["Counterparty", "Role", "Transfers", "Action"], peerList.map(([addr, rr]) => [
+        btn(short(addr), () => select(rr[0]), "data-link"),
+        rr[0].endpointKind,
+        element("span", String(rr.length), "mono numeric"),
+        btn("Open Desk", () => pivot(addr), "btn ghost xs"),
+      ]))
+      : empty("No direct transfer counterparties in the currently loaded page."));
   }
 
   function drawMap(state, peers, selected) {
     const layer = el("map-nodes");
     layer.replaceChildren();
     const list = peers.slice(0, 8);
-    if (selected?.peer && !list.some(([addr]) => addr === selected.peer)) list[list.length - 1] = peers.find(([addr]) => addr === selected.peer);
+    if (selected?.peer && !list.some(([addr]) => addr === selected.peer)) {
+      list[list.length - 1] = peers.find(([addr]) => addr === selected.peer);
+    }
     el("map-range").textContent = peers.length > list.length ? list.length + " of " + peers.length + " shown" : "";
     mapPoints = [];
     function addNode(address, x, y, style, onClick) {
-      const n = button("", onClick, "w-node " + style);
+      const n = btn("", onClick, "w-node " + style);
       n.title = address;
-      n.setAttribute("aria-label", (style === "root" ? "View activity for " : "Inspect a transfer involving ") + address);
-      n.style.left = x + "%"; n.style.top = y + "%";
-      n.append(element("span"), element("b", address.slice(0, 4) + "…" + address.slice(-4)));
+      n.setAttribute("aria-label", (style === "root" ? "Subject " : "Counterparty ") + address);
+      n.style.left = x + "%";
+      n.style.top = y + "%";
+      const lbl = element("b", address.slice(0, 4) + "…" + address.slice(-4));
+      lbl.setAttribute("translate", "no");
+      n.append(element("span"), lbl);
       layer.append(n);
     }
-    addNode(state.address, 50, 50, "root", () => {
-      const tab = document.querySelector('[data-detail="timeline"]');
-      tab.click();
-      tab.focus();
-    });
+    addNode(state.address, 50, 50, "root", () => { detail = "timeline"; render(); });
     list.forEach(([addr, rr], i) => {
       const theta = (i / Math.max(1, list.length)) * 2 * Math.PI - Math.PI / 2;
       const x = 50 + 35 * Math.cos(theta), y = 50 + 34 * Math.sin(theta);
       addNode(addr, x, y, addr === selected?.peer ? "chosen" : "", () => select(rr[0]));
-      mapPoints.push({x, y, chosen: addr === selected?.peer, bidirectional: rr.some(r => r.incoming) && rr.some(r => !r.incoming), incoming: rr[0].incoming});
+      mapPoints.push({ x, y, chosen: addr === selected?.peer, bidirectional: rr.some(r => r.incoming) && rr.some(r => !r.incoming), incoming: rr[0].incoming });
     });
     drawMapLines();
   }
 
   function drawMapLines() {
-    const layer = el("map-nodes"), w = layer.clientWidth, h = layer.clientHeight;
+    const layer = el("map-nodes");
+    if (!layer) return;
+    const w = layer.clientWidth, h = layer.clientHeight;
     if (!w || !h) return;
     const canvas = el("map-lines");
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
-    const ctx = canvas.getContext("2d"); if (!ctx) return;
-    const palette = getComputedStyle(layer);
-    const selectedLine = palette.getPropertyValue("--mint");
-    const line = palette.getPropertyValue("--field-border");
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const palette = getComputedStyle(document.documentElement);
+    const selectedLine = palette.getPropertyValue("--accent").trim() || "#10b981";
+    const line = palette.getPropertyValue("--line-strong").trim() || "#314560";
     ctx.scale(ratio, ratio);
     for (const p of mapPoints) {
       const x = p.x * w / 100, y = p.y * h / 100, cx = w / 2, cy = h / 2;
-      ctx.strokeStyle = p.chosen ? selectedLine : line; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = p.chosen ? 2 : 1;
+      ctx.strokeStyle = p.chosen ? selectedLine : line;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.lineWidth = p.chosen ? 2 : 1.1;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
       for (const inc of p.bidirectional ? [false, true] : [p.incoming]) {
         const angle = Math.atan2(y - cy, x - cx) + (inc ? Math.PI : 0);
-        const frac = inc ? .39 : .61, ax = cx + (x - cx) * frac, ay = cy + (y - cy) * frac;
+        const frac = inc ? 0.39 : 0.61, ax = cx + (x - cx) * frac, ay = cy + (y - cy) * frac;
         ctx.beginPath(); ctx.moveTo(ax, ay);
-        ctx.lineTo(ax - 7 * Math.cos(angle - .52), ay - 7 * Math.sin(angle - .52));
-        ctx.lineTo(ax - 7 * Math.cos(angle + .52), ay - 7 * Math.sin(angle + .52));
+        ctx.lineTo(ax - 7 * Math.cos(angle - 0.52), ay - 7 * Math.sin(angle - 0.52));
+        ctx.lineTo(ax - 7 * Math.cos(angle + 0.52), ay - 7 * Math.sin(angle + 0.52));
         ctx.closePath(); ctx.fill();
       }
     }
   }
 
-  function pivot(address) {
-    const useCapture = currentWallet.recorded && captured(address).size > 0;
-    showWallet(address, useCapture);
-  }
-
-  function drawReceipt(row, peers) {
-    const box = el("desk-receipt"); box.replaceChildren();
-    if (!row) { box.append(empty("Select an activity row to inspect its receipt.")); return; }
-    box.append(element("h3", row.title + (row.transfer ? " " + qty(row.transfer) : "")));
-    const facts = element("dl", undefined, "receipt-facts");
-    function fact(name, value) { facts.append(element("dt", name), element("dd", value)); }
-    fact("Slot", row.rec.slot.toLocaleString("en-US")); fact("Time", fmtTime(row.rec.time));
-    if (row.path !== undefined) fact("Instruction", row.path);
-    if (row.peer) { fact(row.endpointKind, short(row.peer)); fact("Transfers with this address", peers.get(row.peer).length); }
-    if (row.action) { fact("Program", row.action.venue); fact("Instruction name", row.action.instruction); }
-    if (row.rec.reason) fact("Provider", row.rec.reason);
-    box.append(facts);
-    if (row.action) box.append(empty("The program executed this instruction. Wallet authority requires its own account-role evidence."));
-    if (row.transfer?.withheld_fee != null) box.append(empty("This instruction includes a withheld token fee. The amount shown is gross."));
-    const links = element("div", undefined, "desk-actions");
-    links.append(sourceLink(row.rec.source, "Open in Solana Explorer ↗"));
-    if (localServer) links.append(button("Inspect receipt", () => inspect(row.rec.signature)));
-    if (row.peer) links.append(button("Open counterparty", () => pivot(row.peer)));
-    box.append(links);
+  /* ---------- Kamino Positions ---------- */
+  async function fetchPositions(state) {
+    if (!localServer || state.positionBusy) return;
+    state.positionBusy = true;
+    state.positionError = "";
+    render();
+    try {
+      state.positions = await query("/api/positions", { address: state.address });
+    } catch (e) {
+      state.positionError = e.message;
+    } finally {
+      state.positionBusy = false;
+      if (state === currentWallet) render();
+    }
   }
 
   function drawPositions(state) {
-    const panel = el("desk-positions"); panel.replaceChildren();
-    const controls = element("div", undefined, "desk-controls");
-    const load = button(state.positionBusy ? "Reading Kamino…" : state.positions ? "Refresh positions" : "Check Kamino positions", async () => {
-      state.positionBusy = true; state.positionError = ""; render();
-      try { state.positions = await query("/api/positions", {address: state.address}); }
-      catch (e) { state.positionError = e.message; }
-      finally { state.positionBusy = false; if (state === currentWallet) render(); }
-    });
+    const panel = el("desk-positions");
+    panel.replaceChildren();
+    const head = element("div", undefined, "panel-head");
+    const left = element("div");
+    left.append(element("h2", "Kamino Lending & Liquidity Positions"), element("p", "Reported obligations, leveraged vaults, and liquidity strategies separated from spot balances."));
+    const load = btn(state.positionBusy ? "Reading Kamino…" : state.positions ? "Refresh" : "Check Kamino", () => fetchPositions(state), "btn primary compact");
     load.disabled = state.positionBusy;
-    controls.append(load, element("span", "Kamino lending, leveraged obligations and liquidity strategies", "desk-note")); panel.append(controls);
+    head.append(left, load);
+    panel.append(head);
     if (state.positionError) panel.append(empty(state.positionError));
-    if (!state.positions) return;
+    if (!state.positions) {
+      if (!state.positionError) panel.append(empty("Click Check Kamino to query current reported positions for this wallet."));
+      return;
+    }
     const snapshot = state.positions;
     const rows = [];
     for (const [name, section] of Object.entries(snapshot.sections)) {
       const status = section.errors.length ? "Partial · " + section.errors.map(e => e.code).join(", ") : section.indexed ? "Indexed" : "Unindexed";
-      const asOf = section.slot == null ? "Slot unavailable" : "Slot " + section.slot.toLocaleString("en-US");
-      if (!section.positions?.length) rows.push([name, section.indexed && !section.errors.length && section.positions ? "No reported positions" : "Coverage unavailable", "—", status + " · " + asOf]);
+      const asOf = section.slot == null ? "Slot unavailable" : "Slot " + integer.format(section.slot);
+      if (!section.positions?.length) {
+        rows.push([name, section.indexed && !section.errors.length && section.positions ? "No reported positions" : "Coverage unavailable", "—", status + " · " + asOf]);
+      }
       for (const p of section.positions || []) {
         const assets = legs => (legs || []).map(v => (v.amount ?? "?") + " " + (v.symbol || short(v.mint))).join(", ") || "—";
         const value = name === "liquidity" ? assets([p.tokenA, p.tokenB].filter(Boolean)) : "Deposits: " + assets(p.deposits) + " / Borrows: " + assets(p.borrows);
@@ -277,16 +536,71 @@
         rows.push([name, pubkey ? sourceLink("https://explorer.solana.com/address/" + encodeURIComponent(pubkey), short(pubkey)) : "—", value, status + " · " + asOf]);
       }
     }
-    panel.append(makeTable(["Product", "Position", "Reported assets", "Coverage"], rows));
-    const source = element("div", undefined, "desk-controls");
-    source.append(sourceLink(snapshot.source, "Kamino source ↗"), element("span", "Snapshot " + (snapshot.timestamp || "time unavailable"), "desk-note")); panel.append(source);
+    panel.append(makeDeskTable(["Product", "Position", "Reported Assets", "Coverage"], rows));
+    const footer = element("div", undefined, "desk-controls");
+    footer.append(sourceLink(snapshot.source, "Kamino API source ↗"), element("span", "Snapshot " + (snapshot.timestamp || "time unavailable"), "muted small"));
+    panel.append(footer);
   }
 
+  /* ---------- Funding Connections & Lean Chronology ---------- */
+  function paintFunding(data) {
+    const output = el("funding-result");
+    output.replaceChildren(panelTitle(
+      data.edges.length + " observed inbound SOL transfers",
+      `${data.seed} · ${data.scanned} history entries scanned · Depth ${data.depth}`
+    ));
+    const { container, body } = makeTable(["Hop", "From", "To", "Amount", "Receipt", "Pivot"]);
+    for (const edge of data.edges) {
+      const tr = element("tr");
+      cell(tr, String(edge.hop), "mono");
+      cell(tr, btn(short(edge.source), () => window.Casebook.openWallet(edge.source), "data-link"), "mono");
+      cell(tr, short(edge.destination), "mono");
+      cell(tr, amount(edge), "mono numeric pos");
+      cell(tr, localServer
+        ? btn("Trace Path " + edge.path + " ↗", () => window.Casebook.openTrace(edge.signature), "data-link")
+        : sourceLink(edge.source_url, "Path " + edge.path + " ↗"));
+      cell(tr, btn("Trace Earlier", () => {
+        const form = el("funding-form");
+        form.elements.address.value = edge.source;
+        form.elements.before.value = edge.signature;
+        form.elements.address.focus();
+      }, "btn ghost xs"));
+      body.append(tr);
+    }
+    if (data.edges.length) output.append(container);
+    else output.append(empty("No incoming native SOL transfers found in the scanned window."));
+    if (data.errors?.length) output.append(empty(data.errors.length + " provider read errors · Coverage is partial."));
+    output.hidden = false;
+  }
+
+  function paintFundingTiming(data) {
+    const output = el("funding-check-result");
+    const labels = {
+      contradicted: ["Contradicted by Lean 4", "bad", "Proposed source occurs in a later slot than the target. Impossible funding link."],
+      unresolved: ["Unresolved (Chronology Permitted)", "warn", "Lean 4 verified source slot ≤ target slot; slot order alone does not prove linkage."],
+      unavailable: ["Lean 4 Check Unavailable", "neutral", data.reason || "Check could not complete."],
+    };
+    const [title, tone, desc] = labels[data.status] || labels.unavailable;
+    const head = panelTitle(title, desc, badge(data.theorem || data.status, tone));
+    output.replaceChildren(head);
+    const { container, body } = makeTable(["Role", "Finalized Slot", "Signature"]);
+    (data.receipts || []).forEach((record, index) => {
+      const tr = element("tr");
+      cell(tr, index === 0 ? "Proposed source" : "Target transaction");
+      cell(tr, integer.format(BigInt(record.slot)), "mono numeric");
+      cell(tr, btn(short(record.signature) + " ↗", () => window.Casebook.openTrace(record.signature), "data-link"), "mono");
+      body.append(tr);
+    });
+    output.append(container);
+    output.hidden = false;
+  }
+
+  /* ---------- Wallet History Pagination & WebSocket Watch ---------- */
   async function loadPage(s, mode) {
     if (s.busy || s !== currentWallet) return;
     s.busy = true;
     if (mode !== "watch") render();
-    const args = {address: s.address};
+    const args = { address: s.address };
     if (mode === "older" && s.cursor) args.before = s.cursor;
     if (mode === "watch" && s.head) {
       args.until = s.head;
@@ -298,21 +612,26 @@
       for (const rec of page.events) s.events.set(rec.signature, rec);
       if (mode === "watch" && s.head) {
         const nextHead = s.gap?.head || page.events[0]?.signature || s.head;
-        if (page.next) s.gap = {before: page.next, head: nextHead};
+        if (page.next) s.gap = { before: page.next, head: nextHead };
         else { s.head = nextHead; s.gap = null; }
       } else {
         s.cursor = page.next;
         if (mode !== "older") s.head = page.events[0]?.signature ?? null;
       }
       const missing = [...s.events.values()].filter(e => e.state === "unavailable").length;
-      el("investigation-status").textContent = s.events.size + " finalized address mentions loaded" + (missing ? " · " + missing + " receipts unavailable" : "")
-        + (s.gap ? " · Catching up on intervening transactions." : ". Token-account-only activity can fall outside this address history.");
-    } catch (e) { if (s === currentWallet) el("investigation-status").textContent = e.message; }
-    finally { s.busy = false; if (s === currentWallet) render(); }
+      el("investigation-status").textContent = s.events.size + " finalized mentions loaded" + (missing ? " · " + missing + " unavailable" : "")
+        + " · Use Archive tab for token-account-only transfers.";
+    } catch (e) {
+      if (s === currentWallet) el("investigation-status").textContent = e.message;
+    } finally {
+      s.busy = false;
+      if (s === currentWallet) render();
+    }
   }
 
   function stopWatch() {
-    const s = currentWallet; if (!s) return;
+    const s = currentWallet;
+    if (!s) return;
     s.watching = false; s.watchMessage = "";
     clearInterval(s.timer); clearTimeout(s.wake);
     if (s.socket) { s.socket.onclose = s.socket.onmessage = s.socket.onerror = null; s.socket.close(); s.socket = null; }
@@ -320,45 +639,39 @@
 
   function startWatch() {
     if (!localServer) {
-      currentWallet.watchMessage = "Start the local Casebook server to watch this wallet.";
+      currentWallet.watchMessage = "Start scripts/serve.py to watch live mentions.";
       render();
       return;
     }
     if (currentWallet.recorded) showWallet(currentWallet.address, false, true);
     const s = currentWallet;
-    s.watching = true; s.watchMessage = "Checking finalized history every 12 seconds.";
+    s.watching = true; s.watchMessage = "Polling finalized mentions (12s)…";
     s.timer = setInterval(() => loadPage(s, "watch"), 12000);
     try {
-      const socket = new WebSocket("wss://api.mainnet-beta.solana.com"); s.socket = socket;
-      socket.onopen = () => socket.send(JSON.stringify({jsonrpc:"2.0", id:1, method:"logsSubscribe", params:[{mentions:[s.address]}, {commitment:"finalized"}]}));
+      const socket = new WebSocket("wss://api.mainnet-beta.solana.com");
+      s.socket = socket;
+      socket.onopen = () => socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "logsSubscribe", params: [{ mentions: [s.address] }, { commitment: "finalized" }] }));
       socket.onmessage = e => {
         if (s !== currentWallet || !s.watching) return;
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
-        if (!msg) return;
-        if (msg.id === 1 && Number.isInteger(msg.result)) { s.watchMessage = "Subscribed · finalized address mentions"; render(); }
-        if (msg.method === "logsNotification" && !s.wake) {
+        if (msg?.id === 1 && Number.isInteger(msg.result)) { s.watchMessage = "Live WebSocket · finalized mentions"; render(); }
+        if (msg?.method === "logsNotification" && !s.wake) {
           s.wake = setTimeout(() => { s.wake = null; loadPage(s, "watch"); }, 2000);
         }
       };
-      socket.onclose = () => { if (s === currentWallet && s.watching) { s.watchMessage = "Polling finalized history every 12 seconds."; render(); } };
-    } catch { s.watchMessage = "Polling finalized history every 12 seconds."; }
+      socket.onclose = () => { if (s === currentWallet && s.watching) { s.watchMessage = "Polling finalized history (12s)"; render(); } };
+    } catch { s.watchMessage = "Polling finalized history (12s)"; }
     render();
   }
 
-  function keyBytes(value) {
-    if (!/^[1-9A-HJ-NP-Za-km-z]{32,88}$/.test(value)) return 0;
-    const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-    let number = 0n;
-    for (const char of value) number = number * 58n + BigInt(alphabet.indexOf(char));
-    const leadingZeroBytes = value.match(/^1*/)[0].length;
-    return leadingZeroBytes + (number === 0n ? 0 : Math.ceil(number.toString(16).length / 2));
+  function pivot(address) {
+    const useCapture = currentWallet.recorded && captured(address).size > 0;
+    showWallet(address, useCapture);
   }
 
-  input.addEventListener("input", () => {
-    input.removeAttribute("aria-invalid");
-    showStatus("#lookup-status", "");
-  });
+  /* ---------- Event Wiring ---------- */
+  input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); showStatus("#lookup-status", ""); });
   el("subject-lookup").addEventListener("submit", event => {
     event.preventDefault();
     const value = input.value.trim();
@@ -366,24 +679,111 @@
     if (bytes === 32) {
       showWallet(value, !localServer && captured(value).size > 0);
     } else if (bytes === 64) {
-      inspect(value, !localServer && value === reference?.signature);
-      el("receipt-title").focus();
+      window.Casebook.openTrace(value);
     } else {
       input.setAttribute("aria-invalid", "true");
-      showStatus("#lookup-status", "Enter a valid Solana wallet address or transaction signature.");
+      showStatus("#lookup-status", "Enter a valid 32-byte Solana address or 64-byte transaction signature.");
       input.focus();
     }
   });
+
   if (example) el("recorded-wallet").onclick = () => showWallet(example.seed, true);
   el("previous-wallet").onclick = () => {
-    const prior = history.pop(); if (!prior) return;
-    if (prior.recorded) showWallet(prior.address, true, true);
-    else showWallet(prior.address, false, true);
+    const prior = historyStack.pop();
+    if (prior) showWallet(prior.address, prior.recorded, true);
   };
+  el("copy-subject").onclick = () => currentWallet && window.Casebook.copyText(currentWallet.address, "Copied " + short(currentWallet.address));
+  el("open-as-program").onclick = () => currentWallet && window.Casebook.openProgram(currentWallet.address);
   el("watch-wallet").onclick = () => { if (currentWallet.watching) { stopWatch(); render(); } else startWatch(); };
-  document.querySelectorAll("[data-detail]").forEach(b => b.onclick = () => { detail = b.dataset.detail; render(); });
+  el("load-portfolio").onclick = () => currentWallet && fetchPortfolio(currentWallet);
+  el("read-archive").onclick = () => currentWallet && fetchArchive(currentWallet, 0, 0);
+  el("index-archive").onclick = () => currentWallet && fetchArchive(currentWallet, 2, 12);
+
+  document.querySelectorAll("[data-detail]").forEach(b => {
+    b.addEventListener("click", () => {
+      detail = b.dataset.detail;
+      syncUrl(currentWallet);
+      render();
+      if (detail === "portfolio" && currentWallet && !currentWallet.portfolio && localServer) fetchPortfolio(currentWallet);
+      if (detail === "archive" && currentWallet && !currentWallet.archive && localServer) fetchArchive(currentWallet, 0, 0);
+      if (detail === "positions" && currentWallet && !currentWallet.positions && localServer) fetchPositions(currentWallet);
+    });
+  });
+
+  el("funding-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const req = ++fundingRequest;
+    const form = event.currentTarget;
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    el("funding-result").hidden = true;
+    showStatus("#funding-status", "Tracing inbound native SOL transfers on Solana mainnet…");
+    try {
+      const data = await query("/api/funding", Object.fromEntries(new FormData(form).entries()));
+      if (req !== fundingRequest) return;
+      paintFunding(data);
+      showStatus("#funding-status", "Funding trace complete.");
+    } catch (e) {
+      if (req === fundingRequest) showStatus("#funding-status", e.message);
+    } finally {
+      if (req === fundingRequest) submit.disabled = false;
+    }
+  });
+
+  el("captured-funding").hidden = !example;
+  el("captured-funding").addEventListener("click", () => {
+    ++fundingRequest;
+    const form = el("funding-form");
+    form.elements.address.value = example.seed;
+    form.elements.before.value = example.before || "";
+    form.elements.depth.value = String(example.depth);
+    paintFunding(example);
+    showStatus("#funding-status", "Loaded captured SOL funding trace.");
+  });
+
+  el("funding-check-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector("[type=submit]");
+    const params = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()]));
+    submit.disabled = true;
+    el("funding-check-result").hidden = true;
+    showStatus("#funding-check-status", "Fetching finalized slots and checking order in Lean 4…");
+    try {
+      paintFundingTiming(await query("/api/funding-timing", params));
+      showStatus("#funding-check-status", "");
+    } catch (e) {
+      showStatus("#funding-check-status", e.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
   new ResizeObserver(drawMapLines).observe(el("wallet-map"));
-  window.addEventListener("hashchange", () => { if (el("investigate").hidden) stopWatch(); else render(); });
+  window.addEventListener("casebook:tz", () => render());
   window.addEventListener("pagehide", stopWatch);
-  if (example) showWallet(example.seed, true);
+
+  window.Casebook.onRoute(route => {
+    if (route.view !== "wallet") {
+      stopWatch();
+      return;
+    }
+    const addr = route.params.get("address");
+    const tab = route.params.get("tab") || "timeline";
+    if (addr && keyBytes(addr) === 32) {
+      if (!currentWallet || currentWallet.address !== addr) {
+        showWallet(addr, !localServer && captured(addr).size > 0, false, tab);
+      } else if (tab !== detail) {
+        detail = tab;
+        render();
+      }
+    } else if (!currentWallet && example) {
+      showWallet(example.seed, true, false, tab);
+    } else if (currentWallet && tab !== detail) {
+      detail = tab;
+      render();
+    }
+  });
+
+  if (!currentWallet && example) showWallet(example.seed, true);
 })();

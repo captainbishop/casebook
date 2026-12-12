@@ -4,6 +4,8 @@ import argparse
 import gzip
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
+import shutil
 from sqlite3 import Error as SQLiteError
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
@@ -15,6 +17,7 @@ from launch_cohorts import launch_cohorts
 from market import address_activity
 from portfolio import portfolio
 from programs import inspect_program, read_build_registry
+from solana_accounts import inspect_account
 from solana_trace import trace_transaction
 from verification import check_funding_timing, inspect_receipt
 from workflow import review
@@ -44,8 +47,16 @@ class Handler(SimpleHTTPRequestHandler):
         if not path.path.startswith("/api/"):
             return super().do_GET()
         try:
-            query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=4).items()}
-            if path.path == "/api/replay":
+            query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=6).items()}
+            if path.path == "/api/status":
+                lean_bin = shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean")
+                data = {
+                    "network": "Solana mainnet",
+                    "lean_available": lean_bin is not None,
+                    "coingecko_pro": bool(os.environ.get("COINGECKO_PRO_API_KEY")),
+                    "custom_rpc": bool(os.environ.get("CASEBOOK_SOLANA_RPC")),
+                }
+            elif path.path == "/api/replay":
                 data = review(query.get("market", "Spot"))
             elif path.path == "/api/activity":
                 through = int(query["through"]) if "through" in query else None
@@ -65,7 +76,10 @@ class Handler(SimpleHTTPRequestHandler):
                 data = portfolio(query.get("address", ""), quote_limit=int(query.get("quote_limit", "60")),
                                  analytics=query.get("analytics") == "true")
             elif path.path == "/api/address-archive":
-                data = wallet_archive(query.get("address", ""), offset=int(query.get("offset", "0")))
+                pages = min(max(int(query.get("pages", "0")), 0), 10)
+                receipts = min(max(int(query.get("receipts", "0")), 0), 30)
+                data = wallet_archive(query.get("address", ""), pages=pages, receipts=receipts,
+                                      offset=int(query.get("offset", "0")))
             elif path.path == "/api/attribution":
                 data = attribute_address(query.get("address", ""))
             elif path.path == "/api/bridge":
@@ -80,6 +94,8 @@ class Handler(SimpleHTTPRequestHandler):
                                       before=query.get("before"), slots=int(query.get("slots", "64")))
             elif path.path == "/api/program":
                 data = inspect_program(query.get("program", ""), source_lookup=read_build_registry)
+            elif path.path == "/api/account":
+                data = inspect_account(query.get("address", ""))
             elif path.path == "/api/trace":
                 data = trace_transaction(query.get("signature", ""), query.get("program"))
             else:
