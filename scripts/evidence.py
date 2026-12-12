@@ -10,7 +10,8 @@ import json
 import os
 from pathlib import Path
 import re
-from urllib.error import URLError
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -84,14 +85,33 @@ def rpc(method, params):
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     request = Request(os.environ.get("CASEBOOK_SOLANA_RPC") or RPC_URL, data=payload,
                       headers={"Content-Type": "application/json", "User-Agent": "Casebook/0.1"})
-    try:
-        with urlopen(request, timeout=8) as response:
-            raw = response.read(RPC_RESPONSE_LIMIT + 1)
-    except HTTPException as error:
-        raise RuntimeError("The Solana RPC response was interrupted.") from error
+    delays = (1.5, 3.0, 6.0)
+    raw = None
+    for attempt in range(len(delays) + 1):
+        try:
+            with urlopen(request, timeout=12) as response:
+                raw = response.read(RPC_RESPONSE_LIMIT + 1)
+            break
+        except HTTPError as error:
+            if error.code in (429, 502, 503, 504) and attempt < len(delays):
+                retry_after = error.headers.get("Retry-After") if error.headers else None
+                wait = delays[attempt]
+                if retry_after and retry_after.isdigit():
+                    wait = min(max(float(retry_after), 1.0), 8.0)
+                sleep(wait)
+                continue
+            raise
+        except HTTPException as error:
+            if attempt < len(delays):
+                sleep(delays[attempt])
+                continue
+            raise RuntimeError("The Solana RPC response was interrupted.") from error
     if len(raw) > RPC_RESPONSE_LIMIT:
         raise RuntimeError("The Solana RPC response exceeded the local size limit.")
-    body = json.loads(raw)
+    try:
+        body = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise RuntimeError("The Solana RPC returned an incomplete JSON response.") from error
     if "error" in body:
         raise RuntimeError(body["error"].get("message", "Solana RPC error"))
     return body.get("result")

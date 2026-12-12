@@ -58,3 +58,18 @@ class VerificationTests(unittest.TestCase):
             self.assertEqual(inspect_receipt(DEPOSIT)["balance_check"]["status"], "different")
             transaction["meta"]["postBalances"] = []
             self.assertEqual(inspect_receipt(DEPOSIT)["balance_check"]["status"], "unavailable")
+
+    @unittest.skipUnless(shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean"), "Lean 4 is unavailable")
+    def test_compiled_lean_checker_caches_and_reuses_native_binary(self):
+        from tempfile import TemporaryDirectory
+        import verification
+
+        with TemporaryDirectory() as cache_dir, patch.dict(os.environ, {"CASEBOOK_LEAN_CACHE": cache_dir}):
+            first = verification.check_with_lean("balance", 100, 95, 5)
+            self.assertEqual(first["status"], "reconciled")
+            self.assertEqual(first["checker"], "Lean 4")
+            binaries = [p for p in Path(cache_dir).iterdir() if p.is_file() and p.name.startswith("casebook-")]
+            self.assertEqual(len(binaries), 1)
+            second = verification.check_with_lean("funding", 50, 40)
+            self.assertEqual(second["status"], "contradicted")
+            self.assertEqual(len([p for p in Path(cache_dir).iterdir() if p.is_file() and p.name.startswith("casebook-")]), 1)

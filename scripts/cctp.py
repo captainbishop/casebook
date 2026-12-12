@@ -31,7 +31,8 @@ def hex_bytes(value):
 
 def iris_messages(signature):
     try:
-        with urlopen(IRIS + signature, timeout=10) as response:
+        request = Request(IRIS + signature, headers={"User-Agent": "Casebook/0.1", "Accept": "application/json"})
+        with urlopen(request, timeout=10) as response:
             return json.load(response)["messages"]
     except HTTPError as error:
         if error.code == 404:
