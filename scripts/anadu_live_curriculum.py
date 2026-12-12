@@ -83,6 +83,7 @@ def make_fixture_reader(fixture):
                 "program": key, "source": prof["source"], "revision": prof["revision"],
                 "context_slot": prof["context_slot"], "deployment": prof["deployment"],
                 "interface": meta, "previous_deployment_observation": prof.get("previous"),
+                "upgrade_diffs": prof.get("upgrade_diffs", []),
                 "verified_source": prof["verified_source"],
                 "instructions": {"total": len(names), "offset": offset,
                                  "next_offset": offset + 8 if len(names) > offset + 8 else None,
@@ -161,39 +162,49 @@ def _build_nested_cpi_case(idx, rng):
     cid = f"live-nested-cpi-{idx + 1}"
     sig = sim_key(cid + ":sig", 64)
     router = sim_key(cid + ":router")
-    dex = sim_key(cid + ":dex")
+    decoy_dex = sim_key(cid + ":decoy-amm")
+    target_dex = sim_key(cid + ":target-dex")
+    target_brand = ("Meteora", "Orca", "Raydium", "Lifinity", "Phoenix", "Kamino")[idx % 6]
     ix_name = ("swap2", "swap_base_input", "two_hop_swap_v2", "swap_exact_in", "route_swap", "fill_order")[idx % 6]
     slot = rng.randrange(420_000_000, 480_000_000)
-    # Put target instruction past offset 8 to teach pagination!
-    target_order = rng.randrange(8, 13)
-    instructions = [{"path": "1", "parent": None, "program": router, "decoded": {"instruction": "shared_route"}, "rpc_parsed": None}]
-    for i in range(target_order):
+    # Place a decoy unparsed AMM call at 1.1 on page 0 and put the real target past offset 8 (or offset 16)!
+    target_order = rng.randrange(8, 13) if idx % 3 != 2 else rng.randrange(15, 19)
+    instructions = [
+        {"path": "0", "parent": None, "program": "ComputeBudget111111111111111111111111111111", "decoded": None, "rpc_parsed": None},
+        {"path": "1", "parent": None, "program": router, "decoded": {"instruction": "shared_route"}, "rpc_parsed": None},
+        {"path": "1.0", "parent": "1", "program": TOKEN_CLASSIC, "decoded": None, "rpc_parsed": {"type": "transfer"}},
+        {"path": "1.1", "parent": "1", "program": decoy_dex, "decoded": None, "rpc_parsed": None},
+    ]
+    for i in range(2, target_order):
         instructions.append({
-            "path": f"1.{i}", "parent": "1", "program": TOKEN_CLASSIC,
-            "decoded": None, "rpc_parsed": {"type": "transfer"},
+            "path": f"1.{i}", "parent": "1", "program": TOKEN_CLASSIC if i % 2 else decoy_dex,
+            "decoded": None, "rpc_parsed": {"type": "transfer"} if i % 2 else None,
         })
     target_path = f"1.{target_order}"
     instructions.append({
-        "path": target_path, "parent": "1", "program": dex,
+        "path": target_path, "parent": "1", "program": target_dex,
         "decoded": {"instruction": ix_name, "roles": [{"role": "pool", "index": 0, "address": sim_key(cid + ":pool")}]},
         "rpc_parsed": None,
     })
     programs = {
         router: {"trace_interface": "published", "deployment": {"loader": UPGRADEABLE_LOADER, "slot": slot - 5000}},
-        dex: {"trace_interface": "published", "deployment": {"loader": UPGRADEABLE_LOADER, "slot": slot - 8000}},
+        decoy_dex: {"trace_interface": "missing", "deployment": {"loader": UPGRADEABLE_LOADER, "slot": slot - 4000}},
+        target_dex: {"trace_interface": "published", "deployment": {"loader": UPGRADEABLE_LOADER, "slot": slot - 8000}},
     }
     fixture = {"traces": {sig: base_trace(sig, slot, instructions, programs)}}
-    expected = {"program": dex, "instruction": ix_name, "path": target_path, "parent": "1"}
+    expected = {"program": target_dex, "instruction": ix_name, "path": target_path, "parent": "1"}
     question = (
-        f"Find the nested {ix_name} call. Give its program address, the published instruction name, "
+        f"Find the nested {target_brand} swap ({ix_name}). Page through all instruction offsets if next_offset is present "
+        "rather than stopping at an earlier unparsed AMM call. Give its program address, the published instruction name, "
         "the instruction path, and the recorded parent path. Use strings for both paths."
     )
-    actions = [
-        {"tool": "trace", "key": sig, "offset": 0},
-        {"tool": "trace", "key": sig, "offset": 8},
-        {"tool": "trace", "key": sig, "path": target_path},
-        {"answer": expected, "evidence": ["E2", "E3"]},
-    ]
+    actions = [{"tool": "trace", "key": sig, "offset": 0}, {"tool": "trace", "key": sig, "offset": 8}]
+    evidence = ["E2", "E3"]
+    if len(instructions) > 16 and target_order >= 15:
+        actions.append({"tool": "trace", "key": sig, "offset": 16})
+        evidence = ["E3", "E4"]
+    actions.append({"tool": "trace", "key": sig, "path": target_path})
+    actions.append({"answer": expected, "evidence": evidence})
     return cid, question, {"signature": sig}, expected, fixture, actions
 
 
@@ -431,6 +442,122 @@ def _build_launch_cohort_case(idx, rng):
     return cid, question, {"mint": mint, "anchor": anchor}, expected, fixture, actions
 
 
+def _build_pda_state_case(idx, rng):
+    cid = f"live-pda-state-{idx + 1}"
+    pda = sim_key(cid + ":pda")
+    owner = sim_key(cid + ":prog")
+    mint_a = sim_key(cid + ":minta")
+    mint_b = sim_key(cid + ":mintb")
+    acct_name = ("PoolState", "ConcentratedPair", "AmmVault", "ReserveConfig", "MarketPool", "LiquidityBin")[idx % 6]
+    fee_rate = rng.choice((100, 300, 500, 1000, 2500, 3000))
+    slot = rng.randrange(460_000_000, 480_000_000)
+    acct_obj = {
+        "address": pda, "source": f"https://explorer.solana.com/address/{pda}",
+        "slot": slot, "exists": True, "owner": owner, "executable": False,
+        "lamports": "5435760", "data_length": 653, "parsed": None, "builtin": None,
+        "decoded_account": {
+            "account": acct_name, "discriminator": sha256(f"account:{acct_name}".encode()).hexdigest()[:16],
+            "status": "decoded", "owner_program": owner, "owner_deployment_slot": slot - 20000,
+            "trailing_bytes": 0,
+            "fields": {
+                "fee_rate": fee_rate, "token_mint_a": mint_a, "token_mint_b": mint_b,
+                "protocol_fee_rate": 1300, "liquidity": str(rng.randrange(10**9, 10**13)),
+            },
+        },
+    }
+    fixture = {"accounts": {pda: acct_obj}}
+    expected = {
+        "owner_program": owner, "account_name": acct_name, "fee_rate": fee_rate,
+        "token_mint_a": mint_a, "token_mint_b": mint_b,
+    }
+    question = (
+        "Decode this protocol account's live onchain state using its owning program's Anchor interface. "
+        "Return owner_program, account_name, fee_rate (integer), token_mint_a, and token_mint_b."
+    )
+    actions = [{"tool": "account", "key": pda}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"address": pda}, expected, fixture, actions
+
+
+def _build_token2022_extension_case(idx, rng):
+    cid = f"live-token2022-ext-{idx + 1}"
+    mint = sim_key(cid + ":mint")
+    withdraw_auth = sim_key(cid + ":withdraw")
+    cfg_auth = sim_key(cid + ":cfg")
+    symbol = ("NEXUS", "SOLX", "VEGA", "KRON", "AURA", "MIRA")[idx % 6]
+    decimals = (6, 9, 6, 8, 6, 9)[idx % 6]
+    fee_bps = rng.choice((50, 100, 200, 250, 300, 500))
+    slot = rng.randrange(460_000_000, 480_000_000)
+    acct_obj = {
+        "address": mint, "source": f"https://explorer.solana.com/address/{mint}",
+        "slot": slot, "exists": True, "owner": TOKEN_2022, "executable": False,
+        "lamports": "4296960", "data_length": 490, "parsed": None, "decoded_account": None,
+        "builtin": {
+            "kind": "token_mint", "token_program": TOKEN_2022, "decimals": decimals,
+            "supply": str(rng.randrange(10**11, 10**15)), "is_initialized": True,
+            "mint_authority": None, "freeze_authority": None,
+            "extensions": [
+                {"extension": "transferFeeConfig", "state": {
+                    "newerTransferFee": {"epoch": 1030, "maximumFee": 10**15, "transferFeeBasisPoints": fee_bps},
+                    "olderTransferFee": {"epoch": 1030, "maximumFee": 10**15, "transferFeeBasisPoints": fee_bps},
+                    "transferFeeConfigAuthority": cfg_auth,
+                    "withdrawWithheldAuthority": withdraw_auth,
+                    "withheldAmount": rng.randrange(1000, 99999999),
+                }},
+                {"extension": "tokenMetadata", "state": {"mint": mint, "name": symbol, "symbol": symbol}},
+            ],
+        },
+    }
+    fixture = {"accounts": {mint: acct_obj}}
+    expected = {
+        "token_program": TOKEN_2022, "decimals": decimals, "symbol": symbol,
+        "transfer_fee_bps": fee_bps, "withdraw_withheld_authority": withdraw_auth,
+    }
+    question = (
+        "Inspect this Token-2022 mint's live onchain account state and extensions. Return token_program, "
+        "decimals (integer), symbol, transfer_fee_bps (integer), and withdraw_withheld_authority."
+    )
+    actions = [{"tool": "account", "key": mint}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"address": mint}, expected, fixture, actions
+
+
+def _build_upgrade_diff_case(idx, rng):
+    cid = f"live-upgrade-diff-{idx + 1}"
+    prog = sim_key(cid + ":prog")
+    auth_old = sim_key(cid + ":auth-old")
+    auth_new = sim_key(cid + ":auth-new") if idx % 2 == 0 else auth_old
+    slot = rng.randrange(460_000_000, 480_000_000)
+    added_ix = ("emergency_pause", "set_fee_tier", "migrate_vault_v2", "update_oracle_v2", "claim_rebate", "freeze_pool")[idx % 6]
+    prog_obj = {
+        "program": prog, "source": f"https://explorer.solana.com/address/{prog}",
+        "context_slot": slot, "revision": "deployment_changed",
+        "deployment": {"loader": UPGRADEABLE_LOADER, "state": "deployed", "slot": slot - 100,
+                       "upgrade_authority": auth_new, "executable_sha256": sha256((cid + ":v2").encode()).hexdigest()},
+        "interface": {"kind": "anchor_idl", "status": "published", "binding": "unverified",
+                      "definition": {"instructions": [{"name": added_ix, "accounts": [], "args": []}]}},
+        "verified_source": {"status": "unverified"},
+        "upgrade_diffs": [{
+            "from_slot": slot - 5000, "to_slot": slot,
+            "deployment_slot_before": slot - 9000, "deployment_slot_after": slot - 100,
+            "code_changed": True, "authority_changed": auth_old != auth_new,
+            "authority_before": auth_old, "authority_after": auth_new,
+            "interface_changed": True,
+            "interface_diff": {"added_instructions": [added_ix], "removed_instructions": [], "changed_instructions": [],
+                               "added_accounts": [], "removed_accounts": []},
+        }],
+    }
+    fixture = {"programs": {prog: prog_obj}}
+    expected = {
+        "revision": "deployment_changed", "code_changed": True,
+        "authority_changed": auth_old != auth_new, "added_instruction": added_ix,
+    }
+    question = (
+        "Inspect this program's deployment and observed upgrade diffs. Return revision, code_changed (boolean), "
+        "authority_changed (boolean), and added_instruction (string)."
+    )
+    actions = [{"tool": "program", "key": prog, "offset": 0}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"program": prog}, expected, fixture, actions
+
+
 BUILDERS = (
     _build_upgrade_case,
     _build_nested_cpi_case,
@@ -440,6 +567,9 @@ BUILDERS = (
     _build_bridge_chronology_case,
     _build_portfolio_archive_case,
     _build_launch_cohort_case,
+    _build_pda_state_case,
+    _build_token2022_extension_case,
+    _build_upgrade_diff_case,
 )
 
 

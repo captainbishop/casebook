@@ -92,6 +92,38 @@ CASES = (
             "decimals": 6,
         },
     },
+    {
+        "id": "orca-whirlpool-pda-state",
+        "seed": {"address": "HJPjoWUrhoZzkNfRpHuieeFk9WcZWjwy6PBjZ81ngndJ"},
+        "question": "Decode this protocol account's live onchain state using its owning program's Anchor interface. "
+                    "Return owner_program, account_name, fee_rate (integer), token_mint_a, and token_mint_b.",
+        "preflight_reads": (
+            {"tool": "account", "key": "HJPjoWUrhoZzkNfRpHuieeFk9WcZWjwy6PBjZ81ngndJ"},
+        ),
+        "expected": {
+            "owner_program": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+            "account_name": "Whirlpool",
+            "fee_rate": 3000,
+            "token_mint_a": "So11111111111111111111111111111111111111112",
+            "token_mint_b": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        },
+    },
+    {
+        "id": "token-2022-transfer-fee-extension",
+        "seed": {"address": "8RVBk8vxLiUHueLUW1f4izFVqN3nWippLhkohKg6EGkS"},
+        "question": "Inspect this Token-2022 mint's live onchain account state and extensions. Return token_program, "
+                    "decimals (integer), symbol, transfer_fee_bps (integer), and withdraw_withheld_authority.",
+        "preflight_reads": (
+            {"tool": "account", "key": "8RVBk8vxLiUHueLUW1f4izFVqN3nWippLhkohKg6EGkS"},
+        ),
+        "expected": {
+            "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "decimals": 6,
+            "symbol": "KNOTS",
+            "transfer_fee_bps": 300,
+            "withdraw_withheld_authority": "5KXDF6QnqhBj72hDtJNkkpFaQVUfbFXNybMsp3DiK6tD",
+        },
+    },
 )
 
 
@@ -202,6 +234,41 @@ def extract_facts(case, observations):
                 found["token_program"] = res.get("owner")
                 found["decimals"] = ((res.get("parsed") or {}).get("info") or {}).get("decimals")
         return found
+
+    if cid == "orca-whirlpool-pda-state":
+        addr = case["seed"]["address"]
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "account" and req.get("key") == addr:
+                dec = res.get("decoded_account") or {}
+                fields = dec.get("fields") or {}
+                return {
+                    "owner_program": res.get("owner"),
+                    "account_name": dec.get("account"),
+                    "fee_rate": fields.get("fee_rate"),
+                    "token_mint_a": fields.get("token_mint_a"),
+                    "token_mint_b": fields.get("token_mint_b"),
+                }
+        return {}
+
+    if cid == "token-2022-transfer-fee-extension":
+        addr = case["seed"]["address"]
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "account" and req.get("key") == addr:
+                builtin = res.get("builtin") or {}
+                exts = {e.get("extension"): e.get("state") or {} for e in builtin.get("extensions") or []}
+                fee_cfg = exts.get("transferFeeConfig") or {}
+                newer = fee_cfg.get("newerTransferFee") or {}
+                meta = exts.get("tokenMetadata") or {}
+                return {
+                    "token_program": builtin.get("token_program"),
+                    "decimals": builtin.get("decimals"),
+                    "symbol": meta.get("symbol"),
+                    "transfer_fee_bps": newer.get("transferFeeBasisPoints"),
+                    "withdraw_withheld_authority": fee_cfg.get("withdrawWithheldAuthority"),
+                }
+        return {}
 
     return {}
 
