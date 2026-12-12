@@ -18,6 +18,7 @@ import zlib
 from solders.pubkey import Pubkey
 
 from evidence import rpc, valid_key
+from solana_idl import diff_interfaces, interface_summary
 
 
 UPGRADEABLE_LOADER = "BPFLoaderUpgradeab1e11111111111111111111111"
@@ -183,8 +184,18 @@ def record_observation(profile, store):
                 last_slot INTEGER NOT NULL, observation TEXT NOT NULL
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS program_interface_snapshots (
+                sha256 TEXT PRIMARY KEY, summary TEXT NOT NULL
+            )
+        """)
         db.execute("CREATE INDEX IF NOT EXISTS program_observation_order ON program_observations(program, last_slot)")
         db.execute("BEGIN IMMEDIATE")
+        if digest and isinstance(interface.get("definition"), dict):
+            summary = interface_summary(interface["definition"])
+            if summary is not None:
+                db.execute("INSERT OR IGNORE INTO program_interface_snapshots(sha256, summary) VALUES (?, ?)",
+                           (digest, json.dumps(summary, sort_keys=True)))
         rows = db.execute("""
             SELECT id, first_slot, last_slot, observation FROM program_observations
             WHERE program = ? ORDER BY last_slot, id
@@ -237,7 +248,45 @@ def record_observation(profile, store):
         """, (program,)).fetchall()
         profile["history"] = [{"first_observed_slot": first, "last_observed_slot": last, **json.loads(details)}
                               for first, last, details in history]
+        digests = {entry["interface"].get("sha256") for entry in profile["history"] if entry["interface"].get("sha256")}
+        snapshots = {}
+        if digests:
+            placeholders = ",".join("?" for _ in digests)
+            for sha, raw_summary in db.execute(
+                f"SELECT sha256, summary FROM program_interface_snapshots WHERE sha256 IN ({placeholders})",
+                tuple(digests),
+            ):
+                snapshots[sha] = json.loads(raw_summary)
+        profile["upgrade_diffs"] = upgrade_diffs(profile["history"], snapshots)
     return profile
+
+
+def upgrade_diffs(history, snapshots):
+    """Build structured diffs across consecutive observed deployments or interfaces."""
+    diffs = []
+    for before, after in zip(history, history[1:]):
+        b_dep, a_dep = before["deployment"], after["deployment"]
+        b_if, a_if = before["interface"], after["interface"]
+        b_sha, a_sha = b_if.get("sha256"), a_if.get("sha256")
+        if_diff = (diff_interfaces(snapshots[b_sha], snapshots[a_sha])
+                   if b_sha and a_sha and b_sha != a_sha and b_sha in snapshots and a_sha in snapshots else None)
+        diffs.append({
+            "from_slot": before["last_observed_slot"],
+            "to_slot": after["first_observed_slot"],
+            "deployment_slot_before": b_dep.get("slot"),
+            "deployment_slot_after": a_dep.get("slot"),
+            "code_changed": b_dep.get("executable_sha256") != a_dep.get("executable_sha256"),
+            "executable_sha256_before": b_dep.get("executable_sha256"),
+            "executable_sha256_after": a_dep.get("executable_sha256"),
+            "authority_changed": b_dep.get("upgrade_authority") != a_dep.get("upgrade_authority"),
+            "authority_before": b_dep.get("upgrade_authority"),
+            "authority_after": a_dep.get("upgrade_authority"),
+            "interface_changed": b_sha != a_sha,
+            "interface_sha256_before": b_sha,
+            "interface_sha256_after": a_sha,
+            "interface_diff": if_diff,
+        })
+    return diffs
 
 
 def inspect_program(program, *, read=None, store=None, source_lookup=None):
