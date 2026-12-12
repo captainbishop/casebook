@@ -45,6 +45,86 @@ class AnaduTests(unittest.TestCase):
         self.assertEqual([p["status"] for p in result["proofs"]], ["unavailable", "unavailable"])
         self.assertTrue(result["candidates"] and result["history"])
 
+    def test_a_scoped_privacy_read_can_recover_from_leading_prose(self):
+        exercise = BENCHMARK["exercise"]
+        case = next(case for case in FIXTURE["cases"] if case["id"] == "privacy-gross-net-and-fees")
+        tool, key = FIXTURE["expected"][case["id"]]["reads"][0]
+        request = {"tool": tool, "key": key}
+        reply = "I will read the protocol reference first.\n" + json.dumps(request)
+        self.assertEqual(exercise(case, lambda _: reply, FIXTURE)["status"], "invalid_reply")
+
+        def choose(messages):
+            if len(messages) == 2:
+                return reply
+            self.assertEqual(json.loads(messages[-2]["content"]), request)
+            self.assertTrue(messages[-1]["content"].startswith(f"Result from {tool}: "))
+            return '{"answer": {}}'
+
+        trial = exercise(case, choose, FIXTURE, recover_reads=True)
+        self.assertEqual(trial["status"], "answered")
+        self.assertTrue(trial["trace"][0]["found"])
+        self.assertTrue(trial["trace"][0]["recovered"])
+        self.assertFalse(BENCHMARK["grade"](trial, FIXTURE["expected"][case["id"]])["correct"])
+
+    def test_reply_recovery_rejects_ambiguous_and_out_of_scope_actions(self):
+        exercise = BENCHMARK["exercise"]
+        case = next(case for case in FIXTURE["cases"] if case["id"] == "privacy-two-proposed-exits")
+        tool, key = FIXTURE["expected"][case["id"]]["reads"][0]
+        request = json.dumps({"tool": tool, "key": key})
+        for payload in (request + "\n" + request, request + "\nMore text", f"[{request}]",
+                        '{"tool": "protocol", "key": "outside-scope"}', '{"verify": {}}',
+                        '{"answer": {}}', request[:-1] + ', "key": "duplicate"}'):
+            with self.subTest(payload=payload):
+                reply = "I will read the protocol reference first.\n" + payload
+                trial = exercise(case, lambda _: reply, FIXTURE, recover_reads=True)
+                self.assertEqual(trial["status"], "invalid_reply")
+                self.assertEqual(len(trial["trace"]), 1)
+
+    def test_one_retry_can_recover_an_invalid_or_premature_answer(self):
+        case = next(case for case in FIXTURE["cases"] if case["id"] == "stake-pool-reversed-chronology")
+        gold = FIXTURE["expected"][case["id"]]
+        answer = json.dumps({"answer": gold["facts"]})
+        reads = [json.dumps({"tool": "status", "key": sig}) for sig in gold["status_of"]]
+        for rejected in ("I need to check the transactions.", answer):
+            with self.subTest(rejected=rejected):
+                feedback = []
+                replies = iter([rejected, *reads, answer])
+
+                def choose(messages):
+                    feedback.append(messages[-1]["content"])
+                    return next(replies)
+
+                trial = BENCHMARK["exercise"](case, choose, FIXTURE, repair_replies=True)
+                self.assertTrue(BENCHMARK["grade"](trial, gold)["correct"])
+                self.assertIn("JSON", feedback[1])
+                self.assertEqual(sum(step.get("repair", False) for step in trial["trace"]), 1)
+
+        trial = BENCHMARK["exercise"](case, lambda _: answer, FIXTURE, repair_replies=True)
+        self.assertIsNone(trial["answer"])
+        self.assertEqual(trial["status"], "missing_evidence")
+        self.assertEqual(len(trial["trace"]), 2)
+
+    @unittest.skipUnless(HAS_LEAN, "Lean 4 is unavailable")
+    def test_guided_case_checks_the_recipient_credit_proof(self):
+        fixture = BENCHMARK["tool_only_fixture"](FIXTURE)
+        self.assertEqual(fixture["cases"][:-1], FIXTURE["cases"])
+        case = fixture["cases"][-1]
+        self.assertIn("Lean", case["task"])
+        gold = fixture["expected"][case["id"]]
+        reads = [{"tool": tool, "key": key} for tool, key in gold["reads"]]
+        answer = {"answer": gold["facts"]}
+        for credit, passed in ((2363723130, False), (2349450100, True)):
+            with self.subTest(credit=credit):
+                proof = {"verify": {"kind": "balance_delta", "signature": case["seed"]["signature"],
+                                    "account": "7", "value": credit}}
+                replies = iter([*reads, proof, answer])
+                trial = BENCHMARK["exercise"](case, lambda _: json.dumps(next(replies)), fixture, verify_agent_claim,
+                                              repair_replies=True)
+                graded = BENCHMARK["grade"](trial, gold)
+                self.assertTrue(graded["checks"]["required_reads"])
+                self.assertEqual(graded["checks"]["required_proof"], passed)
+                self.assertEqual(graded["correct"], passed)
+
     @unittest.skipUnless(HAS_LEAN, "Lean 4 is unavailable")
     def test_agent_receives_a_proof_only_after_reading_the_receipt(self):
         case = next(case for case in FIXTURE["cases"] if case["id"] == "stake-pool-entry")

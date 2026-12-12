@@ -6,6 +6,28 @@ from pathlib import Path
 
 TOOL_LIMIT = 5
 PROOF_LIMIT = 2
+RECOVERY_TURNS = 3
+INSTRUCTION_PREVIEW_BYTES = 32
+EXPLORER = "https://explorer.solana.com/tx/"
+KEY_SIZES = {"protocol": 32, "history": 32, "receipt": 64, "status": 64}
+STAKE_POOL = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy"
+STAKE_SOURCE = ("https://github.com/solana-program/stake-pool/"
+                "blob/600c4a92286a7ec06404cc03172c10269068396a/program/src/instruction.rs")
+STAKE_BINARY_SHA256 = "40ff077967f1616ea2e14088dbb13c918a93f185ea1a60f87b8025f198f844c7"
+STAKE_LAYOUTS = {
+    "14": {"operation": "DepositSol", "roles": {"pool": 0, "reserve": 2, "sol_account": 3,
+                                               "share_recipient": 4, "share_mint": 7}},
+    "16": {"operation": "WithdrawSol", "roles": {"pool": 0, "reserve": 4, "sol_account": 5,
+                                                 "share_source": 3, "share_mint": 7}},
+}
+STAKE_CAPTURES = {
+    "deposit": ("deposit-sol_rpc_capture_sha256", "22c5d7b5a2a26c474fca08337a6d9724e6edec701e969273f27a7a641735803c"),
+    "withdrawal": ("withdraw-sol_rpc_capture_sha256", "0c1571f09487ab509bd26bedcf06afa4456805679bb1278b4c16a8a7f28445f5"),
+}
+GROUNDED_PROMPT = """
+A receipt can include source-cited decoded instructions and account positions. Check its path and role labels.
+The receipt already includes its slot. A cached result refers to an observation you have already read.
+Use 32-byte addresses for protocol and history, and 64-byte signatures for receipt and status."""
 BASE_PROMPT = """You are an onchain investigator. Start from the seed and use the read tools.
 Return one JSON object per turn. A tool call has exactly "tool" and "key" fields.
 Use "protocol" with a program address to read the published instruction definitions.
@@ -37,9 +59,125 @@ def parse_message(text):
         return None
 
 
-def exercise(case, choose, fixture, verifier=None):
+def is_read_request(decision):
+    return (isinstance(decision, dict) and set(decision) == {"tool", "key"}
+            and all(isinstance(value, str) for value in decision.values()))
+
+
+def recover_read_request(text, tools):
+    final = text.rsplit("</think>", 1)[-1].strip()
+    preface, brace, payload = final.partition("{")
+    if not brace or not preface.strip() or any(symbol in preface for symbol in "[]<>`"):
+        return None
+    try:
+        fields = json.loads(brace + payload, object_pairs_hook=list)
+    except (json.JSONDecodeError, RecursionError):
+        return None
+    if len(fields) != 2:
+        return None
+    decision = dict(fields)
+    if is_read_request(decision) and decision["key"] in tools.get(decision["tool"], {}):
+        return decision
+    return None
+
+
+def receipt_view(fixture, signature, receipt, valid_key):
+    sources = fixture.get("sources", {})
+    stake_capture = (
+        sources.get("stake_reference") == STAKE_SOURCE
+        and sources.get("stake_release_binary_sha256") == STAKE_BINARY_SHA256
+        and sources.get("stake_program_last_upgrade_slot") == 469669929
+        and 469669929 <= receipt["slot"] <= 479876634
+        and any(sources.get(hash_key) == digest and sources.get(name) == EXPLORER + signature
+                for name, (hash_key, digest) in STAKE_CAPTURES.items())
+    )
+    decoded = []
+    for instruction in receipt.get("instructions", []) if receipt["success"] else []:
+        path = instruction["path"]
+        positions = path.split(".")
+        if len(positions) > 2 or not all(pos.isascii() and pos.isdecimal() for pos in positions):
+            continue
+        program = instruction.get("program")
+        reference = fixture["references"].get(program, {})
+        discriminator = instruction.get("discriminator")
+        layout = reference.get("layouts", {}).get(discriminator)
+        if layout:
+            data_hex = instruction.get("data_hex")
+            if not isinstance(data_hex, str) or not (data_hex.startswith(discriminator) if discriminator else not data_hex):
+                continue
+        if program is None and stake_capture and len(positions) == 1 and "opcode" in instruction:
+            program, reference = STAKE_POOL, {"source": STAKE_SOURCE, "release": "v2.2.0"}
+            layout = STAKE_LAYOUTS.get(str(instruction["opcode"]))
+        if not layout or not reference.get("source"):
+            continue
+        indices = instruction["account_indices"]
+        accounts = {role: {"index": index, "address": indices.get(str(index))}
+                    for role, index in layout["roles"].items()}
+        if not all(valid_key(account["address"], 32) for account in accounts.values()):
+            continue
+        action = {"path": path, "program": program, "operation": layout["operation"], "accounts": accounts,
+                  "source": layout.get("source", reference["source"])}
+        if "release" in reference:
+            action["release"] = reference["release"]
+        decoded.append(action)
+    result = {**receipt, "citation": EXPLORER + signature}
+    if "instructions" in receipt:
+        visible_instructions = []
+        for instruction in receipt["instructions"]:
+            data = instruction.get("data_hex", "")
+            if len(data) > INSTRUCTION_PREVIEW_BYTES * 2:
+                instruction = dict(instruction)
+                removed = instruction.pop("data_hex")
+                instruction.update(data_prefix_hex=removed[:INSTRUCTION_PREVIEW_BYTES * 2],
+                                   data_length_bytes=len(removed) // 2)
+            visible_instructions.append(instruction)
+        result["instructions"] = visible_instructions
+    if decoded:
+        result["decoded_instructions"] = decoded
+    return result
+
+
+def check_action_evidence(seed, answer, reads, receipt_views):
+    program = seed.get("program")
+    if not program or not {"action_path", "operation"} <= answer.keys():
+        return []
+    seed_signature = seed.get("signature")
+    signature = answer.get("signature", seed_signature)
+    if not isinstance(signature, str) or (seed_signature and signature != seed_signature):
+        return ["Use the signature of the requested transaction."]
+    if signature not in receipt_views:
+        return ["Read the receipt for the transaction cited in the answer."]
+    actions = [row for row in receipt_views[signature].get("decoded_instructions", []) if row["program"] == program]
+    if not actions:
+        return []
+
+    errors = []
+    if reads.get(("protocol", program)) is None:
+        errors.append("Read the protocol reference for the seed program before answering.")
+    path, operation = answer["action_path"], answer["operation"]
+    action = next((row for row in actions if row["path"] == path and row["operation"] == operation), None)
+    if action is None:
+        options = ", ".join(f'{row["operation"]} at {row["path"]}' for row in actions)
+        stated_path = path[:32] if isinstance(path, str) else "<invalid>"
+        errors.append(f"Path {stated_path!r} does not identify the stated action. "
+                      f"The decoded receipt shows {options}. Report the action and movement paths separately.")
+    else:
+        for role, account in action["accounts"].items():
+            if role in answer and answer[role] != account["address"]:
+                errors.append(f"{role} must match instruction account {account['index']} at path {action['path']}.")
+    return errors
+
+
+def exercise(case, choose, fixture, verifier=None, *, recover_reads=False, repair_replies=False, grounded=False):
+    prompt = BASE_PROMPT + (PROOF_PROMPT if verifier else "")
+    if repair_replies:
+        prompt += "\nStart with a read request. Read a transaction receipt or status before submitting an answer."
+    if grounded:
+        from evidence import valid_key
+
+        prompt += GROUNDED_PROMPT
     messages = [
-        {"role": "system", "content": BASE_PROMPT + (PROOF_PROMPT if verifier else "")},
+        {"role": "system", "content": prompt},
         {"role": "user", "content": case["task"] + "\nSeed: " + json.dumps(case["seed"], separators=(",", ":"))},
     ]
     tools = {
@@ -51,11 +189,16 @@ def exercise(case, choose, fixture, verifier=None):
     }
     trace = []
     observed = {}
+    receipt_views = {}
+    cached_reads = {}
     reads, proof_calls = 0, 0
     answer = None
     status = "tool_limit"
     proof_budget = PROOF_LIMIT if verifier else 0
-    for _ in range(TOOL_LIMIT + proof_budget + 1):
+    can_repair = repair_replies
+    can_recheck_evidence = grounded
+    transaction_read = False
+    for _ in range(TOOL_LIMIT + proof_budget + int(repair_replies) + 1 + (RECOVERY_TURNS + 1 if grounded else 0)):
         try:
             reply = choose(messages)
         except ContextLimit as error:
@@ -63,12 +206,54 @@ def exercise(case, choose, fixture, verifier=None):
             status = "context_limit"
             break
         decision = parse_message(reply)
-        if isinstance(decision, dict) and set(decision) == {"answer"} and isinstance(decision["answer"], dict):
+        recovered = False
+        if recover_reads and decision is None:
+            decision = recover_read_request(reply, tools)
+            recovered = decision is not None
+        is_answer = isinstance(decision, dict) and set(decision) == {"answer"} and isinstance(decision["answer"], dict)
+        is_proof = verifier and isinstance(decision, dict) and set(decision) == {"verify"}
+        is_read = is_read_request(decision)
+        if repair_replies:
+            is_proof = is_proof and isinstance(decision["verify"], dict)
+            is_read = is_read and decision["tool"] in tools
+
+        error = None
+        if is_answer and repair_replies and not transaction_read:
+            failure = "missing_evidence"
+            error = 'Read a transaction receipt or status before answering. Return one JSON object with "tool" and "key".'
+        elif not (is_answer or is_proof or is_read):
+            failure = "invalid_reply"
+            error = "Expected one JSON tool call or final answer."
+        if error:
+            step = {"raw": reply, "error": error}
+            if not can_repair:
+                trace.append(step)
+                status = failure
+                break
+            can_repair = False
+            trace.append({**step, "repair": True})
+            messages.extend([{"role": "assistant", "content": "I need to revise my reply."},
+                             {"role": "user", "content": error}])
+            continue
+
+        if is_answer:
+            if grounded:
+                errors = check_action_evidence(case["seed"], decision["answer"], cached_reads, receipt_views)
+                if errors:
+                    feedback = " ".join(errors)
+                    trace.append({"raw": reply, "evidence_check": feedback, "repair": can_recheck_evidence})
+                    if not can_recheck_evidence:
+                        status = "evidence_mismatch"
+                        break
+                    can_recheck_evidence = False
+                    messages.extend([{"role": "assistant", "content": json.dumps(decision, separators=(",", ":"))},
+                                     {"role": "user", "content": feedback + " Continue with one JSON read or corrected answer."}])
+                    continue
             answer = decision["answer"]
             trace.append({"raw": reply, "answer": answer})
             status = "answered"
             break
-        if verifier and isinstance(decision, dict) and set(decision) == {"verify"}:
+        if is_proof:
             if proof_calls == proof_budget:
                 trace.append({"raw": reply, "error": "Proof budget exhausted."})
                 break
@@ -78,24 +263,54 @@ def exercise(case, choose, fixture, verifier=None):
             messages.extend([{"role": "assistant", "content": json.dumps(decision)},
                              {"role": "user", "content": "Lean check: " + json.dumps(verdict, separators=(",", ":"))}])
             continue
-        if (not isinstance(decision, dict) or set(decision) != {"tool", "key"}
-                or not all(isinstance(decision[k], str) for k in ("tool", "key"))):
-            trace.append({"raw": reply, "error": "Expected one JSON tool call or final answer."})
-            status = "invalid_reply"
-            break
         tool, key = decision["tool"], decision["key"]
-        if reads == TOOL_LIMIT:
-            trace.append({"raw": reply, "tool": tool, "key": key, "error": "Tool budget exhausted."})
-            break
-        reads += 1
-        result = tools.get(tool, {}).get(key)
+        step = {"raw": reply, "tool": tool, "key": key}
+        read_key = (tool, key)
+        if grounded and (tool not in KEY_SIZES or not valid_key(key, KEY_SIZES[tool])):
+            if tool not in KEY_SIZES:
+                error = "Choose protocol, history, receipt, or status."
+            elif KEY_SIZES[tool] == 32:
+                error = "This read requires a 32-byte address. Use receipt or status for a transaction signature."
+            else:
+                error = "This read requires a 64-byte transaction signature. Use history for a wallet address."
+            result, payload = None, {"error": error}
+            step.update(error=error, invalid_key=True)
+        elif grounded and (read_key in cached_reads or (tool == "status" and key in observed)):
+            from_receipt = read_key not in cached_reads and tool == "status"
+            result = tools["status"][key] if from_receipt else cached_reads[read_key]
+            payload = {"cached": True, "found": result is not None}
+            if tool == "status" and result is not None:
+                payload.update(result)
+            step["cached"] = True
+        else:
+            if reads == TOOL_LIMIT:
+                trace.append({**step, "error": "Tool budget exhausted."})
+                break
+            reads += 1
+            result = tools.get(tool, {}).get(key)
+            if grounded:
+                cached_reads[read_key] = result
+            payload = result if result is not None else {"error": "This read is unavailable in the benchmark scope."}
+            if grounded and result is not None:
+                if tool == "receipt":
+                    payload = receipt_view(fixture, key, result, valid_key)
+                    receipt_views[key] = payload
+                if tool == "protocol" and "layouts" in result:
+                    payload = {name: value for name, value in result.items() if name != "layouts"}
+        if tool in ("receipt", "status") and result is not None:
+            transaction_read = True
         if tool == "receipt" and result is not None:
             observed[key] = result
-        trace.append({"raw": reply, "tool": tool, "key": key, "found": result is not None})
-        payload = result if result is not None else {"error": "This read is unavailable in the benchmark scope."}
+        step["found"] = result is not None
+        if recovered:
+            step["recovered"] = True
+        trace.append(step)
         messages.extend([{"role": "assistant", "content": json.dumps(decision)},
                          {"role": "user", "content": f"Result from {tool}: " + json.dumps(payload, separators=(",", ":"))}])
-    return {"case": case["id"], "status": status, "answer": answer, "trace": trace}
+    trial = {"case": case["id"], "status": status, "answer": answer, "trace": trace}
+    if grounded:
+        trial["read_count"] = reads
+    return trial
 
 
 def grade(trial, gold):
@@ -107,11 +322,59 @@ def grade(trial, gold):
         all(tuple(key) in reads for key in gold["reads"])
         and all(("status", sig) in reads or ("receipt", sig) in reads for sig in gold.get("status_of", []))
     )
+    if "required_proof" in gold:
+        required = gold["required_proof"]
+        checks["required_proof"] = any(
+            proof.get("status") == "verified" and proof.get("checker") == "Lean 4"
+            and proof.get("kind") == required["kind"] and proof.get("evidence") == required["evidence"]
+            for step in trial["trace"] if (proof := step.get("proof"))
+        )
     return {**trial, "checks": checks, "correct": all(checks.values())}
 
 
-def run_trials(choose, fixture, verifier=None):
-    trials = [exercise(case, choose, fixture, verifier) for case in fixture["cases"]]
+def tool_only_fixture(fixture):
+    balance_case = next(case for case in fixture["cases"] if case["id"] == "privacy-gross-net-and-fees")
+    guided = {
+        **balance_case,
+        "id": balance_case["id"] + "-with-lean",
+        "task": balance_case["task"] + "\nAsk Lean to verify the exact lamports credited to the recipient. Use its verdict before answering.",
+    }
+    gold = {
+        **fixture["expected"][balance_case["id"]],
+        "required_proof": {"kind": "balance_delta", "evidence": [{"signature": balance_case["seed"]["signature"], "account": "7"}]},
+    }
+    return {**fixture, "cases": [*fixture["cases"], guided], "expected": {**fixture["expected"], guided["id"]: gold}}
+
+
+def summarize_tool_cases(cases):
+    groups = {"seed_only": [], "guided_lean": []}
+    for case in cases:
+        group = "guided_lean" if "required_proof" in case["checks"] else "seed_only"
+        groups[group].append(case)
+
+    summary = {}
+    for name, rows in groups.items():
+        proofs = [step["proof"] for row in rows for step in row["trace"] if "proof" in step]
+        summary[name] = {
+            "cases_run": len(rows),
+            "correct": sum(row["correct"] for row in rows),
+            "evidence_complete": sum(row["checks"]["required_reads"] for row in rows),
+            "facts_correct": sum(all(value for check, value in row["checks"].items()
+                                     if check not in {"required_reads", "required_proof"}) for row in rows),
+            "cases_where_lean_ran": sum(any(step.get("proof", {}).get("checker") == "Lean 4"
+                                            for step in row["trace"]) for row in rows),
+            "proof_verdicts": {status: sum(proof["status"] == status for proof in proofs)
+                               for status in ("verified", "contradicted", "unresolved", "unavailable")},
+            "repairs": sum(step.get("repair", False) for row in rows for step in row["trace"]),
+        }
+    summary["guided_lean"]["required_proof_passed"] = sum(row["checks"]["required_proof"] for row in groups["guided_lean"])
+    return summary
+
+
+def run_trials(choose, fixture, verifier=None, *, recover_reads=False, repair_replies=False, grounded=False):
+    trials = [exercise(case, choose, fixture, verifier, recover_reads=recover_reads,
+                       repair_replies=repair_replies, grounded=grounded)
+              for case in fixture["cases"]]
     scored = [grade(trial, fixture["expected"][trial["case"]]) for trial in trials]
     return {"fully_correct": sum(trial["correct"] for trial in scored), "cases": scored}
 
@@ -120,12 +383,24 @@ class ContextLimit(ValueError):
     """A tool conversation exceeded the context window used by the training notebook."""
 
 
-def run_casebook_protocol_benchmark(model, tokenizer, output="casebook-protocol-benchmark.json", *, verifier=None):
+def generation_budget(input_tokens, context, requested):
+    remaining = context - input_tokens
+    if remaining <= 0:
+        raise ContextLimit(f"{input_tokens} input tokens leave no reply space in a {context}-token context.")
+    return min(requested, remaining)
+
+
+def run_casebook_protocol_benchmark(model, tokenizer, output="casebook-protocol-benchmark.json", *, verifier=None,
+                                   privacy_only=False, tool_only=False, recover_reads=False, grounded=False,
+                                   context=2048, generation=280):
     """Compare the loaded Qwen4 checkpoint with and without its LoRA adapter."""
     import torch
 
-    context = 2048
-    generation = 280
+    fixture = FIXTURE
+    if tool_only:
+        fixture = tool_only_fixture(FIXTURE)
+    elif privacy_only:
+        fixture = {**FIXTURE, "cases": [case for case in FIXTURE["cases"] if case["id"].startswith("privacy-")]}
     model.eval()
 
     def choose(messages):
@@ -134,22 +409,40 @@ def run_casebook_protocol_benchmark(model, tokenizer, output="casebook-protocol-
             reasoning_effort="off", return_tensors="pt", return_dict=True,
         ).to("cuda")
         size = encoded["input_ids"].shape[1]
-        if size + generation > context:
+        if grounded:
+            max_new_tokens = generation_budget(size, context, generation)
+        elif size + generation > context:
             raise ContextLimit(f"Need {size + generation} tokens in a {context}-token context.")
+        else:
+            max_new_tokens = generation
         with torch.inference_mode():
-            outputs = model.generate(**encoded, max_new_tokens=generation, do_sample=False)
+            outputs = model.generate(**encoded, max_new_tokens=max_new_tokens, do_sample=False)
         return tokenizer.decode(outputs[0, size:], skip_special_tokens=True)
 
+    recover_reads = recover_reads or tool_only
     with model.disable_adapter():
-        baseline = run_trials(choose, FIXTURE, verifier)
-    tuned = run_trials(choose, FIXTURE, verifier)
-    report = {"protocol": FIXTURE["name"], "number_of_cases": len(FIXTURE["cases"]),
+        baseline = run_trials(choose, fixture, verifier, recover_reads=recover_reads,
+                              repair_replies=tool_only, grounded=grounded)
+    tuned = run_trials(choose, fixture, verifier, recover_reads=recover_reads,
+                       repair_replies=tool_only, grounded=grounded)
+    report = {"protocol": fixture["name"], "number_of_cases": len(fixture["cases"]),
               "tool_limit": TOOL_LIMIT, "proof_limit": PROOF_LIMIT if verifier else 0,
+              "recover_tool_reads": recover_reads, "context": context, "max_new_tokens": generation,
               "base": baseline, "adapter": tuned,
-              "source_manifest": FIXTURE["sources"]}
+              "source_manifest": fixture["sources"]}
+    if grounded:
+        report["grounded_reads"] = True
+        report["recovery_turns"] = RECOVERY_TURNS
+    if tool_only:
+        report["summary"] = {phase: summarize_tool_cases(report[phase]["cases"]) for phase in ("base", "adapter")}
     Path(output).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Fully correct out of {report['number_of_cases']}: "
-          f"base {baseline['fully_correct']}, adapter {tuned['fully_correct']}")
+    if tool_only:
+        for phase, groups in report["summary"].items():
+            for group, counts in groups.items():
+                print(f"{phase} {group}: {counts['correct']}/{counts['cases_run']} passed")
+    else:
+        print(f"Fully correct out of {report['number_of_cases']}: "
+              f"base {baseline['fully_correct']}, adapter {tuned['fully_correct']}")
     print(f"Saved the evidence and tool choices to {output}")
     return report
 

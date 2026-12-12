@@ -25,3 +25,39 @@ The repository runner gives both models anadu's proof tools. Each case allows fi
 ```sh
 python scripts/train_qwen4.py evaluate --adapter ../casebook-fit/adapter --output ../casebook-eval --protocol
 ```
+
+Use `--privacy-only` to recheck the two Privacy Cash cases with both models. With `--recover-tool-reads`, the evaluator can accept one complete read request at the end of a prose reply when it names a record in the benchmark evidence. Each recovered read is marked in the report.
+
+```sh
+python scripts/train_qwen4.py evaluate --adapter ../casebook-fit/adapter --output ../casebook-privacy-recheck --privacy-only --recover-tool-reads
+```
+
+Use `--tool-only` for the five protocol cases and one guided Lean replay. Both models get one retry for an invalid reply or an answer submitted before reading a transaction. The five cases use the original answer key. The guided replay also requires a Lean verification of the cited recipient's balance change. The report records evidence coverage, proof verdicts and correct answers.
+
+```sh
+python scripts/train_qwen4.py evaluate --adapter ../casebook-fit/adapter --output ../casebook-tool-eval --tool-only
+```
+
+Add `--grounded-reads` to check address and signature types before charging a read. A receipt supplies the slot for later status requests, and repeated reads reuse earlier observations. The five-read limit still applies to new lookups. A separate turn limit bounds retries. Stake Pool receipts also identify decoded roles at the exact instruction path and cite the published layout behind each role.
+
+For a decoded protocol action, the runner checks the answer against the referenced program and finalized receipt. It gives the model one chance to read the source and correct a mismatched action path or account role. The model generates the revised answer. Long conversations use the remaining context for generation, up to the configured reply limit.
+
+## Multi-turn training
+
+The training curriculum uses simulated protocol layouts and amounts. Demonstrations contain the assistant's tool requests, the returned observations, Lean verdicts where applicable, and a grounded final answer. Cases vary the instruction layout, evidence order, and amount types. Some ask the model to resolve a contradicted calculation, follow a visible transfer path, or leave an unsupported link unresolved.
+
+Training, practice, and transfer programs have distinct addresses and receipts. Practice transcripts qualify for further training when they pass the grader with the required evidence and proof. The five public replays remain evaluation cases. The transfer suite adds three simulated privacy cases and four simulated cases across liquidity, perps, prediction, and lending. Reports show the public and simulated privacy scores independently.
+
+Install the app dependencies and pinned Lean toolchain, then build the verified demonstrations outside the checkout.
+
+```sh
+python scripts/train_qwen4.py prepare-tool-data --output ../anadu-learning-data
+```
+
+## Corrective training
+
+The refined adapter first runs the original public cases with the updated read tools. It then tries practice cases using Associated Token Account and Raydium CPMM receipts. A correction replays the observed tool responses and verifies the continuation against the receipt and published instruction layout. Earlier assistant turns stay in the dialogue with their loss masked. Verified continuations and a sample of earlier training dialogues provide the supervised targets.
+
+The comparison uses the same prompts, tools and budgets before and after training. The five original public cases measure regression, and new cases on Address Lookup Table and Meteora DLMM measure transfer to protocols outside the correction set. The report includes full case passes, evidence coverage, account roles, instruction paths and Lean verdicts.
+
+In the corrective round, the refined adapter passed all 12 public practice cases. The weight update used three failed attempts from the earlier simulated practice split. Each corrected continuation passed its evidence checks, including the required Lean verdict where applicable.

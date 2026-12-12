@@ -4,7 +4,13 @@ anadu uses a LoRA adapter fine-tuned on a pinned Qwen4-35B-A3B checkpoint. The e
 
 ## Hardware and configuration
 
-The recorded runs each used **one NVIDIA Tesla T4 with 16 GB GDDR6 VRAM**. They used the packed UD-IQ2_XXS checkpoint, a 2,048-token context, rank-16 LoRA, batch size one, four gradient accumulation steps, and one epoch of supervised fine-tuning. Allow approximately 23 GB for the checkpoint download and additional disk space for the runtime and adapter. [NVIDIA T4 specifications](https://www.nvidia.com/en-us/data-center/tesla-t4/) · [Pinned checkpoint](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad)
+The market pilot and original extended run each used **one NVIDIA Tesla T4 with 16 GB GDDR6 VRAM**. They used the packed UD-IQ2_XXS checkpoint, a 2,048-token context, rank-16 LoRA, batch size one, four gradient accumulation steps, and one epoch of supervised fine-tuning. Allow approximately 23 GB for the checkpoint download and additional disk space for the runtime and adapter. [NVIDIA T4 specifications](https://www.nvidia.com/en-us/data-center/tesla-t4/) · [Pinned checkpoint](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad)
+
+The multi-turn supervised round used **one NVIDIA L40S with 48 GB GDDR6 ECC VRAM** and compute capability 8.9. It continued training from the extended adapter with rank-16 LoRA and a 3,072-token context. One epoch over 48 verified tool-use demonstrations and 39 rehearsal examples took 22 optimizer steps. The training batch size was one with four gradient accumulation steps. [NVIDIA L40S specifications](https://www.nvidia.com/en-us/data-center/l40s/) · [Tool-use curriculum](../protocol-benchmark/README.md#multi-turn-training)
+
+The refinement round used the same hardware and context for seven optimizer steps. It combined the three practice investigations that met the evidence, proof, and answer checks with 25 examples from the supervised round.
+
+The corrective round used **one NVIDIA L40S with 48 GB GDDR6 ECC VRAM** and compute capability 8.9. It continued from the refined adapter with rank-16 LoRA and a 3,072-token context. One epoch over three verified corrections and three rehearsal dialogues took two optimizer steps, with batch size one and four gradient accumulation steps. [NVIDIA L40S specifications](https://www.nvidia.com/en-us/data-center/l40s/)
 
 Use a CUDA-enabled Linux Python environment with PyTorch `2.14.1+cu130` and a compatible NVIDIA driver. Install the packages used by the training recipe.
 
@@ -39,7 +45,7 @@ For the proof-backed protocol exercises, also install the root `requirements.txt
 
 The pilot scores were recomputed from the saved replies using the same scorer for both models. An answer passes when its verdict, requested number or null, and citation set all match the key. The extended run's saved adapter has 14,254,080 parameters and a verified tensor fingerprint. The evidence-card scores measure reasoning over supplied records. The protocol benchmark separately checks evidence selection and reconstruction from a seed.
 
-The recorded GPU runs preceded this repository. The standalone commands use the same pinned inputs and fine-tuning settings. Their dataset fingerprint checks were verified locally. Executing the standalone GPU workflow remains a separate verification step.
+The market pilot and original extended GPU runs preceded this repository. The standalone commands use their pinned inputs and fine-tuning settings. Their dataset fingerprint checks were verified locally.
 
 ## Market replay data
 
