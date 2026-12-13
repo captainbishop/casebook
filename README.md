@@ -4,7 +4,7 @@
 
 Solana Casebook is a local Solana and cross-chain investigation terminal. Its agent, Anadu, uses a fine-tuned Qwen4-35B-A3B adapter alongside live RPC readers and Lean 4 formal proofs. You can inspect wallets, decode Solana CPI trees and EVM token drains, trace multi-hop outflows across bridges, run SQL queries over indexed tables, and export numbered forensic reports.
 
-![Casebook wallet investigation](docs/investigate.png)
+![Casebook Investigate workspace with Anadu and live flow canvas](docs/investigate.png)
 
 ## Run locally
 
@@ -43,7 +43,7 @@ Inspect opens on a pre-warmed live network pulse showing recent Solana mainnet s
 
 Workspace holds saved SQLite cases and private labels, background multi-chain breakout and program-upgrade monitors, a classified multi-wallet feed, the SQL query studio, historical market replays (Spot, Perps, and Prediction), native identity and network tools with a local SHA-256 webpage snapshotter, and agent benchmarks.
 
-![Casebook spot market replay](docs/terminal.png)
+![Casebook Inspect live Solana and Ethereum network pulse](docs/terminal.png)
 
 ## Forensic engines
 

@@ -194,6 +194,7 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--surface-2);
 }
 
 main { padding: 18px 22px 28px; min-width: 0; max-width: 1680px; width: 100%; }
+section[data-view] { scroll-margin-top: 74px; }
 
 /* ---------- Buttons, Badges, Inputs & Segmented Tabs ---------- */
 .btn {
@@ -355,6 +356,7 @@ select option { background: var(--surface); color: var(--text); }
   padding: 11px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
+.pulse-price-card > div { display: grid; gap: 3px; }
 .pulse-chain-head {
   display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--line);

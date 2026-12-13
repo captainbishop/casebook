@@ -212,6 +212,8 @@ def read_tool(request, profiles, traces):
                                  direction=request.get("direction", "both"),
                                  min_amount=float(request.get("min_amount", 0) or 0))
     if tool == "feed":
+        if key.strip().startswith("0x"):
+            return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
         return build_multi_wallet_feed([key.strip()], action_filter=request.get("action", "all"),
                                        min_sol=float(request.get("min_sol", 0) or 0), limit_per_wallet=12)
     if tool == "net_intel":
@@ -274,6 +276,8 @@ def read_tool(request, profiles, traces):
             }
         return attribute_address(clean_k)
     if tool == "account":
+        if key.strip().startswith("0x"):
+            return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
         return inspect_account(key, read=rpc)
     if tool == "bridge":
         return pair_bridge(key, destination=request.get("destination"))
@@ -293,6 +297,8 @@ def read_tool(request, profiles, traces):
         return {"address": key, "source": view["source"], "assets": page(assets, offset),
                 "valuation_status": view["valuation_status"], "unpriced_assets": view["unpriced_assets"],
                 "balance_coverage": view["balance_coverage"], "priced_wallet_assets_usd": view["priced_wallet_assets_usd"]}
+    if key.strip().startswith("0x"):
+        return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
     if key not in traces:
         traces[key] = trace_transaction(key)
     trace = traces[key]
