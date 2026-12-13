@@ -356,7 +356,17 @@ select option { background: var(--surface); color: var(--text); }
   padding: 11px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
-.pulse-price-card > div { display: grid; gap: 3px; }
+.pulse-price-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pulse-price-meta { display: grid; gap: 2px; }
+.coin-icon {
+  width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
+  display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--line-strong);
+}
+.coin-icon.sm { width: 24px; height: 24px; }
+.coin-icon svg { width: 17px; height: 17px; display: block; }
+.coin-icon.sm svg { width: 14px; height: 14px; }
+.pulse-chain-title { display: flex; align-items: center; gap: 10px; }
 .pulse-chain-head {
   display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--line);

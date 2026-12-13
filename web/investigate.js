@@ -767,6 +767,19 @@
   /* ---------- Live Solana & Ethereum Explorer Pulse ---------- */
   let pulseLoaded = false;
 
+  const COIN_SVGS = {
+    SOL: `<svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="cb-sol-g" x1="2" y1="21" x2="22" y2="3" gradientUnits="userSpaceOnUse"><stop stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M5.2 16.3a.8.8 0 01.57-.24h13.8a.4.4 0 01.28.68l-2.75 2.75a.8.8 0 01-.57.24H2.73a.4.4 0 01-.28-.68l2.75-2.75zm0-11.8a.8.8 0 01.57-.24h13.8a.4.4 0 01.28.68L17.1 7.7a.8.8 0 01-.57.24H2.73a.4.4 0 01-.28-.68L5.2 4.5zm13.9 5.88a.8.8 0 00-.57-.24H4.73a.4.4 0 00-.28.68l2.75 2.75a.8.8 0 00.57.24h13.8a.4.4 0 00.28-.68l-2.75-2.75z" fill="url(#cb-sol-g)"/></svg>`,
+    ETH: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5L6.2 12.15 12 15.6l5.8-3.45L12 2.5z" fill="#8EA8FF"/><path d="M12 2.5v13.1l5.8-3.45L12 2.5z" fill="#627EEA"/><path d="M12 16.85L6.2 13.4 12 21.5l5.8-8.1-5.8 3.45z" fill="#8EA8FF"/><path d="M12 16.85V21.5l5.8-8.1-5.8 3.45z" fill="#627EEA"/></svg>`,
+    BTC: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10.5" fill="#F7931A"/><path d="M15.4 10.6c.24-1.6-1-2.46-2.66-3.04l.54-2.18-1.33-.33-.53 2.12c-.35-.09-.71-.17-1.06-.25l.53-2.13-1.33-.33-.54 2.18c-.29-.07-.57-.13-.85-.2l-1.84-.46-.35 1.42s.98.22.96.24c.54.13.63.49.62.77l-.62 2.48c.04.01.08.02.14.04l-.14-.03-.87 3.48c-.07.16-.23.41-.61.32.01.02-.96-.24-.96-.24l-.66 1.52 1.73.43c.32.08.64.17.95.25l-.55 2.2 1.33.33.54-2.18c.36.1.72.19 1.06.28l-.54 2.16 1.33.33.55-2.2c2.27.43 3.98.26 4.7-1.8.58-1.66-.03-2.61-1.22-3.23.87-.2 1.52-.77 1.7-1.95zm-3.04 4.26c-.41 1.66-3.2.76-4.1.54l.73-2.94c.9.22 3.8.67 3.37 2.4zm.41-4.29c-.38 1.51-2.7.74-3.45.55l.66-2.67c.75.19 3.18.54 2.79 2.12z" fill="#fff"/></svg>`,
+  };
+
+  function makeCoinIcon(sym, small = false) {
+    const span = element("span", undefined, "coin-icon" + (small ? " sm" : ""));
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML = COIN_SVGS[sym] || "";
+    return span;
+  }
+
   function paintNetworkPulse(data) {
     const meta = el("pulse-meta");
     const mktStrip = el("pulse-market-strip");
@@ -783,8 +796,10 @@
     for (const [sym, label] of [["SOL", "Solana"], ["ETH", "Ethereum"], ["BTC", "Bitcoin"]]) {
       const p = prices[sym];
       const card = element("div", undefined, "pulse-price-card");
-      const left = element("div");
-      left.append(element("span", `${label} (${sym})`, "kpi-label"), element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "kpi-value mono"));
+      const left = element("div", undefined, "pulse-price-left");
+      const info = element("div", undefined, "pulse-price-meta");
+      info.append(element("span", `${label} (${sym})`, "kpi-label"), element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "kpi-value mono"));
+      left.append(makeCoinIcon(sym), info);
       const ch = p?.change_24h;
       const chBadge = ch != null
         ? badge(`${ch >= 0 ? "+" : ""}${Number(ch).toFixed(2)}%`, ch >= 0 ? "ok" : "bad")
@@ -797,11 +812,13 @@
     solCard.replaceChildren();
     const sol = data.solana || {};
     const solHead = element("div", undefined, "pulse-chain-head");
-    const solTitle = element("div");
-    solTitle.append(
+    const solTitle = element("div", undefined, "pulse-chain-title");
+    const solText = element("div");
+    solText.append(
       element("h3", "Solana Mainnet"),
       element("p", sol.block_time ? `Latest finalized block · ${fmtTime(sol.block_time)}` : "Latest finalized slot", "muted xs"),
     );
+    solTitle.append(makeCoinIcon("SOL", true), solText);
     const solActions = element("div", undefined, "head-actions");
     solActions.append(badge(sol.status === "live" ? "Finalized · Live" : "Unavailable", sol.status === "live" ? "ok" : "warn"));
     if (sol.explorer_block) solActions.append(sourceLink(sol.explorer_block, "Block ↗"));
@@ -841,11 +858,13 @@
     ethCard.replaceChildren();
     const eth = data.ethereum || {};
     const ethHead = element("div", undefined, "pulse-chain-head");
-    const ethTitle = element("div");
-    ethTitle.append(
+    const ethTitle = element("div", undefined, "pulse-chain-title");
+    const ethText = element("div");
+    ethText.append(
       element("h3", "Ethereum Mainnet"),
       element("p", eth.block_time ? `Latest block · ${fmtTime(eth.block_time)}` : "Latest head block", "muted xs"),
     );
+    ethTitle.append(makeCoinIcon("ETH", true), ethText);
     const ethActions = element("div", undefined, "head-actions");
     ethActions.append(badge(eth.status === "live" ? "Head · Live" : "Unavailable", eth.status === "live" ? "ok" : "warn"));
     if (eth.explorer_block) ethActions.append(sourceLink(eth.explorer_block, "Block ↗"));
