@@ -773,10 +773,17 @@
     BTC: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10.5" fill="#F7931A"/><path d="M15.4 10.6c.24-1.6-1-2.46-2.66-3.04l.54-2.18-1.33-.33-.53 2.12c-.35-.09-.71-.17-1.06-.25l.53-2.13-1.33-.33-.54 2.18c-.29-.07-.57-.13-.85-.2l-1.84-.46-.35 1.42s.98.22.96.24c.54.13.63.49.62.77l-.62 2.48c.04.01.08.02.14.04l-.14-.03-.87 3.48c-.07.16-.23.41-.61.32.01.02-.96-.24-.96-.24l-.66 1.52 1.73.43c.32.08.64.17.95.25l-.55 2.2 1.33.33.54-2.18c.36.1.72.19 1.06.28l-.54 2.16 1.33.33.55-2.2c2.27.43 3.98.26 4.7-1.8.58-1.66-.03-2.61-1.22-3.23.87-.2 1.52-.77 1.7-1.95zm-3.04 4.26c-.41 1.66-3.2.76-4.1.54l.73-2.94c.9.22 3.8.67 3.37 2.4zm.41-4.29c-.38 1.51-2.7.74-3.45.55l.66-2.67c.75.19 3.18.54 2.79 2.12z" fill="#fff"/></svg>`,
   };
 
+  let coinSvgSeq = 0;
+
   function makeCoinIcon(sym, small = false) {
     const span = element("span", undefined, "coin-icon" + (small ? " sm" : ""));
     span.setAttribute("aria-hidden", "true");
-    span.innerHTML = COIN_SVGS[sym] || "";
+    let svg = COIN_SVGS[sym] || "";
+    if (svg.includes("cb-sol-g")) {
+      const uid = `cb-sol-g-${++coinSvgSeq}`;
+      svg = svg.replaceAll("cb-sol-g", uid);
+    }
+    span.innerHTML = svg;
     return span;
   }
 
@@ -790,6 +797,46 @@
     const prices = data.prices || {};
     if (meta) {
       meta.textContent = `Live mainnet telemetry · Prices via ${prices.provider || "Public"} · Click any transaction to inspect`;
+    }
+
+    // Also update the Home Landing Live Telemetry Strip!
+    const homeStrip = el("home-live-strip");
+    if (homeStrip) {
+      homeStrip.replaceChildren();
+      for (const [sym, label] of [["SOL", "Solana"], ["ETH", "Ethereum"], ["BTC", "Bitcoin"]]) {
+        const p = prices[sym];
+        const tile = element("button", undefined, "home-ticker-card");
+        tile.type = "button";
+        const top = element("div", undefined, "home-ticker-top");
+        const left = element("div", undefined, "pulse-price-left");
+        left.append(makeCoinIcon(sym, true), element("span", `${label} (${sym})`, "kpi-label"));
+        const ch = p?.change_24h;
+        top.append(left, ch != null ? badge(`${ch >= 0 ? "+" : ""}${Number(ch).toFixed(2)}%`, ch >= 0 ? "ok" : "bad") : badge("24h —", "neutral"));
+        tile.append(top, element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "home-ticker-val mono"));
+        tile.addEventListener("click", () => selectView("explorer"));
+        homeStrip.append(tile);
+      }
+      const sol0 = data.solana || {};
+      const eth0 = data.ethereum || {};
+      const solTile = element("button", undefined, "home-ticker-card");
+      solTile.type = "button";
+      const sTop = element("div", undefined, "home-ticker-top");
+      const sLeft = element("div", undefined, "pulse-price-left");
+      sLeft.append(makeCoinIcon("SOL", true), element("span", "Solana", "kpi-label"));
+      sTop.append(sLeft, badge(sol0.tps != null ? `${integer.format(Math.round(sol0.tps))} TPS` : "Live", "ok"));
+      solTile.append(sTop, element("strong", sol0.slot != null ? `Slot ${integer.format(sol0.slot)}` : "—", "home-ticker-val mono"));
+      solTile.addEventListener("click", () => selectView("explorer"));
+      homeStrip.append(solTile);
+
+      const ethTile = element("button", undefined, "home-ticker-card");
+      ethTile.type = "button";
+      const eTop = element("div", undefined, "home-ticker-top");
+      const eLeft = element("div", undefined, "pulse-price-left");
+      eLeft.append(makeCoinIcon("ETH", true), element("span", "Ethereum", "kpi-label"));
+      eTop.append(eLeft, badge(eth0.base_fee_gwei != null ? `${eth0.base_fee_gwei} gwei` : "Live", "neutral"));
+      ethTile.append(eTop, element("strong", eth0.block_number != null ? `Block #${integer.format(eth0.block_number)}` : "—", "home-ticker-val mono"));
+      ethTile.addEventListener("click", () => selectView("explorer"));
+      homeStrip.append(ethTile);
     }
 
     mktStrip.replaceChildren();

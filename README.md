@@ -38,12 +38,12 @@ Bringing real investigative tools to everyday users opens up a healthier meta fo
 
 ## Try the live app
 
-Open the hosted terminal at **[casebook.up.railway.app](https://casebook.up.railway.app)** (or run `python scripts/serve.py` locally and open [http://127.0.0.1:8787](http://127.0.0.1:8787)). Use the global `/` command bar, the **Use Cases** drawer, or walk through these four flows:
+Open the hosted terminal at **[casebook.up.railway.app](https://casebook.up.railway.app)** (or run `python scripts/serve.py` locally and open [http://127.0.0.1:8787](http://127.0.0.1:8787)). Search directly from the landing command bar, press `/` anywhere in the header, open the **Tools** dropdown, or walk through these four flows:
 
-1. Open **Investigate** and paste any Solana wallet, program ID, transaction signature, EVM `0x` drain hash, `.sol` SNS name, or `.eth` ENS domain into **Anadu**. Watch Anadu stream its reasoning and live tool calls, interrupt with **Stop & Steer** if you want to redirect a lead, and watch the **Live Flow Canvas** assemble chronologically on the right.
-2. When Anadu finishes, click **Write Full Report** on the response card to generate a numbered forensic thread (`1/ ... 2/ ...`) and downloadable Markdown dossier backed by SHA-256 receipts and Lean 4 verdicts. Use **Export** on the graph toolbar to download high-DPI PNG images, vector SVG diagrams, Mermaid flowcharts, or JSON Canvas files.
-3. Open **Inspect** to view the pre-warmed **Live Network Pulse** (Solana finalized slots, live TPS, epoch progress, Ethereum latest blocks, base fees, and SOL, ETH, and BTC USD prices). Click any recent transaction to trace it, or paste an identifier into the smart lookup bar to decode Solana CPI trees, EVM ERC-20/NFT transfers and approvals, multi-tx exploit scorecards, program upgrade diffs, or 5-protocol bridges.
-4. Open **Workspace** to manage saved SQLite cases and private labels, start background multi-chain breakout and program-upgrade monitors, run `SELECT`-only SQL queries over indexed transfers and events, review historical Spot, Perps, and Prediction market replays, or capture local SHA-256 webpage snapshots. [Product design](docs/product.md)
+1. Open **Anadu** and paste any Solana wallet, program ID, transaction signature, EVM `0x` drain hash, `.sol` SNS name, or `.eth` ENS domain. Watch Anadu stream its reasoning and live tool calls, interrupt with **Stop & Steer** if you want to redirect a lead, and watch the **Live Flow Canvas** assemble chronologically on the right.
+2. When Anadu completes an onchain investigation, click **Write Full Report** on the response card to generate a numbered forensic thread (`1/ ... 2/ ...`) and downloadable Markdown dossier backed by SHA-256 receipts and Lean 4 verdicts. Use **Export** on the graph toolbar to download high-DPI PNG images, vector SVG diagrams, Mermaid flowcharts, or JSON Canvas files.
+3. Open **Explorer** to view the pre-warmed **Live Network Pulse** (Solana finalized slots, live TPS, epoch progress, Ethereum latest blocks, base fees, and SOL, ETH, and BTC USD prices). Click any recent transaction to trace it, or paste an identifier into the smart lookup bar to decode Solana CPI trees, EVM ERC-20/NFT transfers and approvals, multi-tx exploit scorecards, program upgrade diffs, or 5-protocol bridges.
+4. Open **Alerts**, **SQL**, or **Tools** to manage saved SQLite cases and private labels, start background multi-chain breakout and program-upgrade monitors, run `SELECT`-only SQL queries over indexed transfers and events, review historical Spot, Perps, and Prediction market replays, or capture local SHA-256 webpage snapshots. [Product design](docs/product.md)
 
 ### Verify on mainnet
 
@@ -53,13 +53,17 @@ Open the hosted terminal at **[casebook.up.railway.app](https://casebook.up.rail
 
 ## Workspaces
 
-**Investigate** puts Anadu's streaming conversation and the isolated Live Flow Canvas side by side. Each new case begins on a clean canvas with 60 fps pan, zoom toward cursor, node dragging, topological auto-layout, double-click counterparty expansion, and visual PNG/SVG exports.
+The **Home** front door puts global search, live Solana and Ethereum mainnet telemetry, and all 12 forensic workflows behind a single top navigation bar with zero clutter.
 
-![Casebook Investigate workspace with Anadu and live flow canvas](docs/investigate.png)
+![Casebook landing page with global search and live mainnet telemetry](docs/landing.png)
 
-**Inspect** lands on live Solana Mainnet and Ethereum Mainnet blocks plus live CoinGecko prices, with a single smart lookup bar that routes wallets, transactions, programs, PDAs, `.sol` names, and `.eth` names automatically.
+**Anadu** puts the streaming autonomous investigator and the isolated **Live Flow Canvas** side by side. Each new case begins on a clean canvas with 60 fps pan, zoom toward cursor, node dragging, topological auto-layout, double-click counterparty expansion, and visual PNG/SVG exports.
 
-![Casebook Inspect live Solana and Ethereum network pulse](docs/terminal.png)
+![Casebook Anadu workspace with live flow canvas](docs/investigate.png)
+
+**Explorer** opens on live Solana Mainnet and Ethereum Mainnet blocks plus live CoinGecko prices, with a single smart lookup bar that routes wallets, transactions, programs, PDAs, `.sol` names, and `.eth` names automatically.
+
+![Casebook Explorer live Solana and Ethereum network pulse](docs/terminal.png)
 
 ## Anadu and verified forensics
 

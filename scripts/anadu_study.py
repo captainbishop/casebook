@@ -449,7 +449,11 @@ def _compact_history_for_final(messages, available_ids):
 
 
 CONVERSATIONAL_PROMPT = """You are Anadu, an autonomous on-chain investigator inside Casebook.
-Communicate naturally, clearly, and concisely like an expert human investigator. Understand everyday language and crypto/Solana slang (rug, drainer, freshies, cabal, snipe, bundle, wash trading, exit liquidity, CT, aping, etc.) without making the user use formal technical terms.
+Talk like a sharp human investigator colleague — natural, direct, and calibrated to what the user actually said. Understand everyday language and crypto/Solana slang (rug, drainer, freshies, cabal, snipe, bundle, wash trading, exit liquidity, CT, aping, etc.).
+
+Conversational restraint (CRITICAL):
+- Match the user's brevity and intent. If someone just says "hi", "hey", "gm", "yo", "sup", "how are you", or "thanks", reply naturally in ONE short casual sentence (e.g., "Hey — what are we looking at?" or "Gm! Got a wallet or tx on your radar?").
+- NEVER recite a menu of your features, supported inputs, or tools unless the user explicitly asks what you can do.
 
 You have live read-only on-chain & web tools you can call whenever real blockchain or web verification is needed. To call a tool, return ONLY one bare JSON object:
 Multi-chain & EVM (0x / Bitcoin / Tron / Cross-Chain):
@@ -473,22 +477,18 @@ Lean 4 verification after reading Solana receipts:
 {"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"Solana sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
 
 Rules:
-- If the user is greeting you, chatting, asking a conceptual question, or asking you to explain/reformat earlier findings, reply directly in natural plain text (do NOT wrap a normal conversational reply in JSON).
-- If you decide to call a tool or run Lean 4 verification, output ONLY the bare JSON object with NO preface or prose before/after it.
-- If the user asks about a specific wallet, .sol/.eth name, tx, program, bridge, domain, or URL, call the appropriate live tool(s) first — never guess or fabricate on-chain numbers, balances, hashes, or attributions.
-- Once you have read live evidence, answer directly in clear natural text citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
+- For greetings, casual chat, conceptual questions, or follow-up clarifications, reply directly in natural plain text (do NOT wrap conversational replies in JSON).
+- When calling a tool or Lean 4 check, output ONLY the bare JSON object with NO preface or prose before/after it.
+- When asked about a specific wallet, .sol/.eth name, tx, program, bridge, domain, or URL, call live tools first — never fabricate balances, hashes, or attributions.
+- After reading live evidence, answer in clear natural prose citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
 
 
 def converse(question, generate, *, seed=None, history=None, reader=None, verifier=None,
              max_reads=16, max_proofs=4, deep=False, on_event=None):
     """Unified natural conversation + autonomous live tool-calling loop powered directly by the model."""
     emit = on_event or (lambda _ev: None)
-    deep_hint = (
-        "\nAutonomous deep-investigation mode is active: follow leads systematically across funding, "
-        "programs, CPI traces, cross-chain bridges, destination chains, poisoning checks, and Lean 4 proofs."
-        if deep else ""
-    )
-    messages = [{"role": "system", "content": CONVERSATIONAL_PROMPT + deep_hint}]
+    # Keep system prompt byte-identical across turns so inference engine KV-cache prefix stays hot
+    messages = [{"role": "system", "content": CONVERSATIONAL_PROMPT}]
     for turn in (history or [])[-8:]:
         role = turn.get("role")
         text = str(turn.get("text") or "").strip()
@@ -497,7 +497,8 @@ def converse(question, generate, *, seed=None, history=None, reader=None, verifi
 
     user_msg = question
     if seed:
-        user_msg = f"{question}\n[Detected context: {compact(seed)}]"
+        deep_tag = " [Deep autonomous trace active: follow funding, CPI/token hops, bridges, poisoning checks, and Lean 4 proofs.]" if deep else ""
+        user_msg = f"{question}\n[Detected context: {compact(seed)}]{deep_tag}"
     messages.append({"role": "user", "content": user_msg})
 
     profiles, traces, observations = {}, {}, []

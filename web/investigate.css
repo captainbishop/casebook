@@ -6,10 +6,10 @@
 .subject-identity { display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1; }
 #identicon {
   display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr);
-  width: 44px; height: 44px; padding: 8px; flex: 0 0 auto;
-  border-radius: 9px; border: 1px solid var(--line); background: var(--accent-tint);
+  width: 40px; height: 40px; padding: 6px; flex: 0 0 auto;
+  border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface-2);
 }
-#identicon .on { background: var(--accent); border-radius: 1px; }
+#identicon .on { background: var(--text); border-radius: 1px; }
 .subject-meta { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .subject-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #subject-name { font-size: 18px; letter-spacing: -0.02em; }

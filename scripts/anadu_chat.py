@@ -3,12 +3,47 @@
 import json
 import os
 import re
+import threading
+import time
 from urllib.request import Request, urlopen
 
 from anadu_study import ContextLimitError, compact, converse, read_tool, study, verify_live_claim
 from evidence import valid_key
 from graph_engine import assemble_graph_from_observations
 from native_osint import resolve_identity
+
+
+_WARMUP_LOCK = threading.Lock()
+_LAST_WARMUP_TS = 0.0
+
+
+def warmup_remote_engine(min_interval=30.0):
+    """Fire a throttled non-blocking /health ping so remote GPU inference boots before the first prompt."""
+    global _LAST_WARMUP_TS
+    api_url = (os.environ.get("ANADU_API_URL") or "").strip().rstrip("/")
+    if not api_url:
+        return {"configured": False, "warming": False}
+    now = time.monotonic()
+    with _WARMUP_LOCK:
+        if now - _LAST_WARMUP_TS < min_interval:
+            return {"configured": True, "warming": False, "throttled": True}
+        _LAST_WARMUP_TS = now
+
+    base = api_url[:-len("/v1/chat/completions")] if api_url.endswith("/v1/chat/completions") else (
+        api_url[:-len("/v1/chat/stream")] if api_url.endswith("/v1/chat/stream") else api_url
+    )
+    health_url = base + "/health"
+
+    def _ping():
+        try:
+            req = Request(health_url, headers={"User-Agent": "Casebook/0.1"})
+            with urlopen(req, timeout=120) as resp:
+                resp.read(256)
+        except Exception:
+            pass
+
+    threading.Thread(target=_ping, daemon=True, name="anadu-warmup").start()
+    return {"configured": True, "warming": True}
 
 
 CCTP_TRANSMITTER = "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC"
@@ -155,70 +190,84 @@ def remote_stream_generator(api_url, api_key, model_name):
             headers["Authorization"] = f"Bearer {api_key}"
         url = stream_endpoint
         data = payload
-        for hop in range(6):
-            req = Request(url, data=data, headers=headers if data is not None else {"Accept": "text/event-stream", "User-Agent": "Casebook/0.1"})
-            try:
-                with opener.open(req, timeout=240) as response:
-                    thoughts_acc = []
-                    content_acc = []
-                    leading_buf = ""
-                    stream_answer = None  # True once confirmed non-JSON plain text
-                    for raw_line in response:
-                        line = raw_line.decode("utf-8", errors="replace").strip()
-                        if not line.startswith("data: "):
-                            continue
-                        try:
-                            ev = json.loads(line[6:])
-                        except ValueError:
-                            continue
-                        etype = ev.get("type")
-                        if etype == "status" and ev.get("message"):
-                            notify("status", ev["message"])
-                        elif etype == "thought" and ev.get("delta"):
-                            thoughts_acc.append(ev["delta"])
-                            notify("thought", ev["delta"])
-                        elif etype == "content" and ev.get("delta"):
-                            delta = ev["delta"]
-                            content_acc.append(delta)
-                            if stream_answer is None:
-                                leading_buf += delta
-                                stripped = leading_buf.lstrip()
-                                if stripped:
-                                    if stripped.startswith("{") or stripped.startswith("```"):
-                                        stream_answer = False
-                                    elif len(stripped) >= 3:
-                                        stream_answer = True
-                                        notify("answer_delta", leading_buf)
-                                        leading_buf = ""
-                            elif stream_answer is True:
-                                notify("answer_delta", delta)
-                        elif etype == "error":
-                            raise RuntimeError(ev.get("error") or "Remote stream error.")
-                    if stream_answer is None and leading_buf.strip() and not leading_buf.lstrip().startswith("{"):
-                        notify("answer_delta", leading_buf)
-                    final_content = "".join(content_acc).strip()
-                    if not final_content:
-                        # Thinking budget hit before final content: run a crisp non-thinking completion so raw thoughts never leak as the final answer!
-                        notify("status", "Finalizing response…")
-                        final_content = fallback_gen(messages).strip()
-                    return final_content
-            except HTTPError as err:
-                if err.code in (302, 303, 307) and err.headers.get("Location"):
-                    notify("status", "Warming up Anadu inference engine…")
-                    loc = err.headers["Location"]
-                    url = loc if loc.startswith("http") else (base + loc)
-                    if err.code == 303:
-                        data = None
-                    continue
-                if err.code in (404, 405, 501):
-                    return fallback_gen(messages)
-                if err.code == 400:
-                    detail = err.read().decode("utf-8", errors="replace")
-                    if "Context window" in detail:
-                        raise ContextLimitError(detail) from None
-                    raise RuntimeError(f"Remote Anadu API 400: {detail}") from None
-                raise
-        return fallback_gen(messages)
+        got_first = threading.Event()
+
+        def _cold_notice():
+            if not got_first.wait(3.0):
+                notify("status", "Waking Anadu GPU engine from standby (~25–45s cold boot; warm replies ~1.5s)…")
+
+        threading.Thread(target=_cold_notice, daemon=True).start()
+        try:
+            for hop in range(6):
+                req = Request(url, data=data, headers=headers if data is not None else {"Accept": "text/event-stream", "User-Agent": "Casebook/0.1"})
+                try:
+                    with opener.open(req, timeout=240) as response:
+                        got_first.set()
+                        thoughts_acc = []
+                        content_acc = []
+                        leading_buf = ""
+                        stream_answer = None  # True once confirmed non-JSON plain text
+                        for raw_line in response:
+                            line = raw_line.decode("utf-8", errors="replace").strip()
+                            if not line.startswith("data: "):
+                                continue
+                            try:
+                                ev = json.loads(line[6:])
+                            except ValueError:
+                                continue
+                            etype = ev.get("type")
+                            if etype == "status" and ev.get("message"):
+                                notify("status", ev["message"])
+                            elif etype == "thought" and ev.get("delta"):
+                                thoughts_acc.append(ev["delta"])
+                                notify("thought", ev["delta"])
+                            elif etype == "content" and ev.get("delta"):
+                                delta = ev["delta"]
+                                content_acc.append(delta)
+                                if stream_answer is None:
+                                    leading_buf += delta
+                                    stripped = leading_buf.lstrip()
+                                    if stripped:
+                                        if stripped.startswith("{") or stripped.startswith("```"):
+                                            stream_answer = False
+                                        elif len(stripped) >= 3:
+                                            stream_answer = True
+                                            notify("answer_delta", leading_buf)
+                                            leading_buf = ""
+                                elif stream_answer is True:
+                                    notify("answer_delta", delta)
+                            elif etype == "error":
+                                raise RuntimeError(ev.get("error") or "Remote stream error.")
+                        if stream_answer is None and leading_buf.strip() and not leading_buf.lstrip().startswith("{"):
+                            notify("answer_delta", leading_buf)
+                        final_content = "".join(content_acc).strip()
+                        if not final_content:
+                            # Thinking budget hit before final content: run a crisp non-thinking completion so raw thoughts never leak as the final answer!
+                            notify("status", "Finalizing response…")
+                            final_content = fallback_gen(messages).strip()
+                        return final_content
+                except HTTPError as err:
+                    if err.code in (302, 303, 307) and err.headers.get("Location"):
+                        notify("status", "Waking Anadu GPU engine from standby (~25–45s cold boot; warm replies ~1.5s)…")
+                        loc = err.headers["Location"]
+                        url = loc if loc.startswith("http") else (base + loc)
+                        if err.code == 303:
+                            data = None
+                        continue
+                    if err.code in (404, 405, 501):
+                        got_first.set()
+                        return fallback_gen(messages)
+                    if err.code == 400:
+                        got_first.set()
+                        detail = err.read().decode("utf-8", errors="replace")
+                        if "Context window" in detail:
+                            raise ContextLimitError(detail) from None
+                        raise RuntimeError(f"Remote Anadu API 400: {detail}") from None
+                    got_first.set()
+                    raise
+            return fallback_gen(messages)
+        finally:
+            got_first.set()
 
     return generate
 

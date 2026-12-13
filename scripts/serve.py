@@ -13,7 +13,11 @@ import time
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
-from anadu_chat import backend_status as anadu_backend_status, investigate as anadu_investigate
+from anadu_chat import (
+    backend_status as anadu_backend_status,
+    investigate as anadu_investigate,
+    warmup_remote_engine as anadu_warmup_remote,
+)
 from attribution import attribute_address
 from bridge_agg import aggregate_bridge
 from cases import (
@@ -150,6 +154,8 @@ class Handler(SimpleHTTPRequestHandler):
                 }
             elif path.path == "/api/network/pulse":
                 data = get_network_pulse(force=query.get("refresh") == "1")
+            elif path.path == "/api/anadu-warmup":
+                data = anadu_warmup_remote()
             elif path.path == "/api/replay":
                 data = review(query.get("market", "Spot"))
             elif path.path == "/api/activity":

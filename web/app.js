@@ -4,13 +4,14 @@ const training = window.CASEBOOK_TRAINING;
 const reference = window.CASEBOOK_REFERENCE;
 const localServer = location.protocol !== "file:";
 const explorer = "https://explorer.solana.com/tx/";
-const views = ["investigate", "explorer", "ops"];
+const views = ["home", "investigate", "explorer", "ops"];
 const legacyAliases = {
-  anadu: "investigate", graph: "investigate",
+  landing: "home", overview: "home",
+  anadu: "investigate", graph: "investigate", tracer: "investigate",
   wallet: "explorer", trace: "explorer", receipts: "explorer", program: "explorer",
   forensics: "explorer", connections: "explorer",
   query: "ops", sql: "ops", replay: "ops", activity: "ops",
-  osint: "ops", coverage: "ops", monitors: "ops", cases: "ops",
+  osint: "ops", coverage: "ops", monitors: "ops", alerts: "ops", cases: "ops",
 };
 const venues = { Spot: "PumpSwap · spot", Perps: "Velocity · perpetuals", Prediction: "Jupiter · prediction" };
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -144,15 +145,16 @@ function parseRoute() {
   const raw = location.hash.slice(1);
   const [rawView, rawQuery = ""] = raw.split("?");
   const mapped = legacyAliases[rawView] || rawView;
-  const view = views.includes(mapped) ? mapped : "investigate";
+  const view = views.includes(mapped) ? mapped : "home";
   const params = new URLSearchParams(rawQuery);
   if (rawView === "connections" && !params.has("tab")) params.set("tab", "funding");
+  if (rawView === "alerts" && !params.has("section")) params.set("section", "monitors");
   return { view, params, legacy: rawView };
 }
 
 function selectView(view, params = null) {
   const mapped = legacyAliases[view] || view;
-  const target = views.includes(mapped) ? mapped : "investigate";
+  const target = views.includes(mapped) ? mapped : "home";
   const queryText = params && [...params.entries()].length ? "?" + params.toString() : "";
   const nextHash = "#" + target + queryText;
   if (location.hash !== nextHash) location.hash = nextHash;
@@ -176,9 +178,15 @@ function onRoute(fn) {
 
 function showView() {
   const route = parseRoute();
+  document.body.dataset.activeView = route.view;
   document.querySelectorAll("[data-view]").forEach(node => { node.hidden = node.dataset.view !== route.view; });
   document.querySelectorAll("[data-page]").forEach(node => {
     if (node.dataset.page === route.view) node.setAttribute("aria-current", "page");
+    else node.removeAttribute("aria-current");
+  });
+  const activeOpsSub = route.view === "ops" ? (route.params.get("section") || (route.legacy === "sql" ? "sql" : (route.legacy === "monitors" || route.legacy === "alerts" ? "monitors" : "cases"))) : "";
+  document.querySelectorAll("[data-nav-section]").forEach(node => {
+    if (route.view === "ops" && node.dataset.navSection === activeOpsSub) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   });
   if (route.view === "explorer") {
@@ -775,21 +783,78 @@ const USE_CASES = [
 (function wireUseCasesDrawer() {
   const backdrop = find("#usecases-drawer");
   const grid = find("#usecases-grid");
-  if (!backdrop || !grid) return;
+  const homeGrid = find("#home-tools-grid");
   for (const uc of USE_CASES) {
-    const card = element("button", undefined, "usecase-card");
-    card.type = "button";
-    card.append(element("strong", uc.title), element("span", uc.desc));
-    card.addEventListener("click", () => {
-      backdrop.hidden = true;
-      uc.run();
-    });
-    grid.append(card);
+    if (grid) {
+      const card = element("button", undefined, "usecase-card");
+      card.type = "button";
+      card.append(element("strong", uc.title), element("span", uc.desc));
+      card.addEventListener("click", () => {
+        if (backdrop) backdrop.hidden = true;
+        uc.run();
+      });
+      grid.append(card);
+    }
+    if (homeGrid) {
+      const tile = element("button", undefined, "bento-tool-tile");
+      tile.type = "button";
+      const top = element("div", undefined, "bento-tile-top");
+      top.append(element("strong", uc.title), element("span", "→", "bento-arrow"));
+      tile.append(top, element("p", uc.desc));
+      tile.addEventListener("click", () => uc.run());
+      homeGrid.append(tile);
+    }
   }
-  find("#open-usecases-btn")?.addEventListener("click", () => { backdrop.hidden = false; });
-  find("#close-usecases-btn")?.addEventListener("click", () => { backdrop.hidden = true; });
-  backdrop.addEventListener("click", ev => { if (ev.target === backdrop) backdrop.hidden = true; });
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !backdrop.hidden) backdrop.hidden = true; });
+  find("#open-usecases-btn")?.addEventListener("click", () => { if (backdrop) backdrop.hidden = false; });
+  find("#close-usecases-btn")?.addEventListener("click", () => { if (backdrop) backdrop.hidden = true; });
+  backdrop?.addEventListener("click", ev => { if (ev.target === backdrop) backdrop.hidden = true; });
+
+  // Navbar Tools Dropdown
+  const toolsBtn = find("#tools-menu-btn");
+  const toolsPop = find("#tools-menu-pop");
+  const closeTools = () => {
+    if (toolsPop) toolsPop.hidden = true;
+    toolsBtn?.setAttribute("aria-expanded", "false");
+  };
+  toolsBtn?.addEventListener("click", ev => {
+    ev.stopPropagation();
+    const open = toolsPop.hidden;
+    toolsPop.hidden = !open;
+    toolsBtn.setAttribute("aria-expanded", String(open));
+  });
+  toolsPop?.querySelectorAll("[data-jump-view]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const v = btn.dataset.jumpView;
+      const s = btn.dataset.jumpSection;
+      closeTools();
+      selectView(v, s ? new URLSearchParams({ section: s }) : null);
+    });
+  });
+  document.addEventListener("click", ev => {
+    if (toolsPop && !toolsPop.hidden && !toolsPop.contains(ev.target) && ev.target !== toolsBtn) closeTools();
+  });
+
+  // Landing Hero Search Bar
+  const heroForm = find("#hero-search-form");
+  const heroInput = find("#hero-search-input");
+  heroForm?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const q = (heroInput?.value || "").trim();
+    if (!q) { selectView("investigate"); return; }
+    window.Casebook.askAnadu(q);
+  });
+  find("#hero-inspect-btn")?.addEventListener("click", () => {
+    const q = (heroInput?.value || "").trim();
+    if (!q) { selectView("explorer"); return; }
+    window.Casebook.smartInspect(q);
+  });
+
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape") {
+      if (backdrop && !backdrop.hidden) backdrop.hidden = true;
+      closeTools();
+    }
+  });
 })();
 
 applyTheme(localStorage.getItem("casebook-theme") || "dark");

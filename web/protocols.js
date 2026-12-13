@@ -731,11 +731,14 @@
       box.append(head);
 
       if (msg.role === "assistant" && msg.thoughts?.length) {
-        const td = element("details", undefined, "thought-details");
-        td.append(element("summary", "Thought process"));
         const joined = msg.thoughts.map(t => t.text).filter(Boolean).join("\n\n---\n\n");
-        td.append(element("pre", joined));
-        box.append(td);
+        const hasFindings = Boolean((msg.observations && msg.observations.length) || (msg.evidence && msg.evidence.length));
+        if (joined && (hasFindings || joined.length > 140)) {
+          const td = element("details", undefined, "thought-details");
+          td.append(element("summary", "Thought process"));
+          td.append(element("pre", joined));
+          box.append(td);
+        }
       }
 
       box.append(element("div", msg.text, "chat-msg-body"));
@@ -764,11 +767,19 @@
             timeline.append(element("span", `✗ ${obs.request?.tool || "step"} error`, "step-pill err"));
           }
         }
+        const hasInvestigationData = Boolean(
+          (msg.observations && msg.observations.length)
+          || (msg.evidence && msg.evidence.length)
+          || (msg.assembled_case?.graph?.nodes?.length)
+          || msg.report
+        );
         const actions = element("div", undefined, "head-actions");
-        const repBtn = element("button", msg.report ? "Refresh Report" : "Write Full Report", "btn primary xs gen-report-btn");
-        repBtn.type = "button";
-        repBtn.addEventListener("click", () => generateThreadReport(msg, box));
-        actions.append(repBtn);
+        if (hasInvestigationData) {
+          const repBtn = element("button", msg.report ? "Refresh Report" : "Write Full Report", "btn primary xs gen-report-btn");
+          repBtn.type = "button";
+          repBtn.addEventListener("click", () => generateThreadReport(msg, box));
+          actions.append(repBtn);
+        }
 
         if (msg.assembled_case?.graph?.nodes?.length) {
           const syncBtn = element(
@@ -784,7 +795,7 @@
           actions.append(syncBtn);
         }
         if (timeline.childNodes.length) box.append(timeline);
-        box.append(actions);
+        if (actions.childNodes.length) box.append(actions);
 
         if (msg.report?.posts?.length) {
           const repCard = element("div", undefined, "report-card");
@@ -1080,6 +1091,20 @@
       submit.disabled = false;
     }
   }
+
+  let lastWarmupPing = 0;
+  function warmAnaduEngine() {
+    if (!localServer) return;
+    const now = Date.now();
+    if (now - lastWarmupPing < 45000) return;
+    lastWarmupPing = now;
+    fetch("/api/anadu-warmup", { headers: { Accept: "application/json" } }).catch(() => {});
+  }
+
+  el("anadu-chat-input")?.addEventListener("focus", warmAnaduEngine);
+  window.Casebook?.onRoute?.(route => {
+    if (route.view === "investigate") warmAnaduEngine();
+  });
 
   el("anadu-chat-form").addEventListener("submit", e => {
     e.preventDefault();
