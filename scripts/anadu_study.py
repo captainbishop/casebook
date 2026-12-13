@@ -387,7 +387,21 @@ def parse_decision(raw):
     try:
         return json.loads(text, parse_constant=reject_nonfinite)
     except (ValueError, RecursionError):
-        return None
+        pass
+    # Also extract an embedded tool/verify JSON object when conversational models emit a brief lead-in sentence before JSON
+    decoder = json.JSONDecoder(parse_constant=reject_nonfinite)
+    idx = 0
+    while True:
+        pos = text.find("{", idx)
+        if pos == -1:
+            return None
+        try:
+            obj, end = decoder.raw_decode(text, pos)
+            if isinstance(obj, dict) and ("tool" in obj or set(obj) == {"verify"} or set(obj) == {"answer", "evidence"}):
+                return obj
+            idx = end
+        except (ValueError, RecursionError):
+            idx = pos + 1
 
 
 class ContextLimitError(ValueError):
@@ -437,8 +451,9 @@ Lean 4 verification after reading receipts:
 
 Rules:
 - If the user is greeting you, chatting, asking a conceptual question, or asking you to explain/reformat earlier findings, reply directly in natural plain text (do NOT wrap a normal conversational reply in JSON).
+- If you decide to call a tool or run Lean 4 verification, output ONLY the bare JSON object with NO preface or prose before/after it.
 - If the user asks about a specific wallet, .sol/.eth name, tx, program, bridge, domain, or URL, call the appropriate live tool(s) first — never guess or fabricate on-chain numbers, balances, hashes, or attributions.
-- Once you have read live evidence, you may answer directly in clear natural text citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
+- Once you have read live evidence, answer directly in clear natural text citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
 
 
 def converse(question, generate, *, seed=None, history=None, reader=None, verifier=None,

@@ -970,6 +970,8 @@
           } else if (ev.type === "tool_start") {
             tc.labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
             tc.thoughtStepBadge.textContent = "Live tool";
+            tc.liveAnswer.textContent = "";
+            tc.liveAnswer.hidden = true;
             addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
           } else if (ev.type === "tool_done") {
             addStepRow(`✓ ${ev.evidence} · ${ev.request?.tool || "read"} completed`, "done");
