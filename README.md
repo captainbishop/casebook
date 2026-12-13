@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://casebook-production-5dd4d691.up.railway.app"><img src="https://img.shields.io/badge/Live%20App-Casebook-246047?style=flat-square" alt="Casebook live preview"></a>
   <a href="#why-solana"><img src="https://img.shields.io/badge/Solana-Mainnet-593d8c?style=flat-square&amp;logo=solana" alt="Solana Mainnet"></a>
   <a href="#anadu-and-verified-forensics"><img src="https://img.shields.io/badge/Anadu-Qwen4--35B--A3B%20LoRA-394149?style=flat-square" alt="Anadu fine-tuned Qwen4-35B-A3B LoRA"></a>
   <a href="#formal-math-checks-in-lean-4"><img src="https://img.shields.io/badge/Proofs-Lean%204.36.0-246047?style=flat-square" alt="Lean 4.36.0 formal proofs"></a>
@@ -13,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#try-locally">Try locally</a> ·
+  <a href="#try-the-live-app">Live app</a> ·
   <a href="#workspaces">Workspaces</a> ·
   <a href="#anadu-and-verified-forensics">Anadu</a> ·
   <a href="#what-you-can-do-today">Capabilities</a> ·
@@ -35,9 +36,9 @@ Every calculation and timeline check runs through **Lean 4** (`proofs/Casebook.l
 
 Bringing real investigative tools to everyday users opens up a healthier meta for Solana: turning routine due diligence and post-incident tracing into verifiable work that protocols and communities can reward through recovery bounties and contributor payouts, making trenching on Solana safer over time. Casebook reads live Solana, Ethereum, Arbitrum, Base, Bitcoin, and Tron mainnets directly from your machine. [Product design](docs/product.md#community-incentives-and-bounty-proofs)
 
-## Try locally
+## Try the live app
 
-Start the local server (`python scripts/serve.py`) and open [http://127.0.0.1:8787](http://127.0.0.1:8787). Use the global `/` command bar, the **Use Cases** drawer, or walk through these four flows:
+Open the hosted terminal at **[casebook-production-5dd4d691.up.railway.app](https://casebook-production-5dd4d691.up.railway.app)** (or run `python scripts/serve.py` locally and open [http://127.0.0.1:8787](http://127.0.0.1:8787)). Use the global `/` command bar, the **Use Cases** drawer, or walk through these four flows:
 
 1. Open **Investigate** and paste any Solana wallet, program ID, transaction signature, EVM `0x` drain hash, `.sol` SNS name, or `.eth` ENS domain into **Anadu**. Watch Anadu stream its reasoning and live tool calls, interrupt with **Stop & Steer** if you want to redirect a lead, and watch the **Live Flow Canvas** assemble chronologically on the right.
 2. When Anadu finishes, click **Write Full Report** on the response card to generate a numbered forensic thread (`1/ ... 2/ ...`) and downloadable Markdown dossier backed by SHA-256 receipts and Lean 4 verdicts. Use **Export** on the graph toolbar to download high-DPI PNG images, vector SVG diagrams, Mermaid flowcharts, or JSON Canvas files.
