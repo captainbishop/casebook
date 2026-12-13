@@ -799,44 +799,65 @@
       meta.textContent = `Live mainnet telemetry · Prices via ${prices.provider || "Public"} · Click any transaction to inspect`;
     }
 
-    // Also update the Home Landing Live Telemetry Strip!
+    // Update the Home Landing Live Telemetry Strip (3 unified chain cards, zero duplication)
     const homeStrip = el("home-live-strip");
     if (homeStrip) {
       homeStrip.replaceChildren();
-      for (const [sym, label] of [["SOL", "Solana"], ["ETH", "Ethereum"], ["BTC", "Bitcoin"]]) {
-        const p = prices[sym];
-        const tile = element("button", undefined, "home-ticker-card");
+      const sol0 = data.solana || {};
+      const eth0 = data.ethereum || {};
+      const cards = [
+        {
+          sym: "SOL",
+          name: "Solana",
+          price: prices.SOL,
+          metric: sol0.slot != null ? `Slot ${integer.format(sol0.slot)}` : "Mainnet RPC",
+          sub: sol0.tps != null ? `${integer.format(Math.round(sol0.tps))} TPS` : "Finalized",
+          tone: "sol",
+        },
+        {
+          sym: "ETH",
+          name: "Ethereum",
+          price: prices.ETH,
+          metric: eth0.block_number != null ? `Block #${integer.format(eth0.block_number)}` : "Mainnet RPC",
+          sub: eth0.base_fee_gwei != null ? `${eth0.base_fee_gwei} gwei` : "Head block",
+          tone: "eth",
+        },
+        {
+          sym: "BTC",
+          name: "Bitcoin",
+          price: prices.BTC,
+          metric: "Mainnet UTXO",
+          sub: "Mempool live",
+          tone: "btc",
+        },
+      ];
+      for (const item of cards) {
+        const tile = element("button", undefined, `home-ticker-card ticker-${item.tone}`);
         tile.type = "button";
         const top = element("div", undefined, "home-ticker-top");
         const left = element("div", undefined, "pulse-price-left");
-        left.append(makeCoinIcon(sym, true), element("span", `${label} (${sym})`, "kpi-label"));
-        const ch = p?.change_24h;
+        left.append(makeCoinIcon(item.sym, true), element("span", `${item.name} (${item.sym})`, "kpi-label"));
+        const ch = item.price?.change_24h;
         top.append(left, ch != null ? badge(`${ch >= 0 ? "+" : ""}${Number(ch).toFixed(2)}%`, ch >= 0 ? "ok" : "bad") : badge("24h —", "neutral"));
-        tile.append(top, element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "home-ticker-val mono"));
+
+        const mid = element("div", undefined, "home-ticker-mid");
+        mid.append(element("strong", item.price?.usd != null ? fmtUsd(item.price.usd) : "—", "home-ticker-val mono"));
+
+        const foot = element("div", undefined, "home-ticker-foot mono");
+        const liveDot = element("span", undefined, "ticker-live-dot");
+        liveDot.setAttribute("aria-hidden", "true");
+        const chainStat = element("span", item.metric, "ticker-chain-stat");
+        const chainSub = element("span", item.sub, "ticker-chain-sub");
+        foot.append(liveDot, chainStat, chainSub);
+
+        const wave = element("div", undefined, "ticker-wave");
+        wave.setAttribute("aria-hidden", "true");
+        wave.append(element("i"));
+
+        tile.append(top, mid, foot, wave);
         tile.addEventListener("click", () => selectView("explorer"));
         homeStrip.append(tile);
       }
-      const sol0 = data.solana || {};
-      const eth0 = data.ethereum || {};
-      const solTile = element("button", undefined, "home-ticker-card");
-      solTile.type = "button";
-      const sTop = element("div", undefined, "home-ticker-top");
-      const sLeft = element("div", undefined, "pulse-price-left");
-      sLeft.append(makeCoinIcon("SOL", true), element("span", "Solana", "kpi-label"));
-      sTop.append(sLeft, badge(sol0.tps != null ? `${integer.format(Math.round(sol0.tps))} TPS` : "Live", "ok"));
-      solTile.append(sTop, element("strong", sol0.slot != null ? `Slot ${integer.format(sol0.slot)}` : "—", "home-ticker-val mono"));
-      solTile.addEventListener("click", () => selectView("explorer"));
-      homeStrip.append(solTile);
-
-      const ethTile = element("button", undefined, "home-ticker-card");
-      ethTile.type = "button";
-      const eTop = element("div", undefined, "home-ticker-top");
-      const eLeft = element("div", undefined, "pulse-price-left");
-      eLeft.append(makeCoinIcon("ETH", true), element("span", "Ethereum", "kpi-label"));
-      eTop.append(eLeft, badge(eth0.base_fee_gwei != null ? `${eth0.base_fee_gwei} gwei` : "Live", "neutral"));
-      ethTile.append(eTop, element("strong", eth0.block_number != null ? `Block #${integer.format(eth0.block_number)}` : "—", "home-ticker-val mono"));
-      ethTile.addEventListener("click", () => selectView("explorer"));
-      homeStrip.append(ethTile);
     }
 
     mktStrip.replaceChildren();

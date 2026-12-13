@@ -633,7 +633,7 @@
     {
       title: "Resolve .sol / .eth & Trace Wallet",
       desc: "Paste any Solana address, 0x wallet, or .sol / .eth name to map balances, outflows, and counterparties.",
-      prefill: "Investigate vitalik.eth — resolve its address, check balance, recent activity, and flag any address-poisoning dust.",
+      prefill: "Investigate vitalik.eth: resolve its address, check balance, recent activity, and flag any address-poisoning dust.",
     },
     {
       title: "Dissect Transaction & CPI Tree",
@@ -941,7 +941,7 @@
     activeRunController = controller;
     const tc = makeThinkingCard(() => {
       controller.abort();
-      window.Casebook.toast("Stopped run — type a steering instruction to redirect Anadu");
+      window.Casebook.toast("Run stopped. Type a follow-up to redirect Anadu.");
       el("anadu-chat-input")?.focus();
     });
     logEl?.append(tc.card);

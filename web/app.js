@@ -176,8 +176,11 @@ function onRoute(fn) {
   fn(parseRoute());
 }
 
+let lastPrimaryView = "";
 function showView() {
   const route = parseRoute();
+  const changedView = lastPrimaryView && lastPrimaryView !== route.view;
+  lastPrimaryView = route.view;
   document.body.dataset.activeView = route.view;
   document.querySelectorAll("[data-view]").forEach(node => { node.hidden = node.dataset.view !== route.view; });
   document.querySelectorAll("[data-page]").forEach(node => {
@@ -210,6 +213,8 @@ function showView() {
   }
   if (route.legacy === "activity") {
     find("#activity-section")?.scrollIntoView({ behavior: "smooth" });
+  } else if (changedView) {
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
   for (const listener of routeListeners) listener(route);
 }
@@ -458,8 +463,8 @@ function paintCoverage() {
   }
   const rows = [
     ["Autonomous Investigation Agent (Anadu)", "16-step multi-chain tool loop, auto-assembled interactive Case Graphs, and 14/14 blind live mainnet verification.", "Live · /api/anadu-chat"],
-    ["Auto-Trace & Interactive Case Graph", "1–3 hop chronological fund tracing, directional Smart Expand, inflow/outflow/retained markers, JSON Canvas v1.0 & Mermaid export.", "Live · /api/graph/* & /api/cases"],
-    ["Exploit & Flash-Loan Net-Flow Scorecard", "Exact atomic SOL/SPL delta aggregation across 1–15 txs separating pool burns, attacker gains, flash-loan lenders & MEV tips with Lean 4 proofs.", "Live · /api/exploit-scorecard"],
+    ["Auto-Trace & Interactive Case Graph", "1 to 3 hop chronological fund tracing, directional Smart Expand, inflow/outflow/retained markers, JSON Canvas v1.0 & Mermaid export.", "Live · /api/graph/* & /api/cases"],
+    ["Exploit & Flash-Loan Net-Flow Scorecard", "Exact atomic SOL/SPL delta aggregation across 1 to 15 txs separating pool burns, attacker gains, flash-loan lenders & MEV tips with Lean 4 proofs.", "Live · /api/exploit-scorecard"],
     ["Wallet & Program Clustering", "Evidence-tiered linking across upgrade authorities, shared SOL funders, fee payers, and same-slot cohorts (isolating public bridges).", "Live · /api/cluster"],
     ["Multi-Chain Wallet & Tx Explorer", "Finalized Solana, Ethereum, Arbitrum, Base, Bitcoin & Tron profiles with automated EVM address-poisoning dust detection.", "Live · /api/multichain & /api/wallet-history"],
     ["Cross-Chain Bridge Tracker", "Unified tracing across CCTP V2 attestations, Relay Depository IDL, Mayan Swift, deBridge DLN, and Socket V3 routes.", "Live · /api/bridge & /api/bridge-agg"],
@@ -467,7 +472,7 @@ function paintCoverage() {
     ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans.", "Live · /api/pnl & /api/impersonator"],
     ["Forensic SQL & Market Replay", "Read-only SQLite SQL over live indexed wallet_transfers, programs, cases & fills, plus Lean-verified Spot/Perps/Prediction replays.", "Live · /api/sql/run & /api/replay"],
     ["Native Identity, Network & Immutable Snapshots", "Direct on-chain .sol PDA lookup, .eth ENS, Discord Snowflake math, IP/ASN/RDAP/DNS telemetry, local SHA-256 webpage snapshots & archives.", "Live · /api/native-osint/* & /api/web-archive"],
-    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, PnL & replay flows.", "Live · 79/79 tests verified"],
+    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, PnL & replay flows.", "Live · 80/80 tests verified"],
   ];
   const matrix = find("#capability-rows");
   matrix.replaceChildren();
@@ -485,8 +490,10 @@ function applyTheme(theme) {
   const next = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
   localStorage.setItem("casebook-theme", next);
-  const meta = find('meta[name="theme-color"]');
-  if (meta) meta.content = next === "dark" ? "#080c12" : "#f4f7f9";
+  document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+    meta.content = next === "dark" ? "#0c0c14" : "#f8f9fc";
+  });
+  window.dispatchEvent(new CustomEvent("casebook:theme", { detail: { theme: next } }));
 }
 
 function applyTimezone(mode) {
@@ -592,11 +599,25 @@ find("#omnibox-form").addEventListener("submit", async event => {
 document.addEventListener("keydown", event => {
   const tag = document.activeElement?.tagName;
   const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-  if ((event.key === "/" && !editing) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    if (window.CasebookToggleSpotlight) {
+      window.CasebookToggleSpotlight();
+      return;
+    }
+    const box = find("#omnibox-input");
+    if (box) { box.focus(); box.select(); }
+    return;
+  }
+  if (event.key === "/" && !editing) {
     event.preventDefault();
     const box = find("#omnibox-input");
-    box.focus();
-    box.select();
+    if (box && box.offsetParent !== null) {
+      box.focus();
+      box.select();
+    } else if (window.CasebookOpenSpotlight) {
+      window.CasebookOpenSpotlight("");
+    }
   }
 });
 
@@ -642,6 +663,7 @@ find("#export-replay").addEventListener("click", () => {
 });
 
 window.Casebook = {
+  selectView,
   onRoute,
   openWallet(address, tab = "timeline") {
     const p = new URLSearchParams({ section: "wallets" });
@@ -768,8 +790,8 @@ document.querySelectorAll("[data-ops-tab]").forEach(btn => {
 const USE_CASES = [
   { title: "Autonomous Investigation & Reports", desc: "Ask Anadu in plain English, watch live tool steps, steer mid-run, and generate numbered reports.", run: () => selectView("investigate") },
   { title: "Multi-Chain Wallet Tracking", desc: "Inspect Solana, Ethereum, Arbitrum, Base, Bitcoin & Tron balances, txs, and poisoning traps.", run: () => selectView("explorer", new URLSearchParams({ section: "wallets" })) },
-  { title: "Interactive Fund-Flow Graph", desc: "Trace 1–3 hops chronologically, auto-layout nodes, and export visual PNG/SVG diagrams.", run: () => selectView("investigate") },
-  { title: "Exploit & Flash-Loan Accounting", desc: "Aggregate 1–15 txs to separate pool burns, attacker gains, lenders & MEV tips with Lean 4 proofs.", run: () => selectView("explorer", new URLSearchParams({ section: "traces" })) },
+  { title: "Interactive Fund-Flow Graph", desc: "Trace 1 to 3 hops chronologically, auto-layout nodes, and export PNG or SVG diagrams.", run: () => selectView("investigate") },
+  { title: "Exploit & Flash-Loan Accounting", desc: "Aggregate 1 to 15 txs to separate pool burns, attacker gains, lenders, and MEV tips with Lean 4 proofs.", run: () => selectView("explorer", new URLSearchParams({ section: "traces" })) },
   { title: "Entity & Program Clustering", desc: "Cluster wallets & programs by upgrade authority, SOL funder, and fee payer while isolating public bridges.", run: () => selectView("explorer", new URLSearchParams({ section: "bridges" })) },
   { title: "Cross-Chain Bridge Tracking", desc: "Resolve Solana ↔ EVM bridge legs across Circle CCTP V2, Relay, Mayan/Wormhole, deBridge & Socket.", run: () => selectView("explorer", new URLSearchParams({ section: "bridges" })) },
   { title: "Program & PDA State Auditing", desc: "Inspect deployment slots, upgrade diffs, Anchor IDLs, verified builds, and raw PDA / Token-2022 state.", run: () => selectView("explorer", new URLSearchParams({ section: "programs" })) },
@@ -841,7 +863,7 @@ const USE_CASES = [
     ev.preventDefault();
     const q = (heroInput?.value || "").trim();
     if (!q) { selectView("investigate"); return; }
-    window.Casebook.askAnadu(q);
+    window.Casebook.askAnadu(q, true);
   });
   find("#hero-inspect-btn")?.addEventListener("click", () => {
     const q = (heroInput?.value || "").trim();
