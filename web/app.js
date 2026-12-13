@@ -754,6 +754,42 @@ document.querySelectorAll("[data-ops-tab]").forEach(btn => {
   btn.addEventListener("click", () => selectView("ops", new URLSearchParams({ section: btn.dataset.opsTab })));
 });
 
+/* ---------- 1-Click Use-Case Workflow Launcher ---------- */
+const USE_CASES = [
+  { title: "Autonomous Investigation & Reports", desc: "Ask Anadu in plain English, watch live tool steps, steer mid-run, and generate numbered reports.", run: () => selectView("investigate") },
+  { title: "Multi-Chain Wallet Tracking", desc: "Inspect Solana, Ethereum, Arbitrum, Base, Bitcoin & Tron balances, txs, and poisoning traps.", run: () => selectView("explorer", new URLSearchParams({ section: "wallets" })) },
+  { title: "Interactive Fund-Flow Graph", desc: "Trace 1–3 hops chronologically, auto-layout nodes, and export visual PNG/SVG diagrams.", run: () => selectView("investigate") },
+  { title: "Exploit & Flash-Loan Accounting", desc: "Aggregate 1–15 txs to separate pool burns, attacker gains, lenders & MEV tips with Lean 4 proofs.", run: () => selectView("explorer", new URLSearchParams({ section: "traces" })) },
+  { title: "Entity & Program Clustering", desc: "Cluster wallets & programs by upgrade authority, SOL funder, and fee payer while isolating public bridges.", run: () => selectView("explorer", new URLSearchParams({ section: "bridges" })) },
+  { title: "Cross-Chain Bridge Tracking", desc: "Resolve Solana ↔ EVM bridge legs across Circle CCTP V2, Relay, Mayan/Wormhole, deBridge & Socket.", run: () => selectView("explorer", new URLSearchParams({ section: "bridges" })) },
+  { title: "Program & PDA State Auditing", desc: "Inspect deployment slots, upgrade diffs, Anchor IDLs, verified builds, and raw PDA / Token-2022 state.", run: () => selectView("explorer", new URLSearchParams({ section: "programs" })) },
+  { title: "Cost-Basis PnL & Delegate Audit", desc: "Compute FIFO/LIFO/AVG realized & unrealized PnL with missing-basis flags, plus SPL delegate scans.", run: () => selectView("explorer", new URLSearchParams({ section: "wallets" })) },
+  { title: "SQL Blockchain Analytics", desc: "Run SQL queries over indexed wallet_transfers, wallet_events, market_fills, programs & saved cases.", run: () => selectView("ops", new URLSearchParams({ section: "sql" })) },
+  { title: "Naming, Identity & Network Intel", desc: "Resolve .sol PDA & .eth ENS names, GitHub profiles, Discord ID timestamps, and IP/ASN/RDAP/DNS.", run: () => selectView("ops", new URLSearchParams({ section: "intel" })) },
+  { title: "Web Evidence & Immutable Archives", desc: "Capture local SHA-256 webpage snapshots, query historical web captures, and pin off-chain leads.", run: () => selectView("ops", new URLSearchParams({ section: "intel" })) },
+  { title: "Breakout Monitors, Feeds & Replays", desc: "Watch Solana/EVM wallets & programs with background alerts, classified feeds, and market replays.", run: () => selectView("ops", new URLSearchParams({ section: "monitors" })) },
+];
+
+(function wireUseCasesDrawer() {
+  const backdrop = find("#usecases-drawer");
+  const grid = find("#usecases-grid");
+  if (!backdrop || !grid) return;
+  for (const uc of USE_CASES) {
+    const card = element("button", undefined, "usecase-card");
+    card.type = "button";
+    card.append(element("strong", uc.title), element("span", uc.desc));
+    card.addEventListener("click", () => {
+      backdrop.hidden = true;
+      uc.run();
+    });
+    grid.append(card);
+  }
+  find("#open-usecases-btn")?.addEventListener("click", () => { backdrop.hidden = false; });
+  find("#close-usecases-btn")?.addEventListener("click", () => { backdrop.hidden = true; });
+  backdrop.addEventListener("click", ev => { if (ev.target === backdrop) backdrop.hidden = true; });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !backdrop.hidden) backdrop.hidden = true; });
+})();
+
 applyTheme(localStorage.getItem("casebook-theme") || "dark");
 applyTimezone(timeZoneMode);
 if (training?.cases?.length) {

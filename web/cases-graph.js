@@ -553,7 +553,102 @@
     }
   });
 
+  function buildDiagramSvg() {
+    const nodes = activeCase?.graph?.nodes || [];
+    const edges = activeCase?.graph?.edges || [];
+    if (!nodes.length) return null;
+    const nodeById = new Map(nodes.map(n => [n.id, n]));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      const x = Number(n.x || 0), y = Number(n.y || 0);
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + 225); maxY = Math.max(maxY, y + 98);
+    }
+    const pad = 48;
+    const width = Math.max(640, Math.ceil(maxX - minX + pad * 2));
+    const height = Math.max(360, Math.ceil(maxY - minY + pad * 2));
+    const ox = pad - minX, oy = pad - minY;
+    const esc = s => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    const strokeByCat = { attacker: "#f43f5e", exploit: "#f43f5e", breakout: "#f43f5e", bridge: "#f59e0b", funder: "#a78bfa", collector: "#a78bfa", victim: "#10b981", bounty: "#10b981", poisoning: "#f43f5e" };
+
+    const parts = [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+      `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>`,
+      `<rect width="100%" height="100%" fill="#070a0f"/>`,
+      `<text x="24" y="28" fill="#f1f5f9" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700">${esc(activeCase.title || "Casebook Investigation Graph")}</text>`,
+    ];
+    for (const e of edges) {
+      const s = nodeById.get(e.source), d = nodeById.get(e.target);
+      if (!s || !d) continue;
+      const sx = Number(s.x || 0) + ox, sy = Number(s.y || 0) + oy;
+      const dx = Number(d.x || 0) + ox, dy = Number(d.y || 0) + oy;
+      const x1 = sx + 215, y1 = sy + 44, x2 = dx, y2 = dy + 44, mx = (x1 + x2) / 2;
+      const color = e.poisoning ? "#f43f5e" : (e.bridge ? "#f59e0b" : "#64748b");
+      const dash = e.poisoning ? ' stroke-dasharray="5 4"' : "";
+      parts.push(`<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="2"${dash} marker-end="url(#arr)"/>`);
+      parts.push(`<text x="${mx}" y="${(y1 + y2) / 2 - 6}" text-anchor="middle" fill="#94a3b8" font-family="Consolas,monospace" font-size="10.5">${esc((e.label || `${e.amount || ""} ${e.asset || ""}`).slice(0, 38))}</text>`);
+    }
+    for (const n of nodes) {
+      const x = Number(n.x || 0) + ox, y = Number(n.y || 0) + oy;
+      const border = strokeByCat[n.category] || "#38bdf8";
+      parts.push(`<rect x="${x}" y="${y}" width="215" height="84" rx="10" fill="#0f1520" stroke="${border}" stroke-width="1.6"/>`);
+      parts.push(`<text x="${x + 12}" y="${y + 24}" fill="#f1f5f9" font-family="Inter,Segoe UI,sans-serif" font-size="12.5" font-weight="600">${esc((n.label || short(n.id)).slice(0, 26))}</text>`);
+      parts.push(`<text x="${x + 12}" y="${y + 44}" fill="#38bdf8" font-family="Consolas,monospace" font-size="10.5">${esc(short(n.id))}</text>`);
+      parts.push(`<text x="${x + 12}" y="${y + 66}" fill="#94a3b8" font-family="Consolas,monospace" font-size="10">${esc((n.chain || "solana").toUpperCase())} · ${esc(n.category || "wallet")}</text>`);
+    }
+    parts.push("</svg>");
+    return { svg: parts.join(""), width, height };
+  }
+
+  function closeExportMenu() {
+    const pop = el("graph-export-menu");
+    if (pop) pop.hidden = true;
+  }
+
+  el("graph-export-toggle")?.addEventListener("click", ev => {
+    ev.stopPropagation();
+    const pop = el("graph-export-menu");
+    if (pop) pop.hidden = !pop.hidden;
+  });
+  document.addEventListener("click", closeExportMenu);
+
+  el("graph-export-svg")?.addEventListener("click", () => {
+    closeExportMenu();
+    const res = buildDiagramSvg();
+    if (!res) { window.Casebook.toast("No graph nodes to export"); return; }
+    downloadText((activeCase.id || "casebook-diagram") + ".svg", res.svg, "image/svg+xml;charset=utf-8");
+    window.Casebook.toast("Downloaded visual SVG diagram");
+  });
+
+  el("graph-export-png")?.addEventListener("click", () => {
+    closeExportMenu();
+    const res = buildDiagramSvg();
+    if (!res) { window.Casebook.toast("No graph nodes to export"); return; }
+    const img = new Image();
+    const blob = new Blob([res.svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = res.width * 2; c.height = res.height * 2;
+      const ctx = c.getContext("2d");
+      ctx.scale(2, 2);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      c.toBlob(pngBlob => {
+        if (!pngBlob) return;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(pngBlob);
+        a.download = (activeCase.id || "casebook-diagram") + ".png";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        window.Casebook.toast("Downloaded high-DPI PNG image");
+      }, "image/png");
+    };
+    img.src = url;
+  });
+
   el("graph-export-canvas")?.addEventListener("click", async () => {
+    closeExportMenu();
     if (!activeCase?.graph?.nodes?.length) { window.Casebook.toast("No graph nodes to export"); return; }
     try {
       const resp = await fetch("/api/graph/export", {
@@ -563,11 +658,12 @@
       });
       const data = await resp.json();
       downloadText((activeCase.id || "casebook-graph") + ".canvas", JSON.stringify(data.canvas, null, 2), "application/json");
-      window.Casebook.toast("Exported JSON Canvas v1.0 (.canvas)");
+      window.Casebook.toast("Exported JSON Canvas (.canvas) for diagram apps");
     } catch (err) { showStatus("#graph-status", err.message); }
   });
 
   el("graph-export-mermaid")?.addEventListener("click", async () => {
+    closeExportMenu();
     if (!activeCase?.graph?.nodes?.length) { window.Casebook.toast("No graph nodes to export"); return; }
     try {
       const resp = await fetch("/api/graph/export", {

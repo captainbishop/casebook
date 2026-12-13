@@ -410,7 +410,8 @@ def _compact_history_for_final(messages, available_ids):
 
 
 def study(question, seed, generate, *, answer_fields=None, reader=None, verifier=None,
-          max_reads=READ_LIMIT, max_proofs=PROOF_LIMIT, deep=False):
+          max_reads=READ_LIMIT, max_proofs=PROOF_LIMIT, deep=False, on_event=None):
+    emit = on_event or (lambda _ev: None)
     template = "your sourced forensic brief" if answer_fields is None else dict.fromkeys(answer_fields)
     deep_hint = (
         "\nDeep autonomous investigation mode is active: follow leads systematically across funding, "
@@ -433,11 +434,13 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
     status = "read_limit"
     read_fn = reader or read_tool
     verify_fn = verifier or verify_live_claim
-    for _ in range(max_reads + max_proofs + 4):
+    for step_idx in range(1, max_reads + max_proofs + 5):
+        emit({"type": "thinking", "step": step_idx, "message": f"Reasoning step {step_idx}…"})
         try:
             raw = generate(messages)
         except ContextLimitError:
             if cached and answer_fields is None:
+                emit({"type": "thinking", "step": step_idx, "message": "Synthesizing grounded brief from collected evidence…"})
                 try:
                     raw = generate(_compact_history_for_final(messages, cached.values()))
                     decision = parse_decision(raw)
@@ -475,8 +478,11 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
                 feedback = {"error": "Lean verification limit reached. Return your evidence-cited answer."}
             else:
                 proof_count += 1
+                emit({"type": "tool_start", "step": step_idx, "tool": "lean4", "key": decision["verify"].get("kind", "check"),
+                      "message": f"Verifying {decision['verify'].get('kind', 'claim')} in Lean 4…"})
                 verdict = verify_fn(decision["verify"], traces)
                 observations.append({"verify": decision["verify"], "proof": verdict})
+                emit({"type": "proof", "step": step_idx, "proof": verdict})
                 feedback = {"proof": verdict}
         elif isinstance(decision, dict) and "tool" in decision:
             invalid_streak = 0
@@ -486,15 +492,21 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
             elif sum("request" in row for row in observations) == max_reads:
                 feedback = {"error": "The read limit has been reached. Answer with the evidence already collected."}
             else:
+                emit({"type": "tool_start", "step": step_idx, "tool": decision.get("tool"),
+                      "key": str(decision.get("key") or ""),
+                      "message": f"Running {decision.get('tool')} on {str(decision.get('key') or '')[:18]}…"})
                 try:
                     result = read_fn(decision, profiles, traces)
                 except (LookupError, OSError, RuntimeError, ValueError, sqlite3.Error) as error:
                     observations.append({"request": decision, "error": str(error)})
+                    emit({"type": "tool_error", "step": step_idx, "tool": decision.get("tool"), "error": str(error)})
                     feedback = {"error": str(error)}
                 else:
                     evidence = f"E{sum('evidence' in row for row in observations) + 1}"
                     cached[key] = evidence
                     observations.append({"evidence": evidence, "request": decision, "result": result})
+                    emit({"type": "tool_done", "step": step_idx, "evidence": evidence,
+                          "request": decision, "observations": list(observations)})
                     feedback = {"evidence": evidence, "result": result}
         else:
             invalid_streak += 1

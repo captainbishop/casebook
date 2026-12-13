@@ -222,6 +222,11 @@ class InvestigatorStackTests(unittest.TestCase):
         self.assertEqual(rep["receipt_count"], 2)
         self.assertEqual(rep["proof_count"], 1)
 
+        from anadu_chat import investigate
+        hi_res = investigate("hi")
+        self.assertEqual(hi_res["mode"], "conversational")
+        self.assertIn("Anadu", hi_res["answer"])
+
     def test_impersonator_and_expanded_attribution(self):
         addr = "7FLVBYpdyw8oXjzRSjAGKwfzumE5GjY6y9WM5xqMFoXE"
 

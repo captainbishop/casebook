@@ -228,6 +228,30 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path)
         try:
             body = self._read_json_body()
+            if path.path == "/api/anadu-stream":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+
+                def _send_sse(ev_dict):
+                    chunk = f"data: {json.dumps(ev_dict, ensure_ascii=True, allow_nan=False)}\n\n".encode("utf-8")
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+
+                try:
+                    final = anadu_investigate(
+                        body.get("question", ""), body.get("seed"),
+                        deep=bool(body.get("deep")), on_event=_send_sse,
+                    )
+                    _send_sse({"type": "done", "result": final})
+                except Exception as stream_err:
+                    try:
+                        _send_sse({"type": "error", "error": str(stream_err)})
+                    except OSError:
+                        pass
+                return
             if path.path == "/api/anadu-chat":
                 data = anadu_investigate(body.get("question", ""), body.get("seed"), deep=bool(body.get("deep")))
             elif path.path == "/api/anadu-report":

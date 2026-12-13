@@ -795,6 +795,26 @@
     log.scrollTop = log.scrollHeight;
   }
 
+  let activeRunController = null;
+  let activeCaseSeed = null;
+
+  function makeThinkingCard(onStop) {
+    const card = element("article", undefined, "thinking-card");
+    const head = element("div", undefined, "thinking-head");
+    const status = element("div", undefined, "thinking-status");
+    const dots = element("span", undefined, "thinking-dots");
+    dots.append(element("i"), element("i"), element("i"));
+    const labelSpan = element("span", "Anadu is thinking…");
+    status.append(dots, labelSpan);
+    const stopBtn = element("button", "Stop & Steer", "btn ghost xs");
+    stopBtn.type = "button";
+    stopBtn.addEventListener("click", onStop);
+    head.append(status, stopBtn);
+    const stepLog = element("div", undefined, "live-activity-log");
+    card.append(head, stepLog);
+    return { card, labelSpan, stepLog };
+  }
+
   async function submitAnaduChat(questionText) {
     if (!localServer) {
       showStatus("#anadu-status", "Start scripts/serve.py locally to run live Anadu investigations.");
@@ -802,51 +822,130 @@
     }
     const q = questionText.trim();
     if (!q) return;
+    if (activeRunController) {
+      activeRunController.abort();
+      activeRunController = null;
+    }
     const form = el("anadu-chat-form");
     const submit = form.querySelector("[type=submit]");
     submit.disabled = true;
     chatHistory.push({ role: "user", text: q });
     renderChatLog();
-    // Always clear stale graph when starting a fresh investigation thread!
     if (chatHistory.length === 1) {
-      window.CasebookGraph?.clearGraph("Building flow graph from Anadu's live reads…");
+      activeCaseSeed = null;
+      window.CasebookGraph?.clearGraph("");
     }
+
+    const logEl = el("anadu-chat-log");
+    const controller = new AbortController();
+    activeRunController = controller;
+    const { card: thinkCard, labelSpan, stepLog } = makeThinkingCard(() => {
+      controller.abort();
+      window.Casebook.toast("Stopped run — type a steering instruction to redirect Anadu");
+      el("anadu-chat-input")?.focus();
+    });
+    logEl?.append(thinkCard);
+    if (logEl) logEl.scrollTop = logEl.scrollHeight;
+
+    const addStepRow = (text, cls = "") => {
+      const row = element("div", text, "live-step-row " + cls);
+      stepLog.append(row);
+      stepLog.scrollTop = stepLog.scrollHeight;
+      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+    };
+
     const deep = Boolean(el("anadu-deep-mode")?.checked);
-    showStatus("#anadu-status", deep ? "Anadu is investigating autonomously (live RPC reads, Lean 4 proofs & flow graph)…" : "Anadu is reading live mainnet evidence…");
+    showStatus("#anadu-status", "");
+    let finalData = null;
+
     try {
-      const response = await fetch("/api/anadu-chat", {
+      const response = await fetch("/api/anadu-stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ question: q, deep }),
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify({ question: q, seed: activeCaseSeed, deep }),
+        signal: controller.signal,
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Anadu investigation failed.");
-      chatHistory.push({
-        role: "assistant", question: q, text: data.answer, model: data.model, mode: data.mode,
-        observations: data.observations || [], proofs: data.proofs || [],
-        assembled_case: data.assembled_case || null, report: null,
-      });
-      if (data.assembled_case?.graph?.nodes?.length) {
-        window.CasebookGraph?.loadCaseObject(data.assembled_case);
-        showStatus("#graph-status", "");
-      } else if (chatHistory.length <= 2) {
-        window.CasebookGraph?.clearGraph("");
+      if (!response.ok || !response.body) {
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.error || "Anadu stream failed.");
       }
-      for (const obs of data.observations || []) {
-        if (obs.evidence && obs.request) {
-          sessionEvidence.push({
-            id: "E" + (sessionEvidence.length + 1), tool: obs.request.tool,
-            key: obs.request.key, verdict: data.mode, summary: obs.result,
-            observed_at: new Date().toISOString(),
-          });
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split("\n\n");
+        buffer = chunks.pop() || "";
+        for (const chunk of chunks) {
+          const line = chunk.split("\n").find(l => l.startsWith("data: "));
+          if (!line) continue;
+          let ev;
+          try { ev = JSON.parse(line.slice(6)); } catch { continue; }
+          if (ev.type === "thinking") {
+            labelSpan.textContent = ev.message || "Anadu is thinking…";
+          } else if (ev.type === "tool_start") {
+            labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
+            addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
+          } else if (ev.type === "tool_done") {
+            addStepRow(`✓ ${ev.evidence} · ${ev.request?.tool || "read"} completed`, "done");
+            if (ev.assembled_case?.graph?.nodes?.length) {
+              window.CasebookGraph?.loadCaseObject(ev.assembled_case);
+            }
+          } else if (ev.type === "proof") {
+            addStepRow(`✓ Lean 4 (${ev.proof?.kind || "check"}): ${ev.proof?.status}`, "proof");
+          } else if (ev.type === "tool_error") {
+            addStepRow(`✗ ${ev.tool}: ${ev.error}`);
+          } else if (ev.type === "error") {
+            throw new Error(ev.error || "Investigation failed.");
+          } else if (ev.type === "done") {
+            finalData = ev.result;
+          }
         }
       }
-      renderChatLog();
-      renderEvidenceFeed();
-      showStatus("#anadu-status", "");
+
+      thinkCard.remove();
+      if (finalData) {
+        if (finalData.seed && Object.keys(finalData.seed).length) {
+          activeCaseSeed = finalData.seed;
+        }
+        chatHistory.push({
+          role: "assistant", question: q, text: finalData.answer, model: finalData.model, mode: finalData.mode,
+          observations: finalData.observations || [], proofs: finalData.proofs || [],
+          assembled_case: finalData.assembled_case || null, report: null,
+        });
+        if (finalData.assembled_case?.graph?.nodes?.length) {
+          window.CasebookGraph?.loadCaseObject(finalData.assembled_case);
+          showStatus("#graph-status", "");
+        }
+        for (const obs of finalData.observations || []) {
+          if (obs.evidence && obs.request) {
+            sessionEvidence.push({
+              id: "E" + (sessionEvidence.length + 1), tool: obs.request.tool,
+              key: obs.request.key, verdict: finalData.mode, summary: obs.result,
+              observed_at: new Date().toISOString(),
+            });
+          }
+        }
+        renderChatLog();
+        renderEvidenceFeed();
+      }
     } catch (err) {
-      showStatus("#anadu-status", err.message);
+      thinkCard.remove();
+      if (err.name === "AbortError") {
+        chatHistory.push({
+          role: "assistant", question: q,
+          text: "Paused on your request. Tell me which address, hop, or hypothesis you want me to focus on next.",
+          model: "Anadu", mode: "conversational", observations: [], proofs: [],
+        });
+        renderChatLog();
+      } else {
+        showStatus("#anadu-status", err.message);
+      }
     } finally {
+      activeRunController = null;
       submit.disabled = false;
     }
   }
@@ -969,6 +1068,8 @@
   });
 
   el("anadu-clear").addEventListener("click", () => {
+    if (activeRunController) { activeRunController.abort(); activeRunController = null; }
+    activeCaseSeed = null;
     sessionEvidence.length = 0;
     chatHistory.length = 0;
     renderChatLog();

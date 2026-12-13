@@ -41,11 +41,12 @@
     </form>
 
     <div class="topbar-controls">
-      <button type="button" id="tz-toggle" class="icon-pill" title="Toggle UTC or local time">UTC</button>
-      <button type="button" id="theme-toggle" class="icon-pill" title="Switch color theme" aria-label="Switch color theme">
+      <button type="button" id="open-usecases-btn" class="btn secondary xs" data-tip="Browse all 12 forensic workflows">Use Cases</button>
+      <button type="button" id="tz-toggle" class="icon-pill" data-tip="Toggle UTC / Local time">UTC</button>
+      <button type="button" id="theme-toggle" class="icon-pill" data-tip="Switch theme" aria-label="Switch color theme">
         <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v1.5M10 15.5V17M3 10h1.5M15.5 10H17M5.05 5.05l1.06 1.06M13.89 13.89l1.06 1.06M14.95 5.05l-1.06 1.06M6.11 13.89l-1.06 1.06M13 10a3 3 0 11-6 0 3 3 0 016 0z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
-      <div class="engine-pill" id="engine-status" title="Agent & Lean 4 verifier status">
+      <div class="engine-pill" id="engine-status" data-tip="Agent & Lean 4 verifier status">
         <span class="status-dot" aria-hidden="true"></span>
         <span id="engine-status-text">Checking…</span>
       </div>
@@ -121,11 +122,18 @@
           <!-- Right: Navigable Live Case Graph -->
           <section class="canvas-pane" aria-label="Interactive flow graph">
             <div class="graph-toolbar">
-              <input id="case-title-input" type="text" placeholder="Untitled investigation…" style="flex:1;min-width:150px;height:30px;padding:4px 9px">
-              <select id="graph-asset-filter" aria-label="Filter asset" style="width:auto;height:30px;padding:4px 8px"><option value="">All assets</option></select>
+              <input id="case-title-input" type="text" placeholder="Untitled investigation…" style="flex:1;min-width:150px">
+              <select id="graph-asset-filter" aria-label="Filter asset"><option value="">All assets</option></select>
               <button type="button" id="graph-save-case" class="btn secondary xs">Save</button>
-              <button type="button" id="graph-export-canvas" class="btn ghost xs">.canvas</button>
-              <button type="button" id="graph-export-mermaid" class="btn ghost xs">Mermaid</button>
+              <div class="menu-wrap">
+                <button type="button" id="graph-export-toggle" class="btn ghost xs">Export ▾</button>
+                <div id="graph-export-menu" class="menu-popover" hidden>
+                  <button type="button" id="graph-export-png"><span>PNG Image</span><small>High-DPI visual</small></button>
+                  <button type="button" id="graph-export-svg"><span>SVG Diagram</span><small>Vector visual</small></button>
+                  <button type="button" id="graph-export-mermaid"><span>Mermaid Code</span><small>Copy flowchart</small></button>
+                  <button type="button" id="graph-export-canvas"><span>JSON Canvas</span><small>.canvas data</small></button>
+                </div>
+              </div>
             </div>
 
             <div class="graph-stage-wrap" id="graph-stage">
@@ -140,21 +148,21 @@
                 </div>
               </div>
               <div class="graph-floating-controls" role="toolbar" aria-label="Graph navigation">
-                <button type="button" id="graph-zoom-out" class="btn ghost xs" title="Zoom out">−</button>
+                <button type="button" id="graph-zoom-out" class="btn ghost xs" data-tip="Zoom out">−</button>
                 <span id="graph-zoom-label" class="mono xs muted" style="padding:0 4px">100%</span>
-                <button type="button" id="graph-zoom-in" class="btn ghost xs" title="Zoom in">+</button>
-                <button type="button" id="graph-fit" class="btn ghost xs" title="Center and fit graph">Fit</button>
-                <button type="button" id="graph-layout" class="btn ghost xs" title="Auto-arrange layout">Layout</button>
-                <button type="button" id="graph-clear" class="btn ghost xs" title="Clear canvas">Clear</button>
+                <button type="button" id="graph-zoom-in" class="btn ghost xs" data-tip="Zoom in">+</button>
+                <button type="button" id="graph-fit" class="btn ghost xs" data-tip="Center &amp; fit all nodes">Fit</button>
+                <button type="button" id="graph-layout" class="btn ghost xs" data-tip="Auto-arrange columns">Layout</button>
+                <button type="button" id="graph-clear" class="btn ghost xs" data-tip="Clear graph">Clear</button>
               </div>
             </div>
 
             <form id="graph-expand-form" class="graph-toolbar" style="border-top:1px solid var(--line);border-bottom:0">
-              <input name="address" required spellcheck="false" placeholder="Address to trace onto canvas (Solana or 0x)…" style="flex:1;min-width:170px;height:30px;padding:4px 9px">
-              <select name="chain" style="width:auto;height:30px;padding:4px 8px"><option value="solana">SOL</option><option value="ethereum">ETH</option><option value="arbitrum">ARB</option><option value="base">BASE</option></select>
-              <select name="direction" style="width:auto;height:30px;padding:4px 8px"><option value="out">Outflows</option><option value="in">Inflows</option><option value="both">Both</option></select>
-              <select name="max_hops" style="width:auto;height:30px;padding:4px 8px"><option value="1">1 hop</option><option value="2" selected>2 hops</option><option value="3">3 hops</option></select>
-              <input name="min_amount" type="number" step="any" min="0" value="1" title="Minimum amount" style="width:66px;height:30px;padding:4px 7px">
+              <input name="address" required spellcheck="false" placeholder="Address to trace onto canvas (Solana or 0x)…" style="flex:1;min-width:170px">
+              <select name="chain"><option value="solana">SOL</option><option value="ethereum">ETH</option><option value="arbitrum">ARB</option><option value="base">BASE</option></select>
+              <select name="direction"><option value="out">Outflows</option><option value="in">Inflows</option><option value="both">Both</option></select>
+              <select name="max_hops"><option value="1">1 hop</option><option value="2" selected>2 hops</option><option value="3">3 hops</option></select>
+              <input name="min_amount" type="number" step="any" min="0" value="1" data-tip="Min amount" style="width:66px">
               <button type="submit" class="btn primary xs">Trace</button>
             </form>
             <p id="graph-status" class="status-line" role="status" hidden></p>
@@ -762,6 +770,19 @@
         <span>Finalized Mainnet RPC · Lean 4.36.0 Formal Proofs · Local SQLite Provenance</span>
       </footer>
     </main>
+  </div>
+
+  <div id="usecases-drawer" class="drawer-backdrop" hidden>
+    <div class="usecase-modal" role="dialog" aria-modal="true" aria-labelledby="usecases-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="usecases-title">Forensic Workflows &amp; Capabilities</h2>
+          <p>Select any investigative workflow to jump directly to its active schema and tools.</p>
+        </div>
+        <button type="button" id="close-usecases-btn" class="btn ghost xs">Close</button>
+      </div>
+      <div id="usecases-grid" class="usecase-grid"></div>
+    </div>
   </div>
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>

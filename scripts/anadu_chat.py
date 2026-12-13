@@ -468,49 +468,115 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
     }
 
 
-def investigate(question, seed=None, *, reader=None, verifier=None, deep=False):
+GREETING_RE = re.compile(
+    r"^\s*(?:hi+|hey+|hello+|yo+|gm|good\s+(?:morning|afternoon|evening)|sup|howdy|what'?s\s+up|who\s+are\s+you|help|what\s+can\s+you\s+do)[\s!?.]*$",
+    re.IGNORECASE,
+)
+
+
+def _conversational_reply(question, seed, model_name):
+    """Handle natural greetings and orientation prompts warmly instead of throwing a rigid seed error."""
+    q = (question or "").strip()
+    if GREETING_RE.fullmatch(q):
+        reply = (
+            "Hey — I'm Anadu, your autonomous Solana & cross-chain investigator.\n\n"
+            "Drop any starting lead and tell me what you want to uncover:\n"
+            "- A Solana wallet, program ID, PDA, or transaction signature\n"
+            "- An ENS (`.eth`) or Solana Name Service (`.sol`) domain\n"
+            "- An Ethereum, Arbitrum, Base, Bitcoin, or Tron address/tx\n"
+            "- A public URL, domain, IP, or Discord ID\n\n"
+            "I'll run live reads step-by-step, verify calculations in Lean 4, plot the flow graph on the right, "
+            "and write a full numbered forensic report when you're ready. Where are we starting?"
+        )
+    else:
+        reply = (
+            f"I'm ready to investigate \"{q}\" — give me a concrete starting identifier (a Solana or 0x wallet, "
+            "`.sol` / `.eth` name, transaction signature, program address, or URL) and I'll trace it live and map it onto the canvas. "
+            "You can also steer me mid-investigation at any time."
+        )
+    return {
+        "mode": "conversational",
+        "model": model_name,
+        "deep": False,
+        "question": q,
+        "seed": seed,
+        "status": "answered",
+        "answer": reply,
+        "evidence": [],
+        "observations": [],
+        "proofs": [],
+        "assembled_case": None,
+    }
+
+
+def investigate(question, seed=None, *, reader=None, verifier=None, deep=False, on_event=None):
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Enter a question for Anadu.")
-    resolved_seed = extract_seed(question, seed)
-    # Pre-resolve .eth / .sol naming services into resolved addresses so the LLM seed immediately carries both name & address
+    emit = on_event or (lambda _ev: None)
+    q = question.strip()
+    resolved_seed = extract_seed(q, seed)
+
+    # Pre-resolve .eth / .sol naming services into resolved addresses with live streaming events!
     if resolved_seed.get("ens_domain") and not resolved_seed.get("evm_address") and reader is None:
+        emit({"type": "tool_start", "step": 0, "tool": "identity", "key": resolved_seed["ens_domain"],
+              "message": f"Resolving ENS name {resolved_seed['ens_domain']}…"})
         try:
             ens_info = resolve_identity(resolved_seed["ens_domain"], kind="ens")
             if ens_info.get("ethereum_address"):
                 resolved_seed["evm_address"] = ens_info["ethereum_address"]
+                emit({"type": "thinking", "step": 0,
+                      "message": f"Resolved {resolved_seed['ens_domain']} → {ens_info['ethereum_address'][:10]}…"})
         except Exception:
             pass
     if resolved_seed.get("sns_domain") and not resolved_seed.get("address") and reader is None:
+        emit({"type": "tool_start", "step": 0, "tool": "identity", "key": resolved_seed["sns_domain"],
+              "message": f"Resolving on-chain SNS {resolved_seed['sns_domain']}…"})
         try:
             sns_info = resolve_identity(resolved_seed["sns_domain"], kind="sns")
             if sns_info.get("solana_owner"):
                 resolved_seed["address"] = sns_info["solana_owner"]
+                emit({"type": "thinking", "step": 0,
+                      "message": f"Resolved {resolved_seed['sns_domain']} → {sns_info['solana_owner'][:10]}…"})
         except Exception:
             pass
 
     api_url = (os.environ.get("ANADU_API_URL") or "").strip()
-    if api_url and resolved_seed:
-        model_name = os.environ.get("ANADU_MODEL") or "anadu-qwen4"
+    model_name = os.environ.get("ANADU_MODEL") or "anadu-round8"
+
+    # Natural conversational handling when no concrete on-chain/web seed is present yet
+    if not resolved_seed:
+        return _conversational_reply(q, resolved_seed, model_name if api_url else "Anadu")
+
+    def _wrapped_event(ev):
+        # Enrich tool_done events with incremental live assembled_case so the UI graph grows step-by-step!
+        if ev.get("type") == "tool_done" and ev.get("observations"):
+            ev = {**ev, "assembled_case": assemble_graph_from_observations(q, resolved_seed, ev["observations"])}
+            ev.pop("observations", None)
+        emit(ev)
+
+    if api_url:
         gen = remote_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
         result = study(
-            question.strip(), resolved_seed, gen, reader=reader, verifier=verifier,
+            q, resolved_seed, gen, reader=reader, verifier=verifier,
             max_reads=16 if deep else 8, max_proofs=4 if deep else 3, deep=bool(deep),
+            on_event=_wrapped_event,
         )
         proofs = [row["proof"] for row in result["observations"] if "proof" in row]
-        assembled = assemble_graph_from_observations(question.strip(), resolved_seed, result["observations"])
+        assembled = assemble_graph_from_observations(q, resolved_seed, result["observations"])
         return {
             "mode": "remote_model",
             "model": model_name,
             "deep": bool(deep),
-            "question": question.strip(),
+            "question": q,
             "seed": resolved_seed,
             "status": result["status"],
-            "answer": result["answer"] or "Anadu reached its read limit without returning a grounded answer.",
+            "answer": result["answer"] or "Anadu reached its step budget before finalizing — review the live trace pills below or steer with a follow-up.",
             "evidence": result["evidence"],
             "observations": result["observations"],
             "proofs": proofs,
             "assembled_case": assembled,
         }
+    emit({"type": "thinking", "step": 1, "message": "Running live on-chain reads and Lean 4 checks…"})
     if deep:
-        return deep_deterministic_investigate(question.strip(), resolved_seed, reader=reader, verifier=verifier)
-    return deterministic_investigate(question.strip(), resolved_seed, reader=reader, verifier=verifier)
+        return deep_deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)
+    return deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)
