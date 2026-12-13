@@ -1,105 +1,89 @@
-# Casebook Technical Architecture
+# Casebook technical architecture
 
-This document describes the system architecture, backend modules, HTTP/SSE API surface, formal verification pipeline, inference serving contract, and local storage schema for **Solana Casebook**.
-
----
-
-## 1. System Overview
+## System overview
 
 ```mermaid
 flowchart LR
-  UI["Web Terminal (web/)<br/>Investigate · Inspect · Workspace"]
-  API["Local Python Server (scripts/serve.py)<br/>REST + Server-Sent Events (SSE)"]
-  ANADU["Anadu Orchestrator<br/>anadu_chat.py · anadu_study.py"]
-  LLM["OpenAI-Compatible LLM Backend<br/>Qwen4-35B-A3B + Round 8 LoRA (llama.cpp CUDA)"]
-  ENG["Native Forensic Engines<br/>Solana · EVM/BTC/Tron · Bridges · Graph<br/>Clustering · Scorecard · PnL · SQL · OSINT"]
-  LEAN["Lean 4 Formal Verifier<br/>proofs/Casebook.lean (v4.36.0)"]
-  DB["Local SQLite Provenance<br/>~/.casebook/{cases,wallets,programs,monitors}.sqlite3"]
+  UI["Web terminal (web/)<br/>Investigate, Inspect, Workspace"]
+  API["Local Python server (scripts/serve.py)<br/>REST and SSE"]
+  ANADU["Anadu runner<br/>anadu_chat.py, anadu_study.py"]
+  LLM["OpenAI-compatible model endpoint<br/>Qwen4-35B-A3B + LoRA (llama.cpp CUDA)"]
+  ENG["Forensic engines<br/>Solana, EVM/BTC/Tron, Bridges, Graph<br/>Clustering, Scorecard, PnL, SQL, OSINT"]
+  LEAN["Lean 4 verifier<br/>proofs/Casebook.lean (v4.36.0)"]
+  DB["Local SQLite stores<br/>~/.casebook/{cases,wallets,programs,monitors}.sqlite3"]
 
-  UI <-->|"JSON / SSE Stream"| API
+  UI <-->|"JSON / SSE"| API
   API --> ANADU
   API --> ENG
-  ANADU <-->|"Streaming thoughts + JSON tool calls"| LLM
+  ANADU <-->|"Streamed thoughts and JSON tool calls"| LLM
   ANADU --> ENG
   ANADU --> LEAN
   ENG --> LEAN
   ENG <--> DB
 ```
 
-Casebook separates **evidence acquisition**, **mathematical verification**, **AI reasoning**, and **local storage**:
-- Every on-chain claim is backed by live RPC / explorer receipts and hashed (`SHA-256`) into the active case's Evidence Locker.
-- Numerical conservation, multi-tx exploit sums, cost-basis totals, and slot chronology checks are delegated to **Lean 4** (`proofs/Casebook.lean`) rather than floating-point LLM arithmetic.
-- If a remote LLM inference endpoint is unconfigured, paused, or unreachable, Anadu fails over cleanly to Casebook's deterministic multi-hop forensic engine (`deep_deterministic_investigate`) so investigations never stall.
+Casebook separates data collection, formal math checks, model reasoning, and local persistence:
 
----
+- Live RPC and explorer observations are hashed with SHA-256 and stored in the active case's evidence locker.
+- Balance conservation, exploit net-flow sums, cost-basis totals, and slot order checks run in Lean 4 (`proofs/Casebook.lean`) instead of relying on language-model arithmetic.
+- If `ANADU_API_URL` is unset, paused, or unreachable, Anadu falls back to `deep_deterministic_investigate` so live on-chain tracing and graph building still complete.
 
-## 2. Backend Module Map (`scripts/`)
+## Backend modules (`scripts/`)
 
-| Module | Responsibility |
+| Module | Role |
 | --- | --- |
-| `serve.py` | Multi-threaded localhost HTTP server (`ThreadingHTTPServer`), static asset host (`web/`), auto-loads gitignored `.env`, pre-warms Live Network Pulse on boot, enforces localhost `Host` header guard, serves REST & SSE routes. |
-| `anadu_study.py` | Unified `converse()` (natural language + autonomous tool-calling) and `study()` (structured benchmark) loops, 20-tool registry (`read_tool`), Lean 4 `verify_live_claim`, embedded JSON tool extraction (`parse_decision`), and truncated-tool-JSON synthesis guard. |
-| `anadu_chat.py` | Seed extraction (Solana base58, EVM `0x`, Bitcoin, Tron, `.sol` SNS, `.eth` ENS, URLs, Discord Snowflakes), pre-resolution of `.eth`/`.sol` naming services, SSE streaming remote generator (`/v1/chat/stream` with `/v1/chat/completions` fallback), and multi-phase deterministic failover. |
-| `report_gen.py` | Publication-grade numbered forensic thread (`1/ … 2/ …`) and Markdown dossier generator with SHA-256 receipt appendix and Lean 4 proof badges. |
-| `evidence.py` | Finalized Solana JSON-RPC client (`CASEBOOK_SOLANA_RPC` with automatic `401/403` failover to public mainnet RPC), base58 key validation, instruction/transfer parsing, and bounded backward SOL funding tracer. |
-| `solana_trace.py` | Full Solana outer + nested CPI execution tree reconstruction, Address Lookup Table (ALT) resolution, deployment-slot-aware Anchor IDL decoding, and Lean 4 native lamport reconciliation. |
-| `programs.py` & `solana_accounts.py` | Solana executable deployment inspection, upgrade authority & executable SHA-256 tracking (`~/.casebook/programs.sqlite3`), upgrade diffs, verified-build source matching, and raw Anchor PDA / Token-2022 / stake / ALT account decoding. |
-| `multichain.py` | Multi-chain inspector for Ethereum, Arbitrum, Base, Bitcoin, and Tron. Performs RPC-first EVM tx decoding (ERC-20/721 `Transfer`, `Approval` / unlimited approval, `ApprovalForAll`, WETH wraps, 4-byte calldata selectors, on-chain `symbol()`/`decimals()`, gas fees, UTC block time, USD estimates), Etherscan V2 / Blockscout / `eth_getLogs` history, and canonical-contract + Unicode homoglyph spoof-token filtering. |
-| `bridge_agg.py` & `cctp.py` | 5-protocol cross-chain bridge aggregator (Circle CCTP V2, Relay Depository Anchor `deposit_native`, Mayan Swift / Wormhole, deBridge DLN, Socket V3) plus EVM destination receipt verification. |
-| `graph_engine.py` | Directional node expansion (`expand_node_graph`), chronological multi-hop BFS `auto_trace` across Solana and EVM (including ERC-20 token drains with noise/spoof/Jito-tip filtering), `assemble_graph_from_observations`, node flow markers, Mermaid flowchart export, and JSON Canvas v1.0 export. |
-| `clustering.py` | Weighted graph clustering across Solana wallets & programs (upgrade authority = cryptographic proof; shared SOL funder & fee payer = behavioral leads; known bridge/router exclusion). |
-| `exploit_scorecard.py` | Multi-transaction (1–15 signatures) Solana exploit net-flow aggregator separating pool burns, attacker extraction, flash-loan lenders, and MEV tips with Lean 4 sum verification per mint. |
-| `portfolio.py` & `pnl_engine.py` | Finalized SOL/SPL/Token-2022 valuation with cascading CoinGecko Pro → Demo → Public → GeckoTerminal → DexScreener pricing, plus FIFO/LIFO/Average-Cost realized & unrealized PnL with Lean 4 cent check. |
-| `impersonator.py` | Read-only SPL/Token-2022 delegate, external close-authority, and frozen-account auditor plus non-broadcast Solana transaction simulation. |
-| `wallet.py`, `wallet_archive.py`, `wallet_feed.py` | Paginated finalized mentions, Kamino position snapshots, resumable SQLite token-account-aware indexer (`~/.casebook/wallets.sqlite3`), and classified multi-wallet feed (swap/bridge/defi/transfer/deploy/memo). |
-| `network_pulse.py` | Concurrent stale-while-revalidate live telemetry for Solana mainnet (slot, epoch, TPS, finalized block txs), Ethereum mainnet (block, base fee, gas %, txs), and live SOL/ETH/BTC prices. |
-| `sql_studio.py` | Read-only SQLite query engine (`SELECT` / `WITH` only, keyword & pragma blocked, `PRAGMA query_only = ON`) across indexed transfers, events, market fills, programs, and saved cases. |
-| `monitor.py` & `cases.py` | Persistent SQLite cases, SHA-256 evidence lockers, private labels, watchlists (`~/.casebook/cases.sqlite3`), and background multi-chain breakout/upgrade monitor daemon (`~/.casebook/monitors.sqlite3`) with optional HTTPS webhooks. |
-| `native_osint.py`, `web_archive.py`, `osint_hub.py` | Keyless on-chain `.sol` SNS PDA resolver, `.eth` ENS resolver, GitHub profile lookup, Discord Snowflake decoder, RDAP/DoH/ASN network telemetry, Wayback CDX history, and local SHA-256 webpage snapshotter. |
-| `verification.py` & `workflow.py` | Lean 4 subprocess bridge (`proofs/Casebook.lean`) and LangGraph market replay ranking & verification workflow. |
+| `serve.py` | Multi-threaded localhost HTTP server (`ThreadingHTTPServer`). Serves static files from `web/`, loads local `.env`, pre-warms live network pulse on startup, validates the `Host` header, and exposes REST and SSE endpoints. |
+| `anadu_study.py` | Runs `converse()` (natural chat and autonomous tool calling) and `study()` (structured benchmark loop). Houses the 20-tool registry (`read_tool`), Lean 4 `verify_live_claim`, embedded JSON tool extraction (`parse_decision`), and a synthesis pass if a tool call truncates. |
+| `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, and executes deterministic failover when needed. |
+| `report_gen.py` | Formats completed investigations, observations, and Lean 4 proofs into numbered threads (`1/ ... 2/ ...`) and Markdown reports with a SHA-256 receipt appendix. |
+| `evidence.py` | Finalized Solana JSON-RPC client (`CASEBOOK_SOLANA_RPC` with HTTP 401/403 failover to public mainnet RPC), base58 key validation, transfer parsing, and bounded backward SOL funding paths. |
+| `solana_trace.py` | Reconstructs outer and inner CPI trees, resolves address lookup tables, decodes Anchor IDLs against historical deployment slots, and calls Lean 4 for native lamport reconciliation. |
+| `programs.py`, `solana_accounts.py` | Reads Solana deployment slots, upgrade authorities, executable SHA-256 hashes, upgrade diffs (`~/.casebook/programs.sqlite3`), verified source commits, raw Anchor PDA accounts, Token-2022 extensions, stake accounts, and lookup tables. |
+| `multichain.py` | Inspects Ethereum, Arbitrum, Base, Bitcoin, and Tron. Decodes EVM transactions directly over JSON-RPC (ERC-20 and ERC-721 `Transfer`, `Approval`, `ApprovalForAll`, WETH wraps, 4-byte selectors, `symbol()` and `decimals()`, gas fees, timestamps, USD estimates), queries Etherscan V2, Blockscout, or `eth_getLogs` for address history, and flags Unicode homoglyphs and non-canonical spoof token contracts. |
+| `bridge_agg.py`, `cctp.py` | Aggregates bridge tracking across Circle CCTP V2, Relay Depository (`deposit_native` Anchor decoding), Mayan Swift and Wormhole, deBridge DLN, and Socket V3, with EVM destination receipt checks. |
+| `graph_engine.py` | Runs directional expansion (`expand_node_graph`), chronological multi-hop BFS (`auto_trace`) across Solana and EVM (including ERC-20 drains while filtering Jito tips, vanity dust, and spoof tokens), live graph assembly from Anadu observations, node markers, Mermaid export, and JSON Canvas v1.0 export. |
+| `clustering.py` | Clusters Solana wallets and programs by shared upgrade authority, shared SOL funder, and shared fee payer while excluding known public bridge and router infrastructure. |
+| `exploit_scorecard.py` | Aggregates 1 to 15 finalized Solana signatures to separate pool burns, attacker extraction, flash-loan lenders, and validator tips with Lean 4 per-mint checks. |
+| `portfolio.py`, `pnl_engine.py` | Values SOL, SPL, and Token-2022 balances via CoinGecko Pro, Demo, Public, GeckoTerminal, or DexScreener fallback, and computes FIFO, LIFO, and average-cost PnL with Lean 4 cent reconciliation. |
+| `impersonator.py` | Scans SPL and Token-2022 accounts for active delegates, external close authorities, and frozen states, and runs non-broadcast Solana transaction simulation. |
+| `wallet.py`, `wallet_archive.py`, `wallet_feed.py` | Paginates finalized mentions, reads Kamino snapshots, maintains a resumable SQLite token-account archive (`~/.casebook/wallets.sqlite3`), and classifies multi-wallet activity. |
+| `network_pulse.py` | Fetches live Solana and Ethereum blocks plus SOL, ETH, and BTC prices in parallel with stale-while-revalidate caching. |
+| `sql_studio.py` | Executes `SELECT` and `WITH` SQL queries against local SQLite tables with `PRAGMA query_only = ON` and blocked mutating keywords. |
+| `monitor.py`, `cases.py` | Stores cases, evidence lockers, private labels, watchlists (`~/.casebook/cases.sqlite3`), and runs a background multi-chain breakout and program-upgrade watcher (`~/.casebook/monitors.sqlite3`) with optional HTTPS webhooks. |
+| `native_osint.py`, `web_archive.py`, `osint_hub.py` | Resolves on-chain `.sol` SNS PDAs, `.eth` ENS names, GitHub profiles, Discord Snowflake timestamps, RDAP, DoH, and ASN telemetry, Wayback CDX history, and local SHA-256 webpage snapshots. |
+| `verification.py`, `workflow.py` | Subprocess bridge to Lean 4 (`proofs/Casebook.lean`) and LangGraph market replay candidate ranking. |
 
----
+## HTTP and SSE API
 
-## 3. HTTP & SSE API Surface (`scripts/serve.py`)
+### Agent and report endpoints
 
-### Streaming & Agent Endpoints
-- `POST /api/anadu-stream` — Primary SSE endpoint (`text/event-stream`). Streams `thinking`, `thought` (real-time `<think>` deltas), `answer_delta`, `tool_start`, `tool_done` (carrying live incremental `assembled_case`), `proof` (Lean 4 verdicts), `tool_error`, and `done` events.
-- `POST /api/anadu-chat` — Non-streaming JSON equivalent of `/api/anadu-stream`.
-- `POST /api/anadu-report` — Converts any Anadu investigation + observations + Lean 4 proofs into a numbered forensic thread (`1/ … 2/ …`) and Markdown dossier.
+- `POST /api/anadu-stream` returns `text/event-stream` events: `thinking`, `thought` (streamed `<think>` deltas), `answer_delta`, `tool_start`, `tool_done` (with incremental `assembled_case`), `proof`, `tool_error`, and `done`.
+- `POST /api/anadu-chat` returns the same final payload as a single JSON response.
+- `POST /api/anadu-report` converts an investigation result into numbered sections and a Markdown dossier.
 
-### Explorer, Tracing & Analytics Endpoints
-- `GET /api/status` — Engine status (`lean_available`, `coingecko_mode`, `custom_rpc`, `anadu`).
-- `GET /api/network/pulse` — Pre-warmed live Solana & Ethereum blocks + SOL/ETH/BTC USD prices (`?refresh=1` forces live fetch).
-- `GET /api/multichain?q=...&chain=...` — Auto-detecting EVM/Bitcoin/Tron/Solana address & transaction forensics.
-- `GET /api/trace?signature=...&program=...` — Full Solana CPI execution tree + Lean 4 lamport proof.
-- `GET /api/program?program=...` & `GET /api/account?address=...` — Program audit, upgrade diffs, IDL, and Anchor PDA / Token-2022 state decoding.
-- `GET /api/wallet-history`, `/api/portfolio`, `/api/address-archive`, `/api/positions`, `/api/funding`, `/api/funding-timing`, `/api/attribution`, `/api/launch`, `/api/bridge`, `/api/bridge-agg`, `/api/pnl`, `/api/pnl.csv`, `/api/impersonator`, `/api/wallet-feed`.
-- `POST /api/graph/auto-trace`, `/api/graph/expand`, `/api/graph/export` (`canvas` or `mermaid`).
-- `POST /api/cluster`, `/api/exploit-scorecard`, `/api/simulate`.
-- `GET/POST /api/sql/presets`, `/api/sql/run`.
-- `GET/POST/DELETE /api/cases`, `/api/cases/<id>`, `/api/cases/<id>/pin`, `/api/labels`, `/api/watchlists`, `/api/monitors`, `/api/monitors/alerts`, `/api/monitors/poll`, `/api/monitors/daemon`.
-- `GET/POST /api/native-osint/identity`, `/api/native-osint/net`, `/api/native-osint/snapshot`, `/api/native-osint/snapshots`, `/api/web-archive`, `/api/osint/*`.
+### Explorer, analysis, and storage endpoints
 
----
+- `GET /api/status`, `GET /api/network/pulse` (`?refresh=1` forces a fresh RPC read).
+- `GET /api/multichain`, `GET /api/trace`, `GET /api/program`, `GET /api/account`, `GET /api/wallet-history`, `GET /api/portfolio`, `GET /api/address-archive`, `GET /api/positions`, `GET /api/funding`, `GET /api/funding-timing`, `GET /api/attribution`, `GET /api/launch`, `GET /api/bridge`, `GET /api/bridge-agg`, `GET /api/pnl`, `GET /api/pnl.csv`, `GET /api/impersonator`, `GET /api/wallet-feed`.
+- `POST /api/graph/auto-trace`, `POST /api/graph/expand`, `POST /api/graph/export` (`canvas` or `mermaid`).
+- `POST /api/cluster`, `POST /api/exploit-scorecard`, `POST /api/simulate`.
+- `GET /api/sql/presets`, `POST /api/sql/run`.
+- `GET / POST / DELETE` on `/api/cases`, `/api/cases/<id>`, `/api/cases/<id>/pin`, `/api/labels`, `/api/watchlists`, `/api/monitors`, `/api/monitors/alerts`, `/api/monitors/poll`, `/api/monitors/daemon`.
+- `GET /api/native-osint/identity`, `GET /api/native-osint/net`, `GET / POST /api/native-osint/snapshot(s)`, `GET /api/web-archive`, `GET / POST /api/osint/*`.
 
-## 4. Inference & LoRA Serving Architecture
+## Inference and LoRA serving
 
-Anadu's fine-tuned weights are stored as a verified rank-16 PEFT LoRA adapter (`adapter_model.safetensors`, SHA-256 `4e0fe3d0…`) targeting both GatedDeltaNet linear-attention layers (`in_proj_qkv`, `in_proj_z`, `out_proj`) and sparse attention layers (`q_proj`, `k_proj`, `v_proj`, `o_proj`) of `Qwen4-35B-A3B`.
+Anadu's fine-tuned weights are saved as a rank-16 PEFT LoRA adapter (`adapter_model.safetensors`, SHA-256 `4e0fe3d0...`) targeting GatedDeltaNet linear-attention layers (`in_proj_qkv`, `in_proj_z`, `out_proj`) and sparse attention layers (`q_proj`, `k_proj`, `v_proj`, `o_proj`) of `Qwen4-35B-A3B`.
 
-For production-speed inference via `llama.cpp` (`llama-server` on CUDA):
-1. In the `qwen4exp` GGUF layout, `in_proj_qkv` (`8192 × 2048`) and `in_proj_z` (`4096 × 2048`) are stored as a single merged weight `blk.{bid}.attn_qkv_gate.weight` (`12288 × 2048`).
-2. The serving loader converts the verified safetensors adapter once via an **exact block-diagonal rank-32 LoRA fusion** (`A_fused = [A_qkv; A_z]`, `B_fused = 2.0 * block_diag(B_qkv, B_z)` to preserve effective `alpha / rank = 1.0` scaling identically) and maps all remaining layers 1-to-1 with strict tensor-shape verification.
-3. `llama-server` runs with `--flash-attn on --reasoning-format deepseek --reasoning-budget 280 -c 16384`, separating streamed `reasoning_content` (`thought` SSE events) from final `content` / tool JSON (`~48 tok/s`, `1.5s` warm TTFT on a single NVIDIA L4 24 GB GPU).
+When serving via CUDA `llama-server` (`llama.cpp`):
 
----
+1. The `qwen4exp` GGUF checkpoint merges `in_proj_qkv` (`8192 x 2048`) and `in_proj_z` (`4096 x 2048`) into `blk.{bid}.attn_qkv_gate.weight` (`12288 x 2048`).
+2. At adapter conversion time, those two rank-16 LoRAs are combined into an exact block-diagonal rank-32 LoRA (`A_fused = [A_qkv; A_z]`, `B_fused = 2.0 * block_diag(B_qkv, B_z)` so `alpha / rank = 16 / 32 * 2.0 = 1.0` matches the original scaling). All other layers map 1-to-1 with shape verification.
+3. `llama-server` runs with `--flash-attn on --reasoning-format deepseek --reasoning-budget 280 -c 16384`, separating `reasoning_content` from final `content` or JSON tool calls (~48 tokens/sec and ~1.5s warm TTFT on one NVIDIA L4 24 GB GPU).
 
-## 5. Security & Local Storage Model
+## Security and local storage
 
-- **Localhost binding & Host verification:** `scripts/serve.py` binds strictly to `127.0.0.1` and rejects requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`.
-- **SQL query isolation:** `scripts/sql_studio.py` validates AST/statement prefixes (`SELECT` / `WITH` only), blocks mutating keywords and `ATTACH`/`PRAGMA`, and enforces SQLite `PRAGMA query_only = ON`.
-- **Credential hygiene:** Local secrets live strictly in `.env` (gitignored). A repository pre-commit audit checks staged files against accidental credential patterns before every commit.
-- **Persistent databases (`~/.casebook/`):**
-  - `cases.sqlite3` — saved investigation graphs, evidence lockers, private labels, watchlists, webpage snapshots, OSINT notes.
-  - `wallets.sqlite3` — resumable Solana signature & token-account transfer archive.
-  - `programs.sqlite3` — observed Solana program deployment slots, hashes, and upgrade history.
-  - `monitors.sqlite3` — active Solana/EVM monitors and deduplicated alert log.
+- `scripts/serve.py` binds to `127.0.0.1` and rejects requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`.
+- `scripts/sql_studio.py` permits only `SELECT` and `WITH` statements, rejects mutating SQL keywords and `ATTACH`/`PRAGMA`, and opens SQLite with `PRAGMA query_only = ON`.
+- Local keys live in `.env` (gitignored). A repository pre-commit check scans staged paths before every commit.
+- Local SQLite databases live under `~/.casebook/`: `cases.sqlite3` (cases, evidence lockers, labels, watchlists, snapshots, OSINT notes), `wallets.sqlite3` (resumable Solana transfer archive), `programs.sqlite3` (program deployment observations and upgrade diffs), and `monitors.sqlite3` (breakout monitors and alert log).

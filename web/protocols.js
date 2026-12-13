@@ -1037,13 +1037,6 @@
     }
   }
 
-  el("anadu-chat-input")?.addEventListener("keydown", ev => {
-    if (ev.key === "Enter" && !ev.shiftKey) {
-      ev.preventDefault();
-      el("anadu-chat-form")?.requestSubmit();
-    }
-  });
-
   el("anadu-chat-form").addEventListener("submit", e => {
     e.preventDefault();
     const box = el("anadu-chat-input");
