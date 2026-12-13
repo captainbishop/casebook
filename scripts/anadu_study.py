@@ -163,7 +163,7 @@ def read_tool(request, profiles, traces):
                 "poisoning_alerts": (res.get("poisoning_alerts") or [])[:6],
                 "tokens": (res.get("tokens") or [])[:5],
                 "erc20_transfers": [
-                    {k: tr.get(k) for k in ("hash", "block", "from", "to", "token", "amount") if tr.get(k) is not None}
+                    {k: tr.get(k) for k in ("hash", "block", "from", "to", "token", "token_address", "amount", "spoofed_token") if tr.get(k) is not None}
                     for tr in (res.get("erc20_transfers") or [])[:10]
                 ],
                 "transactions": [

@@ -306,8 +306,40 @@ def flag_evm_poisoning(target_address, tx_rows):
     return flagged
 
 
+# Canonical contract addresses per chain for high-value tokens (any OTHER contract claiming these symbols is flagged as spoof/poisoning!)
+CANONICAL_SYMBOL_CONTRACTS = {
+    ("ethereum", "WBTC"): {"0x2260fac5e5542a773aa44fbcfedf7c193bc2c599"},
+    ("ethereum", "WETH"): {"0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"},
+    ("ethereum", "USDC"): {"0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"},
+    ("ethereum", "USDT"): {"0xdac17f958d2ee523a2206206994597c13d831ec7"},
+    ("ethereum", "DAI"): {"0x6b175474e89094c44da98b954eedeac495271d0f"},
+    ("ethereum", "STETH"): {"0xae7ab96520de3a18e5e111b5eaab095312d7fe84"},
+    ("ethereum", "WSTETH"): {"0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"},
+    ("ethereum", "CBBTC"): {"0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"},
+    ("arbitrum", "USDC"): {"0xaf88d065e77c8cc2239327c5edb3a432268e5831", "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8"},
+    ("arbitrum", "USDT"): {"0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9"},
+    ("arbitrum", "WETH"): {"0x82af49447d8a07e3bd95bd0d56f35241523fbab1"},
+    ("arbitrum", "WBTC"): {"0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f"},
+    ("base", "USDC"): {"0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca"},
+    ("base", "WETH"): {"0x4200000000000000000000000000000000000006"},
+    ("base", "CBBTC"): {"0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"},
+}
+
+
+def _is_spoofed_evm_token(chain, symbol, contract_address):
+    sym = str(symbol or "").strip()
+    if not sym:
+        return False
+    if not sym.isascii():
+        return True
+    canon = CANONICAL_SYMBOL_CONTRACTS.get((chain, sym.upper()))
+    if canon and contract_address and contract_address.lower() not in canon:
+        return True
+    return False
+
+
 def fetch_evm_erc20_transfers(address, chain="ethereum", *, limit=20, rpc_fn=None, fetch_fn=None):
-    """Fetch decoded ERC-20 transfers for an EVM address via Etherscan V2 or direct RPC eth_getLogs."""
+    """Fetch decoded ERC-20 transfers for an EVM address via Etherscan V2, Blockscout, or direct RPC."""
     if chain not in EVM_CHAINS or not EVM_ADDR_RE.fullmatch(address):
         return []
     cfg = EVM_CHAINS[chain]
@@ -325,18 +357,21 @@ def fetch_evm_erc20_transfers(address, chain="ethereum", *, limit=20, rpc_fn=Non
                 dec = int(it.get("tokenDecimal") or 0) if str(it.get("tokenDecimal") or "").isdigit() else 18
                 raw_s = str(it.get("value") or "0")
                 human = round(int(raw_s) / (10 ** dec), min(dec, 8)) if raw_s.isdigit() and dec <= 18 else 0.0
+                sym = it.get("tokenSymbol") or "ERC20"
+                tok_addr = it.get("contractAddress") or ""
                 out.append({
                     "hash": it.get("hash"),
                     "block": int(it.get("blockNumber") or 0),
                     "timestamp": datetime.fromtimestamp(int(it.get("timeStamp") or 0), tz=timezone.utc).isoformat() if it.get("timeStamp") else None,
                     "from": it.get("from"),
                     "to": it.get("to"),
-                    "token": it.get("tokenSymbol") or "ERC20",
+                    "token": sym,
                     "token_name": it.get("tokenName"),
-                    "token_address": it.get("contractAddress"),
+                    "token_address": tok_addr,
                     "decimals": dec,
                     "amount_atomic": raw_s,
                     "amount": human,
+                    "spoofed_token": _is_spoofed_evm_token(chain, sym, tok_addr),
                     "source": cfg["explorer_tx"] + str(it.get("hash") or ""),
                 })
             if out:
@@ -344,7 +379,7 @@ def fetch_evm_erc20_transfers(address, chain="ethereum", *, limit=20, rpc_fn=Non
         except Exception:
             pass
 
-    # 2. Blockscout v2 /token-transfers (keyless, fast 4.5s timeout, flags Unicode homoglyph spoof tokens!)
+    # 2. Blockscout v2 /token-transfers (keyless, fast 4.5s timeout, flags Unicode & fake-contract spoof tokens!)
     try:
         bs_url = f"{cfg['blockscout']}/addresses/{address}/token-transfers"
         bs_resp = fetch_fn(bs_url) if fetch_fn else _get_json(bs_url, timeout=4.5)
@@ -358,8 +393,6 @@ def fetch_evm_erc20_transfers(address, chain="ethereum", *, limit=20, rpc_fn=Non
             dec = int(tot.get("decimals") or tk.get("decimals") or 0) if str(tot.get("decimals") or tk.get("decimals") or "").isdigit() else 18
             raw_s = str(tot.get("value") or "0")
             human = round(int(raw_s) / (10 ** dec), min(dec, 8)) if raw_s.isdigit() and dec <= 18 else 0.0
-            # Detect Unicode homoglyph spoofed tokens (e.g. "ẆBTC" mimicking "WBTC")!
-            spoofed_token = not sym.isascii()
             frm = (it.get("from") or {}).get("hash")
             dst = (it.get("to") or {}).get("hash")
             txh = it.get("transaction_hash") or ""
@@ -375,7 +408,7 @@ def fetch_evm_erc20_transfers(address, chain="ethereum", *, limit=20, rpc_fn=Non
                 "decimals": dec,
                 "amount_atomic": raw_s,
                 "amount": human,
-                "spoofed_token": spoofed_token,
+                "spoofed_token": _is_spoofed_evm_token(chain, sym, tok_addr),
                 "source": cfg["explorer_tx"] + txh,
             })
         if out:
@@ -454,39 +487,63 @@ def inspect_evm_address(address, chain="ethereum", *, rpc_fn=None, fetch_fn=None
     is_contract = bool(code_hex and code_hex not in ("0x", "0x0"))
 
     txs, tokens, contract_name, explorer_note = [], [], None, None
-    bs_ok = True
-    try:
-        info = fetch(f"{cfg['blockscout']}/addresses/{address}") if fetch_fn else _get_json(f"{cfg['blockscout']}/addresses/{address}", timeout=3.5)
-        if isinstance(info, dict):
-            contract_name = info.get("name")
-    except (HTTPError, URLError, OSError, ValueError) as err:
-        bs_ok = False
-        explorer_note = f"Blockscout unavailable ({err}); using direct RPC & fallback feeds."
+    es_key = (os.environ.get("ETHERSCAN_API_KEY") or "").strip()
+    bs_ok = False
 
-    if bs_ok:
+    # Prefer fast Etherscan V2 when configured (avoids waiting on slow/unreachable public Blockscout!)
+    if es_key and fetch_fn is None:
         try:
-            tx_resp = fetch(f"{cfg['blockscout']}/addresses/{address}/transactions") if fetch_fn else _get_json(f"{cfg['blockscout']}/addresses/{address}/transactions", timeout=3.5)
-            for item in (tx_resp.get("items") or [])[:limit]:
+            qs = urlencode({
+                "chainid": cfg["chain_id"], "module": "account", "action": "txlist",
+                "address": address, "page": 1, "offset": limit, "sort": "desc", "apikey": es_key,
+            })
+            es_resp = _get_json(f"https://api.etherscan.io/v2/api?{qs}", timeout=6)
+            for item in (es_resp.get("result") or [])[:limit] if isinstance(es_resp.get("result"), list) else []:
                 txs.append({
-                    "hash": item.get("hash"),
-                    "block": item.get("block_number"),
-                    "timestamp": item.get("timestamp"),
-                    "status": item.get("status"),
-                    "method": item.get("method"),
-                    "from": (item.get("from") or {}).get("hash"),
-                    "to": (item.get("to") or {}).get("hash"),
-                    "to_name": (item.get("to") or {}).get("name"),
+                    "hash": item.get("hash"), "block": int(item.get("blockNumber") or 0),
+                    "timestamp": datetime.fromtimestamp(int(item.get("timeStamp") or 0), tz=timezone.utc).isoformat(),
+                    "status": "ok" if item.get("isError") == "0" else "error",
+                    "method": item.get("functionName") or None,
+                    "from": item.get("from"), "to": item.get("to"), "to_name": None,
                     "value_wei": str(item.get("value") or "0"),
                     "value_native": round(int(item.get("value") or 0) / 1e18, 8),
                     "source": cfg["explorer_tx"] + str(item.get("hash") or ""),
                 })
+        except Exception as es_err:
+            explorer_note = f"Etherscan V2 fallback needed ({es_err})."
+
+    if not txs:
+        bs_ok = True
+        try:
+            info = fetch(f"{cfg['blockscout']}/addresses/{address}") if fetch_fn else _get_json(f"{cfg['blockscout']}/addresses/{address}", timeout=3.5)
+            if isinstance(info, dict):
+                contract_name = info.get("name")
         except (HTTPError, URLError, OSError, ValueError) as err:
             bs_ok = False
-            explorer_note = f"Blockscout transaction list unavailable ({err})."
+            explorer_note = f"Blockscout unavailable ({err}); using direct RPC & fallback feeds."
 
-    if not txs and not bs_ok:
-        es_key = os.environ.get("ETHERSCAN_API_KEY", "").strip()
-        if es_key:
+        if bs_ok:
+            try:
+                tx_resp = fetch(f"{cfg['blockscout']}/addresses/{address}/transactions") if fetch_fn else _get_json(f"{cfg['blockscout']}/addresses/{address}/transactions", timeout=3.5)
+                for item in (tx_resp.get("items") or [])[:limit]:
+                    txs.append({
+                        "hash": item.get("hash"),
+                        "block": item.get("block_number"),
+                        "timestamp": item.get("timestamp"),
+                        "status": item.get("status"),
+                        "method": item.get("method"),
+                        "from": (item.get("from") or {}).get("hash"),
+                        "to": (item.get("to") or {}).get("hash"),
+                        "to_name": (item.get("to") or {}).get("name"),
+                        "value_wei": str(item.get("value") or "0"),
+                        "value_native": round(int(item.get("value") or 0) / 1e18, 8),
+                        "source": cfg["explorer_tx"] + str(item.get("hash") or ""),
+                    })
+            except (HTTPError, URLError, OSError, ValueError) as err:
+                bs_ok = False
+                explorer_note = f"Blockscout transaction list unavailable ({err})."
+
+        if not txs and not bs_ok and es_key:
             try:
                 qs = urlencode({
                     "chainid": cfg["chain_id"], "module": "account", "action": "txlist",

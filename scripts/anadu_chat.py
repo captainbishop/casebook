@@ -148,7 +148,7 @@ def remote_stream_generator(api_url, api_key, model_name):
             "messages": messages,
             "enable_thinking": True,
             "temperature": 0,
-            "max_tokens": 896,
+            "max_tokens": 1400,
         }).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": "Casebook/0.1"}
         if api_key:
@@ -197,8 +197,10 @@ def remote_stream_generator(api_url, api_key, model_name):
                     if stream_answer is None and leading_buf.strip() and not leading_buf.lstrip().startswith("{"):
                         notify("answer_delta", leading_buf)
                     final_content = "".join(content_acc).strip()
-                    if not final_content and thoughts_acc:
-                        return "".join(thoughts_acc).strip()
+                    if not final_content:
+                        # Thinking budget hit before final content: run a crisp non-thinking completion so raw thoughts never leak as the final answer!
+                        notify("status", "Finalizing response…")
+                        final_content = fallback_gen(messages).strip()
                     return final_content
             except HTTPError as err:
                 if err.code in (302, 303, 307) and err.headers.get("Location"):

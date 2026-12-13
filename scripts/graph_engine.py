@@ -263,8 +263,11 @@ def auto_trace(seed_address, *, chain="solana", direction="out", max_hops=2, min
     addr = str(seed_address or "").strip()
 
     is_evm = bool(EVM_ADDR_RE.fullmatch(addr)) or chain in ("ethereum", "arbitrum", "base")
+    effective_chain = (chain if chain in ("ethereum", "arbitrum", "base") else "ethereum") if is_evm else "solana"
     if not is_evm and not valid_key(addr, 32):
         raise ValueError("Enter a valid Solana or 0x EVM seed address for Auto-Trace.")
+    if is_evm:
+        addr = addr.lower()
 
     nodes_map = {}
     edges_map = {}
@@ -281,7 +284,7 @@ def auto_trace(seed_address, *, chain="solana", direction="out", max_hops=2, min
 
         try:
             exp = expand_node_graph(
-                current_addr, chain=chain if is_evm else "solana", direction=clean_dir,
+                current_addr, chain=effective_chain, direction=clean_dir,
                 min_amount=threshold, limit=18, history_fn=history_fn, evm_fn=evm_fn,
             )
         except Exception:
@@ -336,7 +339,7 @@ def auto_trace(seed_address, *, chain="solana", direction="out", max_hops=2, min
     edges = list(edges_map.values())
     nodes = compute_node_markers(list(nodes_map.values()), edges)
     return {
-        "seed": addr, "chain": chain if is_evm else "solana", "direction": clean_dir,
+        "seed": addr, "chain": effective_chain, "direction": clean_dir,
         "max_hops": hops_cap, "min_amount": threshold,
         "node_count": len(nodes), "edge_count": len(edges),
         "nodes": nodes, "edges": edges,
