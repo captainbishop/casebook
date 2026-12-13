@@ -83,16 +83,23 @@ def valid_key(value, size):
 
 def rpc(method, params):
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    request = Request(os.environ.get("CASEBOOK_SOLANA_RPC") or RPC_URL, data=payload,
-                      headers={"Content-Type": "application/json", "User-Agent": "Casebook/0.1"})
+    custom_url = (os.environ.get("CASEBOOK_SOLANA_RPC") or "").strip()
+    active_url = custom_url or RPC_URL
+    headers = {"Content-Type": "application/json", "User-Agent": "Casebook/0.1"}
     delays = (1.5, 3.0, 6.0)
     raw = None
+    fell_back = False
     for attempt in range(len(delays) + 1):
+        request = Request(active_url, data=payload, headers=headers)
         try:
             with urlopen(request, timeout=12) as response:
                 raw = response.read(RPC_RESPONSE_LIMIT + 1)
             break
         except HTTPError as error:
+            if error.code in (401, 403) and custom_url and not fell_back:
+                active_url = RPC_URL
+                fell_back = True
+                continue
             if error.code in (429, 502, 503, 504) and attempt < len(delays):
                 retry_after = error.headers.get("Retry-After") if error.headers else None
                 wait = delays[attempt]
