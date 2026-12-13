@@ -374,6 +374,16 @@ select option { background: var(--surface); color: var(--text); }
 }
 .pulse-tx-row:last-child { border-bottom: 0; }
 .pulse-tx-row:hover { background: var(--surface-hover); }
+.skel-card { padding: 14px 16px; display: grid; gap: 10px; }
+.skel-bar {
+  height: 14px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-hover) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: cb-shimmer 1.3s infinite linear;
+}
+@keyframes cb-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 
 /* Export dropdown menu */
 .menu-wrap { position: relative; display: inline-flex; }

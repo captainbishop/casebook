@@ -877,12 +877,40 @@
     ethCard.append(ethList);
   }
 
+  function paintPulseSkeleton() {
+    const mktStrip = el("pulse-market-strip");
+    const solCard = el("pulse-solana-card");
+    const ethCard = el("pulse-ethereum-card");
+    if (mktStrip && !mktStrip.childNodes.length) {
+      for (let i = 0; i < 3; i++) {
+        const c = element("div", undefined, "pulse-price-card");
+        const b = element("div", undefined, "skel-bar");
+        b.style.width = "100%"; b.style.height = "26px";
+        c.append(b);
+        mktStrip.append(c);
+      }
+    }
+    for (const card of [solCard, ethCard]) {
+      if (card && !card.childNodes.length) {
+        const wrap = element("div", undefined, "skel-card");
+        for (let i = 0; i < 5; i++) {
+          const b = element("div", undefined, "skel-bar");
+          b.style.width = i === 0 ? "55%" : (i === 1 ? "80%" : "100%");
+          b.style.height = i === 0 ? "18px" : "13px";
+          wrap.append(b);
+        }
+        card.append(wrap);
+      }
+    }
+  }
+
   async function loadNetworkPulse(force = false) {
     if (!localServer) {
       const meta = el("pulse-meta");
       if (meta) meta.textContent = "Start scripts/serve.py locally to stream live Solana & Ethereum blocks.";
       return;
     }
+    if (!pulseLoaded) paintPulseSkeleton();
     const btn = el("pulse-refresh-btn");
     if (btn) btn.disabled = true;
     try {
@@ -896,6 +924,9 @@
       if (btn) btn.disabled = false;
     }
   }
+
+  // Silently pre-warm Live Blocks right after startup so clicking Inspect is 0ms instant!
+  if (localServer) setTimeout(() => { if (!pulseLoaded) loadNetworkPulse(false); }, 300);
 
   el("pulse-refresh-btn")?.addEventListener("click", () => loadNetworkPulse(true));
   el("back-to-pulse")?.addEventListener("click", () => {

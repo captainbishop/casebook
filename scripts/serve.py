@@ -29,7 +29,7 @@ from market import address_activity
 from monitor import DAEMON as MONITOR_DAEMON, delete_monitor, list_alerts, list_monitors, poll_monitors, upsert_monitor
 from multichain import inspect_multichain
 from native_osint import capture_local_snapshot, inspect_ip_or_domain, list_local_snapshots, resolve_identity
-from network_pulse import get_network_pulse
+from network_pulse import get_network_pulse, warm_network_pulse_async
 from osint_hub import list_osint_records, provider_catalog, query_osint, save_osint_record
 from pnl_engine import compute_pnl, export_pnl_csv
 from portfolio import portfolio
@@ -402,6 +402,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8787)
     args = parser.parse_args()
+    warm_network_pulse_async()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         print(f"Casebook listening on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()

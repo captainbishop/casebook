@@ -23,8 +23,69 @@ EVM_RPCS = (
 VOTE_PROGRAM = "Vote111111111111111111111111111111111111111"
 
 _CACHE_LOCK = threading.Lock()
-_CACHE = {"ts": 0.0, "data": None}
-CACHE_TTL_SECONDS = 12.0
+_CACHE = {"ts": 0.0, "data": None, "refreshing": False}
+CACHE_TTL_SECONDS = 25.0
+
+
+def _refresh_pulse_sync():
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_sol = pool.submit(_solana_pulse)
+        f_eth = pool.submit(_ethereum_pulse)
+        f_mkt = pool.submit(_market_prices)
+        try:
+            sol = f_sol.result()
+        except Exception as err:
+            sol = {"chain": "solana", "status": "unavailable", "error": str(err)}
+        try:
+            eth = f_eth.result()
+        except Exception as err:
+            eth = {"chain": "ethereum", "status": "unavailable", "error": str(err)}
+        try:
+            mkt = f_mkt.result()
+        except Exception as err:
+            mkt = {"provider": "unavailable", "error": str(err)}
+
+    result = {
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "solana": sol,
+        "ethereum": eth,
+        "prices": mkt,
+    }
+    with _CACHE_LOCK:
+        _CACHE["ts"] = time.monotonic()
+        _CACHE["data"] = result
+        _CACHE["refreshing"] = False
+    return result
+
+
+def warm_network_pulse_async():
+    """Kick off a non-blocking background refresh so Inspect loads in <50ms."""
+    with _CACHE_LOCK:
+        if _CACHE["refreshing"]:
+            return
+        _CACHE["refreshing"] = True
+
+    def _run():
+        try:
+            _refresh_pulse_sync()
+        except Exception:
+            with _CACHE_LOCK:
+                _CACHE["refreshing"] = False
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
+def get_network_pulse(*, force=False):
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _CACHE["data"]
+        age = now - _CACHE["ts"]
+        if not force and cached is not None:
+            if age >= CACHE_TTL_SECONDS and not _CACHE["refreshing"]:
+                _CACHE["refreshing"] = True
+                threading.Thread(target=_refresh_pulse_sync, daemon=True).start()
+            return cached
+    return _refresh_pulse_sync()
 
 
 def _http_json(url, *, payload=None, headers=None, timeout=10):
@@ -41,16 +102,20 @@ def _http_json(url, *, payload=None, headers=None, timeout=10):
 
 
 def _solana_pulse():
-    slot = rpc("getSlot", [{"commitment": "finalized"}])
-    epoch_info = rpc("getEpochInfo", [{"commitment": "finalized"}])
-    tps = None
-    try:
-        samples = rpc("getRecentPerformanceSamples", [1])
-        if samples and samples[0].get("samplePeriodSecs"):
-            s0 = samples[0]
-            tps = round(float(s0.get("numNonVoteTransactions") or s0.get("numTransactions") or 0) / float(s0["samplePeriodSecs"]), 1)
-    except Exception:
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_slot = pool.submit(rpc, "getSlot", [{"commitment": "finalized"}])
+        f_epoch = pool.submit(rpc, "getEpochInfo", [{"commitment": "finalized"}])
+        f_perf = pool.submit(rpc, "getRecentPerformanceSamples", [1])
+        slot = f_slot.result()
+        epoch_info = f_epoch.result()
         tps = None
+        try:
+            samples = f_perf.result()
+            if samples and samples[0].get("samplePeriodSecs"):
+                s0 = samples[0]
+                tps = round(float(s0.get("numNonVoteTransactions") or s0.get("numTransactions") or 0) / float(s0["samplePeriodSecs"]), 1)
+        except Exception:
+            tps = None
 
     block = None
     block_slot = slot
@@ -185,38 +250,3 @@ def _market_prices():
         except Exception:
             pass
     return out
-
-
-def get_network_pulse(*, force=False):
-    now = time.monotonic()
-    with _CACHE_LOCK:
-        if not force and _CACHE["data"] is not None and (now - _CACHE["ts"]) < CACHE_TTL_SECONDS:
-            return _CACHE["data"]
-
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        f_sol = pool.submit(_solana_pulse)
-        f_eth = pool.submit(_ethereum_pulse)
-        f_mkt = pool.submit(_market_prices)
-        try:
-            sol = f_sol.result()
-        except Exception as err:
-            sol = {"chain": "solana", "status": "unavailable", "error": str(err)}
-        try:
-            eth = f_eth.result()
-        except Exception as err:
-            eth = {"chain": "ethereum", "status": "unavailable", "error": str(err)}
-        try:
-            mkt = f_mkt.result()
-        except Exception as err:
-            mkt = {"provider": "unavailable", "error": str(err)}
-
-    result = {
-        "observed_at": datetime.now(timezone.utc).isoformat(),
-        "solana": sol,
-        "ethereum": eth,
-        "prices": mkt,
-    }
-    with _CACHE_LOCK:
-        _CACHE["ts"] = time.monotonic()
-        _CACHE["data"] = result
-    return result
