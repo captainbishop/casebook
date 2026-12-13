@@ -713,7 +713,7 @@
       const author = element("div", undefined, "chat-author");
       if (msg.role === "assistant") {
         const av = document.createElement("img");
-        av.src = "anadu-avatar.svg";
+        av.src = "anadu-avatar.png";
         av.alt = "Anadu";
         av.className = "anadu-msg-avatar";
         author.append(av);
