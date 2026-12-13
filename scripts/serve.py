@@ -29,6 +29,7 @@ from market import address_activity
 from monitor import DAEMON as MONITOR_DAEMON, delete_monitor, list_alerts, list_monitors, poll_monitors, upsert_monitor
 from multichain import inspect_multichain
 from native_osint import capture_local_snapshot, inspect_ip_or_domain, list_local_snapshots, resolve_identity
+from network_pulse import get_network_pulse
 from osint_hub import list_osint_records, provider_catalog, query_osint, save_osint_record
 from pnl_engine import compute_pnl, export_pnl_csv
 from portfolio import portfolio
@@ -43,6 +44,28 @@ from workflow import review
 from wallet import kamino_positions, wallet_history
 from wallet_archive import wallet_archive
 from wallet_feed import build_multi_wallet_feed
+
+
+def load_local_dotenv():
+    """Load key=value pairs from repo-local .env (gitignored) without overriding explicit shell env vars."""
+    env_file = ROOT / ".env"
+    if not env_file.is_file():
+        return
+    try:
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and value and not os.environ.get(key):
+                os.environ[key] = value
+    except OSError:
+        pass
+
+
+load_local_dotenv()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -70,13 +93,19 @@ class Handler(SimpleHTTPRequestHandler):
             query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=6).items()}
             if path.path == "/api/status":
                 lean_bin = shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean")
+                cg_mode = "pro" if os.environ.get("COINGECKO_PRO_API_KEY") else (
+                    "demo" if os.environ.get("COINGECKO_DEMO_API_KEY") else "public"
+                )
                 data = {
                     "network": "Solana mainnet",
                     "lean_available": lean_bin is not None,
                     "coingecko_pro": bool(os.environ.get("COINGECKO_PRO_API_KEY")),
+                    "coingecko_mode": cg_mode,
                     "custom_rpc": bool(os.environ.get("CASEBOOK_SOLANA_RPC")),
                     "anadu": anadu_backend_status(),
                 }
+            elif path.path == "/api/network/pulse":
+                data = get_network_pulse(force=query.get("refresh") == "1")
             elif path.path == "/api/replay":
                 data = review(query.get("market", "Spot"))
             elif path.path == "/api/activity":
@@ -243,6 +272,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     final = anadu_investigate(
                         body.get("question", ""), body.get("seed"),
+                        history=body.get("history"),
                         deep=bool(body.get("deep")), on_event=_send_sse,
                     )
                     _send_sse({"type": "done", "result": final})
@@ -253,7 +283,8 @@ class Handler(SimpleHTTPRequestHandler):
                         pass
                 return
             if path.path == "/api/anadu-chat":
-                data = anadu_investigate(body.get("question", ""), body.get("seed"), deep=bool(body.get("deep")))
+                data = anadu_investigate(body.get("question", ""), body.get("seed"),
+                                         history=body.get("history"), deep=bool(body.get("deep")))
             elif path.path == "/api/anadu-report":
                 data = build_investigation_report(
                     body.get("question", ""), body.get("answer", ""),

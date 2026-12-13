@@ -209,6 +209,22 @@
           <p id="mc-status" class="status-line" role="status" hidden></p>
           <section id="mc-result" class="panel" hidden></section>
 
+          <!-- Live Solana & Ethereum Explorer Pulse (Default Inspect Landing) -->
+          <section id="network-pulse-board" class="stack">
+            <div class="view-head" style="margin-bottom:0">
+              <div>
+                <h2 style="font-size:15px">Live Network Pulse</h2>
+                <p id="pulse-meta" class="muted xs">Loading live Solana mainnet &amp; Ethereum mainnet blocks…</p>
+              </div>
+              <button type="button" id="pulse-refresh-btn" class="btn secondary xs">Refresh Live Blocks</button>
+            </div>
+            <div id="pulse-market-strip" class="pulse-market-strip"></div>
+            <div class="two-col-grid">
+              <section id="pulse-solana-card" class="panel"></section>
+              <section id="pulse-ethereum-card" class="panel"></section>
+            </div>
+          </section>
+
           <div id="wallet-workspace" hidden>
             <div class="subject-card panel">
               <div class="subject-identity">
@@ -224,6 +240,7 @@
                 </div>
               </div>
               <div class="subject-actions">
+                <button type="button" id="back-to-pulse" class="btn ghost compact">← Live Blocks</button>
                 <button type="button" id="previous-wallet" class="btn ghost compact" hidden>← Back</button>
                 <button type="button" id="recorded-wallet" class="btn ghost compact" hidden>Sample</button>
                 <button type="button" id="ask-anadu-wallet" class="btn primary compact">Ask Anadu</button>

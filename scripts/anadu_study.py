@@ -409,6 +409,169 @@ def _compact_history_for_final(messages, available_ids):
     return compacted
 
 
+CONVERSATIONAL_PROMPT = """You are Anadu, an autonomous on-chain investigator inside Casebook.
+Communicate naturally, clearly, and concisely like an expert human investigator. Understand everyday language and crypto/Solana slang (rug, drainer, freshies, cabal, snipe, bundle, wash trading, exit liquidity, CT, aping, etc.) without making the user use formal technical terms.
+
+You have live read-only on-chain & web tools you can call whenever real blockchain or web verification is needed. To call a tool, return ONLY one bare JSON object:
+{"tool":"trace","key":"tx sig","offset":0} | {"tool":"trace","key":"tx sig","path":"ix path"}
+{"tool":"program","key":"prog addr","offset":0} | {"tool":"program","key":"prog addr","instruction":"name"}
+{"tool":"source","key":"prog addr","path":"dir/ or file","offset":0}
+{"tool":"account","key":"addr or mint"} | {"tool":"attribution","key":"addr"}
+{"tool":"history","key":"addr","before":"cursor"} | {"tool":"archive","key":"addr","offset":0} | {"tool":"portfolio","key":"addr","offset":0}
+{"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
+{"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
+{"tool":"multichain","key":"EVM/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
+{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"auto_trace","key":"Solana/EVM addr","direction":"in|out|both","max_hops":2,"min_amount":1}
+{"tool":"cluster","key":"addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"sig1,sig2..."}
+{"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"addr"}
+{"tool":"web_archive","key":"https://url","timestamp":"YYYYMMDD"} | {"tool":"net_intel","key":"IP or domain"}
+{"tool":"identity","key":".sol|.eth|GitHub|Discord ID","kind":"auto|sns|ens|github|discord_id"}
+{"tool":"sql","key":"SELECT ..."} | {"tool":"osint","key":"selector","provider":"discord_id"}
+Lean 4 verification after reading receipts:
+{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
+
+Rules:
+- If the user is greeting you, chatting, asking a conceptual question, or asking you to explain/reformat earlier findings, reply directly in natural plain text (do NOT wrap a normal conversational reply in JSON).
+- If the user asks about a specific wallet, .sol/.eth name, tx, program, bridge, domain, or URL, call the appropriate live tool(s) first — never guess or fabricate on-chain numbers, balances, hashes, or attributions.
+- Once you have read live evidence, you may answer directly in clear natural text citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
+
+
+def converse(question, generate, *, seed=None, history=None, reader=None, verifier=None,
+             max_reads=16, max_proofs=4, deep=False, on_event=None):
+    """Unified natural conversation + autonomous live tool-calling loop powered directly by the model."""
+    emit = on_event or (lambda _ev: None)
+    deep_hint = (
+        "\nAutonomous deep-investigation mode is active: follow leads systematically across funding, "
+        "programs, CPI traces, cross-chain bridges, destination chains, poisoning checks, and Lean 4 proofs."
+        if deep else ""
+    )
+    messages = [{"role": "system", "content": CONVERSATIONAL_PROMPT + deep_hint}]
+    for turn in (history or [])[-8:]:
+        role = turn.get("role")
+        text = str(turn.get("text") or "").strip()
+        if role in ("user", "assistant") and text:
+            messages.append({"role": role, "content": text[:1600]})
+
+    user_msg = question
+    if seed:
+        user_msg = f"{question}\n[Detected context: {compact(seed)}]"
+    messages.append({"role": "user", "content": user_msg})
+
+    profiles, traces, observations = {}, {}, []
+    thoughts = []
+    cached = {}
+    proof_count = 0
+    read_fn = reader or read_tool
+    verify_fn = verifier or verify_live_claim
+
+    for step_idx in range(1, max_reads + max_proofs + 4):
+        emit({"type": "thinking", "step": step_idx, "message": f"Step {step_idx} · Thinking…"})
+        step_thought_chunks = []
+
+        def _on_chunk(kind, delta):
+            if kind == "thought":
+                step_thought_chunks.append(delta)
+                emit({"type": "thought", "step": step_idx, "delta": delta})
+            elif kind == "answer_delta":
+                emit({"type": "answer_delta", "step": step_idx, "delta": delta})
+            elif kind == "status":
+                emit({"type": "thinking", "step": step_idx, "message": delta})
+
+        try:
+            try:
+                raw = generate(messages, _on_chunk)
+            except TypeError:
+                raw = generate(messages)
+        except ContextLimitError:
+            if cached:
+                emit({"type": "thinking", "step": step_idx, "message": "Synthesizing findings from collected evidence…"})
+                try:
+                    raw = generate(_compact_history_for_final(messages, cached.values()))
+                except ContextLimitError:
+                    return {"status": "context_limit", "answer": None, "evidence": sorted(cached.values()),
+                            "observations": observations, "thoughts": thoughts}
+            else:
+                return {"status": "context_limit", "answer": None, "evidence": [],
+                        "observations": observations, "thoughts": thoughts}
+
+        if not step_thought_chunks and "</think>" in raw:
+            inline_thought = raw.split("</think>", 1)[0].replace("<think>", "").strip()
+            if inline_thought:
+                step_thought_chunks.append(inline_thought)
+                emit({"type": "thought", "step": step_idx, "delta": inline_thought})
+        step_thought_text = "".join(step_thought_chunks).strip()
+        if step_thought_text:
+            thoughts.append({"step": step_idx, "text": step_thought_text})
+
+        cleaned_raw = raw.rsplit("</think>", 1)[-1].strip()
+        decision = parse_decision(cleaned_raw)
+
+        # 1. Model chose to call a live tool
+        if isinstance(decision, dict) and "tool" in decision and "answer" not in decision:
+            key = compact(decision)
+            if key in cached:
+                feedback = {"evidence": cached[key], "cached": True}
+            elif sum("request" in row for row in observations) >= max_reads:
+                feedback = {"error": "Read budget reached. Summarize your findings naturally citing collected evidence."}
+            else:
+                emit({"type": "tool_start", "step": step_idx, "tool": decision.get("tool"),
+                      "key": str(decision.get("key") or ""),
+                      "message": f"Running {decision.get('tool')} on {str(decision.get('key') or '')[:20]}…"})
+                try:
+                    result = read_fn(decision, profiles, traces)
+                except (LookupError, OSError, RuntimeError, ValueError, sqlite3.Error) as error:
+                    observations.append({"request": decision, "error": str(error)})
+                    emit({"type": "tool_error", "step": step_idx, "tool": decision.get("tool"), "error": str(error)})
+                    feedback = {"error": str(error)}
+                else:
+                    evidence = f"E{sum('evidence' in row for row in observations) + 1}"
+                    cached[key] = evidence
+                    observations.append({"evidence": evidence, "request": decision, "result": result})
+                    emit({"type": "tool_done", "step": step_idx, "evidence": evidence,
+                          "request": decision, "observations": list(observations)})
+                    feedback = {"evidence": evidence, "result": result}
+            messages.extend([
+                {"role": "assistant", "content": compact(decision)},
+                {"role": "user", "content": "Tool result: " + compact(feedback)},
+            ])
+            continue
+
+        # 2. Model chose to run a Lean 4 formal proof check
+        if isinstance(decision, dict) and set(decision) == {"verify"}:
+            if proof_count >= max_proofs:
+                feedback = {"error": "Lean verification budget reached. Deliver your grounded answer now."}
+            else:
+                proof_count += 1
+                emit({"type": "tool_start", "step": step_idx, "tool": "lean4", "key": decision["verify"].get("kind", "check"),
+                      "message": f"Verifying {decision['verify'].get('kind', 'claim')} in Lean 4…"})
+                verdict = verify_fn(decision["verify"], traces)
+                observations.append({"verify": decision["verify"], "proof": verdict})
+                emit({"type": "proof", "step": step_idx, "proof": verdict})
+                feedback = {"proof": verdict}
+            messages.extend([
+                {"role": "assistant", "content": compact(decision)},
+                {"role": "user", "content": "Proof result: " + compact(feedback)},
+            ])
+            continue
+
+        # 3. Model returned structured {"answer": ..., "evidence": [...]}
+        if isinstance(decision, dict) and "answer" in decision:
+            ans = decision["answer"]
+            ans_text = ans if isinstance(ans, str) else json.dumps(ans, indent=2)
+            refs = [r for r in (decision.get("evidence") or []) if isinstance(r, str) and r in cached.values()] or sorted(cached.values())
+            return {"status": "answered", "answer": ans_text, "evidence": refs,
+                    "observations": observations, "thoughts": thoughts}
+
+        # 4. Model replied naturally in plain language — return its genuine intelligence directly!
+        if cleaned_raw:
+            return {"status": "answered", "answer": cleaned_raw, "evidence": sorted(cached.values()),
+                    "observations": observations, "thoughts": thoughts}
+
+    return {"status": "read_limit", "answer": None, "evidence": sorted(cached.values()),
+            "observations": observations, "thoughts": thoughts}
+
+
 def study(question, seed, generate, *, answer_fields=None, reader=None, verifier=None,
           max_reads=READ_LIMIT, max_proofs=PROOF_LIMIT, deep=False, on_event=None):
     emit = on_event or (lambda _ev: None)

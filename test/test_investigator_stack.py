@@ -222,10 +222,39 @@ class InvestigatorStackTests(unittest.TestCase):
         self.assertEqual(rep["receipt_count"], 2)
         self.assertEqual(rep["proof_count"], 1)
 
-        from anadu_chat import investigate
-        hi_res = investigate("hi")
-        self.assertEqual(hi_res["mode"], "conversational")
-        self.assertIn("Anadu", hi_res["answer"])
+        from anadu_study import converse
+        conv_plain = converse("hi", lambda msgs: "Hey! Drop any wallet, .sol/.eth name, or tx and tell me what we're tracing.")
+        self.assertEqual(conv_plain["status"], "answered")
+        self.assertEqual(conv_plain["observations"], [])
+        self.assertIn("Drop any wallet", conv_plain["answer"])
+
+        streamed = []
+
+        def fake_stream_gen(msgs, on_chunk=None):
+            if on_chunk:
+                on_chunk("thought", "Checking slang context.")
+                on_chunk("answer_delta", "Freshies are newly funded wallets.")
+            return "Freshies are newly funded wallets."
+
+        conv_stream = converse("gm what are freshies?", fake_stream_gen, on_event=streamed.append)
+        self.assertEqual(conv_stream["status"], "answered")
+        self.assertEqual(len(conv_stream["thoughts"]), 1)
+        self.assertEqual(conv_stream["thoughts"][0]["text"], "Checking slang context.")
+        self.assertTrue(any(ev.get("type") == "thought" for ev in streamed))
+        self.assertTrue(any(ev.get("type") == "answer_delta" for ev in streamed))
+
+        replies = iter([
+            '{"tool":"identity","key":"vitalik.eth","kind":"ens"}',
+            "vitalik.eth resolves to 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 [E1].",
+        ])
+        conv_tool = converse(
+            "yo check vitalik.eth",
+            lambda msgs: next(replies),
+            reader=lambda req, p, t: {"kind": "ens_domain", "domain": "vitalik.eth", "ethereum_address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"},
+        )
+        self.assertEqual(conv_tool["status"], "answered")
+        self.assertEqual(conv_tool["evidence"], ["E1"])
+        self.assertIn("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", conv_tool["answer"])
 
     def test_impersonator_and_expanded_attribution(self):
         addr = "7FLVBYpdyw8oXjzRSjAGKwfzumE5GjY6y9WM5xqMFoXE"

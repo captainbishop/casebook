@@ -5,7 +5,7 @@ import os
 import re
 from urllib.request import Request, urlopen
 
-from anadu_study import ContextLimitError, compact, read_tool, study, verify_live_claim
+from anadu_study import ContextLimitError, compact, converse, read_tool, study, verify_live_claim
 from evidence import valid_key
 from graph_engine import assemble_graph_from_observations
 from native_osint import resolve_identity
@@ -121,6 +121,102 @@ def remote_generator(api_url, api_key, model_name):
                     raise RuntimeError(f"Remote Anadu API 400: {detail}") from None
                 raise
         raise RuntimeError("Remote model endpoint exceeded redirect limit while warming up.")
+
+    return generate
+
+
+def remote_stream_generator(api_url, api_key, model_name):
+    """Stream real-time <think> thoughts and response tokens via /v1/chat/stream with fallback to /v1/chat/completions."""
+    from urllib.error import HTTPError
+    from urllib.request import HTTPRedirectHandler, build_opener
+
+    class _NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    opener = build_opener(_NoRedirect)
+    base = api_url.rstrip("/")
+    stream_endpoint = base if base.endswith("/chat/stream") else (
+        base[:-len("/chat/completions")] + "/chat/stream" if base.endswith("/chat/completions") else base + "/v1/chat/stream"
+    )
+    fallback_gen = remote_generator(api_url, api_key, model_name)
+
+    def generate(messages, on_chunk=None):
+        notify = on_chunk or (lambda _k, _d: None)
+        payload = json.dumps({
+            "model": model_name,
+            "messages": messages,
+            "enable_thinking": True,
+            "temperature": 0,
+            "max_tokens": 896,
+        }).encode("utf-8")
+        headers = {"Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": "Casebook/0.1"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        url = stream_endpoint
+        data = payload
+        for hop in range(6):
+            req = Request(url, data=data, headers=headers if data is not None else {"Accept": "text/event-stream", "User-Agent": "Casebook/0.1"})
+            try:
+                with opener.open(req, timeout=240) as response:
+                    thoughts_acc = []
+                    content_acc = []
+                    leading_buf = ""
+                    stream_answer = None  # True once confirmed non-JSON plain text
+                    for raw_line in response:
+                        line = raw_line.decode("utf-8", errors="replace").strip()
+                        if not line.startswith("data: "):
+                            continue
+                        try:
+                            ev = json.loads(line[6:])
+                        except ValueError:
+                            continue
+                        etype = ev.get("type")
+                        if etype == "status" and ev.get("message"):
+                            notify("status", ev["message"])
+                        elif etype == "thought" and ev.get("delta"):
+                            thoughts_acc.append(ev["delta"])
+                            notify("thought", ev["delta"])
+                        elif etype == "content" and ev.get("delta"):
+                            delta = ev["delta"]
+                            content_acc.append(delta)
+                            if stream_answer is None:
+                                leading_buf += delta
+                                stripped = leading_buf.lstrip()
+                                if stripped:
+                                    if stripped.startswith("{") or stripped.startswith("```"):
+                                        stream_answer = False
+                                    elif len(stripped) >= 3:
+                                        stream_answer = True
+                                        notify("answer_delta", leading_buf)
+                                        leading_buf = ""
+                            elif stream_answer is True:
+                                notify("answer_delta", delta)
+                        elif etype == "error":
+                            raise RuntimeError(ev.get("error") or "Remote stream error.")
+                    if stream_answer is None and leading_buf.strip() and not leading_buf.lstrip().startswith("{"):
+                        notify("answer_delta", leading_buf)
+                    final_content = "".join(content_acc).strip()
+                    if not final_content and thoughts_acc:
+                        return "".join(thoughts_acc).strip()
+                    return final_content
+            except HTTPError as err:
+                if err.code in (302, 303, 307) and err.headers.get("Location"):
+                    notify("status", "Warming up Anadu inference engine…")
+                    loc = err.headers["Location"]
+                    url = loc if loc.startswith("http") else (base + loc)
+                    if err.code == 303:
+                        data = None
+                    continue
+                if err.code in (404, 405, 501):
+                    return fallback_gen(messages)
+                if err.code == 400:
+                    detail = err.read().decode("utf-8", errors="replace")
+                    if "Context window" in detail:
+                        raise ContextLimitError(detail) from None
+                    raise RuntimeError(f"Remote Anadu API 400: {detail}") from None
+                raise
+        return fallback_gen(messages)
 
     return generate
 
@@ -468,55 +564,14 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
     }
 
 
-GREETING_RE = re.compile(
-    r"^\s*(?:hi+|hey+|hello+|yo+|gm|good\s+(?:morning|afternoon|evening)|sup|howdy|what'?s\s+up|who\s+are\s+you|help|what\s+can\s+you\s+do)[\s!?.]*$",
-    re.IGNORECASE,
-)
-
-
-def _conversational_reply(question, seed, model_name):
-    """Handle natural greetings and orientation prompts warmly instead of throwing a rigid seed error."""
-    q = (question or "").strip()
-    if GREETING_RE.fullmatch(q):
-        reply = (
-            "Hey — I'm Anadu, your autonomous Solana & cross-chain investigator.\n\n"
-            "Drop any starting lead and tell me what you want to uncover:\n"
-            "- A Solana wallet, program ID, PDA, or transaction signature\n"
-            "- An ENS (`.eth`) or Solana Name Service (`.sol`) domain\n"
-            "- An Ethereum, Arbitrum, Base, Bitcoin, or Tron address/tx\n"
-            "- A public URL, domain, IP, or Discord ID\n\n"
-            "I'll run live reads step-by-step, verify calculations in Lean 4, plot the flow graph on the right, "
-            "and write a full numbered forensic report when you're ready. Where are we starting?"
-        )
-    else:
-        reply = (
-            f"I'm ready to investigate \"{q}\" — give me a concrete starting identifier (a Solana or 0x wallet, "
-            "`.sol` / `.eth` name, transaction signature, program address, or URL) and I'll trace it live and map it onto the canvas. "
-            "You can also steer me mid-investigation at any time."
-        )
-    return {
-        "mode": "conversational",
-        "model": model_name,
-        "deep": False,
-        "question": q,
-        "seed": seed,
-        "status": "answered",
-        "answer": reply,
-        "evidence": [],
-        "observations": [],
-        "proofs": [],
-        "assembled_case": None,
-    }
-
-
-def investigate(question, seed=None, *, reader=None, verifier=None, deep=False, on_event=None):
+def investigate(question, seed=None, *, history=None, reader=None, verifier=None, deep=False, on_event=None):
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Enter a question for Anadu.")
     emit = on_event or (lambda _ev: None)
     q = question.strip()
     resolved_seed = extract_seed(q, seed)
 
-    # Pre-resolve .eth / .sol naming services into resolved addresses with live streaming events!
+    # Pre-resolve .eth / .sol naming services into resolved addresses with live streaming events
     if resolved_seed.get("ens_domain") and not resolved_seed.get("evm_address") and reader is None:
         emit({"type": "tool_start", "step": 0, "tool": "identity", "key": resolved_seed["ens_domain"],
               "message": f"Resolving ENS name {resolved_seed['ens_domain']}…"})
@@ -543,26 +598,22 @@ def investigate(question, seed=None, *, reader=None, verifier=None, deep=False, 
     api_url = (os.environ.get("ANADU_API_URL") or "").strip()
     model_name = os.environ.get("ANADU_MODEL") or "anadu-round8"
 
-    # Natural conversational handling when no concrete on-chain/web seed is present yet
-    if not resolved_seed:
-        return _conversational_reply(q, resolved_seed, model_name if api_url else "Anadu")
-
     def _wrapped_event(ev):
-        # Enrich tool_done events with incremental live assembled_case so the UI graph grows step-by-step!
         if ev.get("type") == "tool_done" and ev.get("observations"):
             ev = {**ev, "assembled_case": assemble_graph_from_observations(q, resolved_seed, ev["observations"])}
             ev.pop("observations", None)
         emit(ev)
 
+    # Always let the real Anadu LLM handle conversation, crypto slang, steering, AND autonomous tool execution!
     if api_url:
-        gen = remote_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
-        result = study(
-            q, resolved_seed, gen, reader=reader, verifier=verifier,
+        gen = remote_stream_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
+        result = converse(
+            q, gen, seed=resolved_seed or None, history=history, reader=reader, verifier=verifier,
             max_reads=16 if deep else 8, max_proofs=4 if deep else 3, deep=bool(deep),
             on_event=_wrapped_event,
         )
         proofs = [row["proof"] for row in result["observations"] if "proof" in row]
-        assembled = assemble_graph_from_observations(q, resolved_seed, result["observations"])
+        assembled = assemble_graph_from_observations(q, resolved_seed, result["observations"]) if result["observations"] else None
         return {
             "mode": "remote_model",
             "model": model_name,
@@ -570,12 +621,15 @@ def investigate(question, seed=None, *, reader=None, verifier=None, deep=False, 
             "question": q,
             "seed": resolved_seed,
             "status": result["status"],
-            "answer": result["answer"] or "Anadu reached its step budget before finalizing — review the live trace pills below or steer with a follow-up.",
+            "answer": result["answer"] or "I hit the step budget before finishing — steer me with which lead you want next.",
             "evidence": result["evidence"],
             "observations": result["observations"],
+            "thoughts": result.get("thoughts") or [],
             "proofs": proofs,
             "assembled_case": assembled,
         }
+
+    # Offline fallback only when no remote model endpoint is configured
     emit({"type": "thinking", "step": 1, "message": "Running live on-chain reads and Lean 4 checks…"})
     if deep:
         return deep_deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)

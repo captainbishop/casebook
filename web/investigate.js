@@ -66,7 +66,11 @@
     input.value = showingExample ? "" : address;
     input.removeAttribute("aria-invalid");
     showStatus("#lookup-status", "");
-    el("recorded-wallet").hidden = !example || showingExample;
+    el("recorded-wallet").hidden = true;
+    const pulseBoard = el("network-pulse-board");
+    if (pulseBoard) pulseBoard.hidden = true;
+    const mcRes = el("mc-result");
+    if (mcRes) mcRes.hidden = true;
     el("wallet-workspace").hidden = false;
     el("subject-name").textContent = short(address);
     el("subject-full").textContent = address;
@@ -760,6 +764,151 @@
     }
   });
 
+  /* ---------- Live Solana & Ethereum Explorer Pulse ---------- */
+  let pulseLoaded = false;
+
+  function paintNetworkPulse(data) {
+    const meta = el("pulse-meta");
+    const mktStrip = el("pulse-market-strip");
+    const solCard = el("pulse-solana-card");
+    const ethCard = el("pulse-ethereum-card");
+    if (!mktStrip || !solCard || !ethCard) return;
+
+    const prices = data.prices || {};
+    if (meta) {
+      meta.textContent = `Live mainnet telemetry · Prices via ${prices.provider || "Public"} · Click any transaction to inspect`;
+    }
+
+    mktStrip.replaceChildren();
+    for (const [sym, label] of [["SOL", "Solana"], ["ETH", "Ethereum"], ["BTC", "Bitcoin"]]) {
+      const p = prices[sym];
+      const card = element("div", undefined, "pulse-price-card");
+      const left = element("div");
+      left.append(element("span", `${label} (${sym})`, "kpi-label"), element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "kpi-value mono"));
+      const ch = p?.change_24h;
+      const chBadge = ch != null
+        ? badge(`${ch >= 0 ? "+" : ""}${Number(ch).toFixed(2)}%`, ch >= 0 ? "ok" : "bad")
+        : badge("24h —", "neutral");
+      card.append(left, chBadge);
+      mktStrip.append(card);
+    }
+
+    // Solana Live Block Card
+    solCard.replaceChildren();
+    const sol = data.solana || {};
+    const solHead = element("div", undefined, "pulse-chain-head");
+    const solTitle = element("div");
+    solTitle.append(
+      element("h3", "Solana Mainnet"),
+      element("p", sol.block_time ? `Latest finalized block · ${fmtTime(sol.block_time)}` : "Latest finalized slot", "muted xs"),
+    );
+    const solActions = element("div", undefined, "head-actions");
+    solActions.append(badge(sol.status === "live" ? "Finalized · Live" : "Unavailable", sol.status === "live" ? "ok" : "warn"));
+    if (sol.explorer_block) solActions.append(sourceLink(sol.explorer_block, "Block ↗"));
+    solHead.append(solTitle, solActions);
+    solCard.append(solHead);
+
+    const solStats = element("div", undefined, "pulse-stat-row");
+    const addStat = (wrap, lbl, val) => {
+      const d = element("div", undefined, "pulse-stat");
+      d.append(element("span", lbl), element("strong", val));
+      wrap.append(d);
+    };
+    addStat(solStats, "Current Slot", sol.slot != null ? integer.format(sol.slot) : "—");
+    addStat(solStats, "Live TPS", sol.tps != null ? integer.format(Math.round(sol.tps)) : "—");
+    addStat(solStats, `Epoch ${sol.epoch ?? "—"}`, sol.epoch_progress_pct != null ? `${sol.epoch_progress_pct}%` : "—");
+    solCard.append(solStats);
+
+    const solList = element("div", undefined, "pulse-tx-list");
+    const solTxs = sol.recent_transactions || [];
+    if (solTxs.length) {
+      for (const tx of solTxs) {
+        const row = element("div", undefined, "pulse-tx-row");
+        const btn = monoNode("button", short(tx.signature), "data-link");
+        btn.type = "button";
+        btn.addEventListener("click", () => window.Casebook.openTrace(tx.signature));
+        const right = element("div", undefined, "head-actions");
+        right.append(element("span", `Slot ${integer.format(tx.slot)}`, "mono xs muted"), badge("Trace", "info"));
+        row.append(btn, right);
+        solList.append(row);
+      }
+    } else {
+      solList.append(element("p", sol.error || "No live Solana transactions returned yet.", "desk-note"));
+    }
+    solCard.append(solList);
+
+    // Ethereum Live Block Card
+    ethCard.replaceChildren();
+    const eth = data.ethereum || {};
+    const ethHead = element("div", undefined, "pulse-chain-head");
+    const ethTitle = element("div");
+    ethTitle.append(
+      element("h3", "Ethereum Mainnet"),
+      element("p", eth.block_time ? `Latest block · ${fmtTime(eth.block_time)}` : "Latest head block", "muted xs"),
+    );
+    const ethActions = element("div", undefined, "head-actions");
+    ethActions.append(badge(eth.status === "live" ? "Head · Live" : "Unavailable", eth.status === "live" ? "ok" : "warn"));
+    if (eth.explorer_block) ethActions.append(sourceLink(eth.explorer_block, "Block ↗"));
+    ethHead.append(ethTitle, ethActions);
+    ethCard.append(ethHead);
+
+    const ethStats = element("div", undefined, "pulse-stat-row");
+    addStat(ethStats, "Latest Block", eth.block_number != null ? integer.format(eth.block_number) : "—");
+    addStat(ethStats, "Base Fee", eth.base_fee_gwei != null ? `${eth.base_fee_gwei} gwei` : "—");
+    addStat(ethStats, "Block Txs", eth.tx_count != null ? `${integer.format(eth.tx_count)} (${eth.gas_used_pct ?? 0}% gas)` : "—");
+    ethCard.append(ethStats);
+
+    const ethList = element("div", undefined, "pulse-tx-list");
+    const ethTxs = eth.recent_transactions || [];
+    if (ethTxs.length) {
+      for (const tx of ethTxs) {
+        const row = element("div", undefined, "pulse-tx-row");
+        const btn = monoNode("button", short(tx.hash), "data-link");
+        btn.type = "button";
+        btn.addEventListener("click", () => window.Casebook.openMultichain(tx.hash, "ethereum"));
+        const right = element("div", undefined, "head-actions");
+        right.append(element("span", `Block #${integer.format(tx.block)}`, "mono xs muted"), badge("Inspect", "neutral"));
+        row.append(btn, right);
+        ethList.append(row);
+      }
+    } else {
+      ethList.append(element("p", eth.error || "No live Ethereum transactions returned yet.", "desk-note"));
+    }
+    ethCard.append(ethList);
+  }
+
+  async function loadNetworkPulse(force = false) {
+    if (!localServer) {
+      const meta = el("pulse-meta");
+      if (meta) meta.textContent = "Start scripts/serve.py locally to stream live Solana & Ethereum blocks.";
+      return;
+    }
+    const btn = el("pulse-refresh-btn");
+    if (btn) btn.disabled = true;
+    try {
+      const data = await query("/api/network/pulse", force ? { refresh: "1" } : {});
+      paintNetworkPulse(data);
+      pulseLoaded = true;
+    } catch (err) {
+      const meta = el("pulse-meta");
+      if (meta) meta.textContent = "Live pulse error: " + err.message;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  el("pulse-refresh-btn")?.addEventListener("click", () => loadNetworkPulse(true));
+  el("back-to-pulse")?.addEventListener("click", () => {
+    stopWatch();
+    currentWallet = null;
+    el("wallet-workspace").hidden = true;
+    const mcRes = el("mc-result");
+    if (mcRes) mcRes.hidden = true;
+    const pulseBoard = el("network-pulse-board");
+    if (pulseBoard) pulseBoard.hidden = false;
+    loadNetworkPulse(false);
+  });
+
   new ResizeObserver(drawMapLines).observe(el("wallet-map"));
   window.addEventListener("casebook:tz", () => render());
   window.addEventListener("pagehide", stopWatch);
@@ -779,13 +928,14 @@
         detail = tab;
         render();
       }
-    } else if (!currentWallet && example) {
-      showWallet(example.seed, true, false, tab);
+    } else if (!currentWallet) {
+      el("wallet-workspace").hidden = true;
+      const pulseBoard = el("network-pulse-board");
+      if (pulseBoard) pulseBoard.hidden = false;
+      if (!pulseLoaded) loadNetworkPulse(false);
     } else if (currentWallet && tab !== detail) {
       detail = tab;
       render();
     }
   });
-
-  if (!currentWallet && example) showWallet(example.seed, true);
 })();

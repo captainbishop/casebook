@@ -22,6 +22,10 @@
         else window.Casebook.openWallet(q);
         return;
       }
+      const pulseBoard = el("network-pulse-board");
+      if (pulseBoard) pulseBoard.hidden = true;
+      const walletWs = el("wallet-workspace");
+      if (walletWs) walletWs.hidden = true;
       out.replaceChildren();
       const head = element("div", undefined, "panel-head");
       const left = element("div");
@@ -30,6 +34,13 @@
         element("p", data.address || data.hash, "mono xs muted wrap"),
       );
       const links = element("div", undefined, "head-actions");
+      const backBtn = element("button", "← Live Blocks", "btn ghost xs");
+      backBtn.type = "button";
+      backBtn.addEventListener("click", () => {
+        out.hidden = true;
+        if (pulseBoard) pulseBoard.hidden = false;
+      });
+      links.append(backBtn);
       for (const [k, url] of Object.entries(data.sources || {})) {
         const a = sourceLink(url, k.toUpperCase() + " ↗");
         a.className = "btn ghost xs";

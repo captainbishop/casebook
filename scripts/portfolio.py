@@ -60,43 +60,117 @@ def token_holdings(accounts, program):
     return list(holdings.values())
 
 
-def mark_prices(assets, quote_limit, auth, market):
-    quotes, errors = {}, {}
-    if any(row["kind"] == "sol" for row in assets):
-        endpoint = (CG_PRO if auth else CG) + "/simple/price"
-        query = {"ids": "solana", "vs_currencies": "usd", "include_last_updated_at": "true"}
+def _coingecko_auth():
+    pro_key = (os.environ.get("COINGECKO_PRO_API_KEY") or "").strip()
+    if pro_key:
+        return "pro", pro_key, {"x-cg-pro-api-key": pro_key}
+    demo_key = (os.environ.get("COINGECKO_DEMO_API_KEY") or "").strip()
+    if demo_key:
+        return "demo", demo_key, {"x-cg-demo-api-key": demo_key}
+    return "public", "", None
+
+
+def _dexscreener_fallback(mints, market):
+    """Keyless fallback pricing via DexScreener if CoinGecko/GeckoTerminal are unavailable or rate-limited."""
+    out = {}
+    for offset in range(0, len(mints), 30):
+        batch = mints[offset:offset + 30]
+        url = "https://api.dexscreener.com/tokens/v1/solana/" + ",".join(batch)
         try:
-            solana = market(endpoint, query, headers=auth)["solana"]
-            price = decimal_price(solana.get("usd"))
-            if price is not None:
-                quotes["SOL"] = {"usd": str(price), "provider": "CoinGecko", "name": "Solana", "symbol": "SOL",
-                                 "as_of_unix": solana.get("last_updated_at"), "source": endpoint + "?" + urlencode(query)}
-        except READ_ERRORS as error:
-            errors["sol_price"] = str(error)
+            pairs = market(url)
+            if not isinstance(pairs, list):
+                continue
+            by_mint = {}
+            for p in pairs:
+                base = (p.get("baseToken") or {}).get("address")
+                liq = float(((p.get("liquidity") or {}).get("usd") or 0))
+                if base in batch and p.get("priceUsd") and liq >= by_mint.get(base, (-1, None))[0]:
+                    by_mint[base] = (liq, p)
+            for mint, (_, p) in by_mint.items():
+                price = decimal_price(p.get("priceUsd"))
+                if price is not None:
+                    bt = p.get("baseToken") or {}
+                    out[mint] = {
+                        "usd": str(price),
+                        "name": bt.get("name"),
+                        "symbol": bt.get("symbol"),
+                        "reported_token_reserve_usd": (p.get("liquidity") or {}).get("usd"),
+                        "provider": "DexScreener fallback",
+                        "observed_at": datetime.now(timezone.utc).isoformat(),
+                        "source": url,
+                    }
+        except READ_ERRORS:
+            continue
+    return out
+
+
+def mark_prices(assets, quote_limit, auth, market, *, tier="public", raw_key=""):
+    quotes, errors = {}, {}
+    use_pro = bool(auth) and tier == "pro"
+    if any(row["kind"] == "sol" for row in assets):
+        attempts = []
+        if use_pro:
+            attempts.append((CG_PRO + "/simple/price", auth, "CoinGecko Pro"))
+            if raw_key:
+                attempts.append((CG + "/simple/price", {"x-cg-demo-api-key": raw_key}, "CoinGecko Demo"))
+        elif auth and tier == "demo":
+            attempts.append((CG + "/simple/price", auth, "CoinGecko Demo"))
+        attempts.append((CG + "/simple/price", None, "CoinGecko"))
+        query = {"ids": "solana", "vs_currencies": "usd", "include_last_updated_at": "true"}
+        for endpoint, hdrs, provider_label in attempts:
+            try:
+                solana = market(endpoint, query, headers=hdrs)["solana"]
+                price = decimal_price(solana.get("usd"))
+                if price is not None:
+                    quotes["SOL"] = {"usd": str(price), "provider": provider_label, "name": "Solana", "symbol": "SOL",
+                                     "as_of_unix": solana.get("last_updated_at"), "source": endpoint + "?" + urlencode(query)}
+                    errors.pop("sol_price", None)
+                    break
+            except READ_ERRORS as error:
+                errors["sol_price"] = str(error)
+                if getattr(error, "code", None) in (400, 401, 403):
+                    use_pro = False
     mints = list(dict.fromkeys(row["mint"] for row in assets if row["mint"]))
     if any(row["kind"] == "sol" for row in assets) and "SOL" not in quotes:
         mints = list(dict.fromkeys([WRAPPED_SOL, *mints]))
-    batch_limit = 50 if auth else 30
+    batch_limit = 50 if use_pro else 30
     selected = mints[:quote_limit]
     for offset in range(0, len(selected), batch_limit):
         batch = selected[offset:offset + batch_limit]
-        source = (GECKO_PRO if auth else GECKO) + "/networks/solana/tokens/multi/" + ",".join(batch)
+        gecko_base = GECKO_PRO if use_pro else GECKO
+        gecko_hdrs = auth if use_pro else None
+        source = gecko_base + "/networks/solana/tokens/multi/" + ",".join(batch)
         try:
-            for item in market(source, headers=auth)["data"]:
-                attributes = item["attributes"]
-                mint = attributes["address"]
-                if mint not in batch:
-                    continue
-                price = decimal_price(attributes.get("price_usd"))
-                quotes[mint] = {"usd": str(price) if price is not None else None,
-                                "name": attributes.get("name"), "symbol": attributes.get("symbol"),
-                                "reported_token_reserve_usd": attributes.get("total_reserve_in_usd"),
-                                "provider": "CoinGecko onchain" if auth else "GeckoTerminal",
-                                "observed_at": datetime.now(timezone.utc).isoformat(), "source": source}
+            payload = market(source, headers=gecko_hdrs)
         except READ_ERRORS as error:
-            errors[f"token_price_batch_{offset // batch_limit + 1}"] = str(error)
-            if getattr(error, "code", None) == 429:
-                break
+            if use_pro and getattr(error, "code", None) in (400, 401, 403):
+                use_pro = False
+                source = GECKO + "/networks/solana/tokens/multi/" + ",".join(batch)
+                try:
+                    payload = market(source, headers=None)
+                except READ_ERRORS as err2:
+                    errors[f"token_price_batch_{offset // batch_limit + 1}"] = str(err2)
+                    continue
+            else:
+                errors[f"token_price_batch_{offset // batch_limit + 1}"] = str(error)
+                if getattr(error, "code", None) == 429:
+                    break
+                continue
+        for item in payload.get("data", []):
+            attributes = item["attributes"]
+            mint = attributes["address"]
+            if mint not in batch:
+                continue
+            price = decimal_price(attributes.get("price_usd"))
+            quotes[mint] = {"usd": str(price) if price is not None else None,
+                            "name": attributes.get("name"), "symbol": attributes.get("symbol"),
+                            "reported_token_reserve_usd": attributes.get("total_reserve_in_usd"),
+                            "provider": "CoinGecko onchain" if use_pro else "GeckoTerminal",
+                            "observed_at": datetime.now(timezone.utc).isoformat(), "source": source}
+    # Resilient keyless fallback for any mints that failed due to rate limit or API outages
+    missing = [m for m in selected if m not in quotes]
+    if missing and errors:
+        quotes.update(_dexscreener_fallback(missing, market))
     if "SOL" not in quotes and WRAPPED_SOL in quotes:
         quotes["SOL"] = {**quotes[WRAPPED_SOL], "name": "Solana", "symbol": "SOL", "price_reference": "wrapped_sol"}
     return quotes, errors
@@ -126,8 +200,7 @@ def portfolio(address, *, quote_limit=60, analytics=False, positions=True, read=
     if type(quote_limit) is not int or not 1 <= quote_limit <= 200:
         raise ValueError("Choose a token quote limit from 1 to 200.")
     read, market = read or rpc, market or fetch
-    token = os.environ.get("COINGECKO_PRO_API_KEY")
-    auth = {"x-cg-pro-api-key": token} if token else None
+    tier, raw_key, auth = _coingecko_auth()
     assets, coverage = [], {}
     with ThreadPoolExecutor(max_workers=3) as workers:
         native = workers.submit(native_balance, address, read)
@@ -148,7 +221,7 @@ def portfolio(address, *, quote_limit=60, analytics=False, positions=True, read=
                 coverage[program] = {"status": "observed", "slot": slot, "accounts": len(accounts)}
             except READ_ERRORS as error:
                 coverage[program] = {"status": "unavailable", "error": str(error)}
-    quotes, errors = mark_prices(assets, quote_limit, auth, market)
+    quotes, errors = mark_prices(assets, quote_limit, auth, market, tier=tier, raw_key=raw_key)
     priced = []
     with localcontext() as context:
         context.prec = 80

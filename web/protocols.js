@@ -717,7 +717,17 @@
         right.append(badge(`Lean 4 · ${proof.status}`, proof.status === "verified" ? "ok" : proof.status === "contradicted" ? "bad" : "warn"));
       }
       head.append(right);
-      box.append(head, element("div", msg.text, "chat-msg-body"));
+      box.append(head);
+
+      if (msg.role === "assistant" && msg.thoughts?.length) {
+        const td = element("details", undefined, "thought-details");
+        td.append(element("summary", `Thought process (${msg.thoughts.length} step${msg.thoughts.length === 1 ? "" : "s"})`));
+        const joined = msg.thoughts.map(t => (msg.thoughts.length > 1 ? `[Step ${t.step}]\n${t.text}` : t.text)).join("\n\n");
+        td.append(element("pre", joined));
+        box.append(td);
+      }
+
+      box.append(element("div", msg.text, "chat-msg-body"));
 
       if (msg.role === "assistant") {
         const timeline = element("div", undefined, "step-timeline");
@@ -798,21 +808,60 @@
   let activeRunController = null;
   let activeCaseSeed = null;
 
+  function makeCasebookLogoAnim() {
+    const wrap = element("span", undefined, "cb-think-logo");
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML = `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path class="cb-bar cb-bar-1" d="M5 10.5l22-4.8v4L5 14.5z" fill="currentColor" style="color:var(--accent)"/>
+      <path class="cb-bar cb-bar-2" d="M5 17.2l17-3.7v4L5 21.2z" fill="currentColor" style="color:var(--accent)"/>
+      <path class="cb-bar cb-bar-3" d="M5 23.8l12-2.6v4L5 27.8z" fill="currentColor" style="color:var(--accent)"/>
+    </svg>`;
+    return wrap;
+  }
+
   function makeThinkingCard(onStop) {
     const card = element("article", undefined, "thinking-card");
     const head = element("div", undefined, "thinking-head");
     const status = element("div", undefined, "thinking-status");
-    const dots = element("span", undefined, "thinking-dots");
-    dots.append(element("i"), element("i"), element("i"));
-    const labelSpan = element("span", "Anadu is thinking…");
-    status.append(dots, labelSpan);
+    const labelSpan = element("span", "Connecting to Anadu…");
+    status.append(makeCasebookLogoAnim(), labelSpan);
+
+    const meta = element("div", undefined, "thinking-meta");
+    const timerSpan = element("span", "0.0s", "thinking-timer");
     const stopBtn = element("button", "Stop & Steer", "btn ghost xs");
     stopBtn.type = "button";
     stopBtn.addEventListener("click", onStop);
-    head.append(status, stopBtn);
+    meta.append(timerSpan, stopBtn);
+    head.append(status, meta);
+
+    const thoughtPanel = element("div", undefined, "thought-panel");
+    const thoughtHead = element("div", undefined, "thought-panel-head");
+    const thoughtTag = element("span", "Live Thought Process");
+    const thoughtStepBadge = element("span", "Streaming");
+    thoughtHead.append(thoughtTag, thoughtStepBadge);
+    const thoughtBox = element("div", "Waiting for reasoning tokens…", "thought-stream-box");
+    thoughtPanel.append(thoughtHead, thoughtBox);
+
     const stepLog = element("div", undefined, "live-activity-log");
-    card.append(head, stepLog);
-    return { card, labelSpan, stepLog };
+    const liveAnswer = element("div", "", "live-answer-box");
+    liveAnswer.hidden = true;
+
+    card.append(head, thoughtPanel, stepLog, liveAnswer);
+
+    const startedAt = performance.now();
+    const timerId = setInterval(() => {
+      timerSpan.textContent = ((performance.now() - startedAt) / 1000).toFixed(1) + "s";
+    }, 100);
+
+    return {
+      card,
+      labelSpan,
+      thoughtBox,
+      thoughtStepBadge,
+      stepLog,
+      liveAnswer,
+      stopTimer: () => clearInterval(timerId),
+    };
   }
 
   async function submitAnaduChat(questionText) {
@@ -839,18 +888,37 @@
     const logEl = el("anadu-chat-log");
     const controller = new AbortController();
     activeRunController = controller;
-    const { card: thinkCard, labelSpan, stepLog } = makeThinkingCard(() => {
+    const tc = makeThinkingCard(() => {
       controller.abort();
       window.Casebook.toast("Stopped run — type a steering instruction to redirect Anadu");
       el("anadu-chat-input")?.focus();
     });
-    logEl?.append(thinkCard);
+    logEl?.append(tc.card);
     if (logEl) logEl.scrollTop = logEl.scrollHeight;
+
+    let hasThoughtText = false;
+    let lastThoughtStep = null;
+
+    const appendThought = (step, delta) => {
+      if (!delta) return;
+      if (!hasThoughtText) {
+        tc.thoughtBox.textContent = "";
+        hasThoughtText = true;
+      }
+      if (step && lastThoughtStep !== null && step !== lastThoughtStep) {
+        tc.thoughtBox.textContent += `\n\n── Step ${step} ──\n`;
+      }
+      lastThoughtStep = step || lastThoughtStep || 1;
+      tc.thoughtStepBadge.textContent = `Step ${lastThoughtStep}`;
+      tc.thoughtBox.textContent += delta;
+      tc.thoughtBox.scrollTop = tc.thoughtBox.scrollHeight;
+      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+    };
 
     const addStepRow = (text, cls = "") => {
       const row = element("div", text, "live-step-row " + cls);
-      stepLog.append(row);
-      stepLog.scrollTop = stepLog.scrollHeight;
+      tc.stepLog.append(row);
+      tc.stepLog.scrollTop = tc.stepLog.scrollHeight;
       if (logEl) logEl.scrollTop = logEl.scrollHeight;
     };
 
@@ -859,10 +927,11 @@
     let finalData = null;
 
     try {
+      const priorHistory = chatHistory.slice(0, -1).map(m => ({ role: m.role, text: m.text }));
       const response = await fetch("/api/anadu-stream", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ question: q, seed: activeCaseSeed, deep }),
+        body: JSON.stringify({ question: q, seed: activeCaseSeed, history: priorHistory, deep }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -885,9 +954,18 @@
           let ev;
           try { ev = JSON.parse(line.slice(6)); } catch { continue; }
           if (ev.type === "thinking") {
-            labelSpan.textContent = ev.message || "Anadu is thinking…";
+            tc.labelSpan.textContent = ev.message || "Anadu is thinking…";
+            if (!hasThoughtText && ev.message) tc.thoughtBox.textContent = ev.message;
+          } else if (ev.type === "thought") {
+            tc.labelSpan.textContent = `Reasoning${ev.step ? ` · Step ${ev.step}` : ""}…`;
+            appendThought(ev.step, ev.delta);
+          } else if (ev.type === "answer_delta") {
+            tc.labelSpan.textContent = "Writing response…";
+            tc.liveAnswer.hidden = false;
+            tc.liveAnswer.textContent += ev.delta || "";
+            if (logEl) logEl.scrollTop = logEl.scrollHeight;
           } else if (ev.type === "tool_start") {
-            labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
+            tc.labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
             addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
           } else if (ev.type === "tool_done") {
             addStepRow(`✓ ${ev.evidence} · ${ev.request?.tool || "read"} completed`, "done");
@@ -906,7 +984,8 @@
         }
       }
 
-      thinkCard.remove();
+      tc.stopTimer();
+      tc.card.remove();
       if (finalData) {
         if (finalData.seed && Object.keys(finalData.seed).length) {
           activeCaseSeed = finalData.seed;
@@ -914,6 +993,7 @@
         chatHistory.push({
           role: "assistant", question: q, text: finalData.answer, model: finalData.model, mode: finalData.mode,
           observations: finalData.observations || [], proofs: finalData.proofs || [],
+          thoughts: finalData.thoughts || [],
           assembled_case: finalData.assembled_case || null, report: null,
         });
         if (finalData.assembled_case?.graph?.nodes?.length) {
@@ -933,12 +1013,13 @@
         renderEvidenceFeed();
       }
     } catch (err) {
-      thinkCard.remove();
+      tc.stopTimer();
+      tc.card.remove();
       if (err.name === "AbortError") {
         chatHistory.push({
           role: "assistant", question: q,
           text: "Paused on your request. Tell me which address, hop, or hypothesis you want me to focus on next.",
-          model: "Anadu", mode: "conversational", observations: [], proofs: [],
+          model: "Anadu", mode: "conversational", observations: [], proofs: [], thoughts: [],
         });
         renderChatLog();
       } else {
@@ -949,6 +1030,13 @@
       submit.disabled = false;
     }
   }
+
+  el("anadu-chat-input")?.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      el("anadu-chat-form")?.requestSubmit();
+    }
+  });
 
   el("anadu-chat-form").addEventListener("submit", e => {
     e.preventDefault();
