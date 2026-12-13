@@ -1,0 +1,273 @@
+"""Persistent SQLite storage for investigation cases, custom entity labels, and watchlists."""
+
+from contextlib import closing
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+from uuid import uuid4
+
+from evidence import valid_key
+from wallet import wallet_history
+
+
+BTC_ADDR_RE = re.compile(r"^(?:bc1[a-z0-9]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$")
+TRON_ADDR_RE = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
+
+
+DEFAULT_STORE = Path.home() / ".casebook" / "cases.sqlite3"
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS cases (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    graph_json TEXT NOT NULL DEFAULT '{"nodes":[],"edges":[],"memos":[]}',
+    items_json TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS labels (
+    address TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'custom',
+    color TEXT NOT NULL DEFAULT '#38bdf8',
+    note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watchlists (
+    address TEXT PRIMARY KEY,
+    label TEXT NOT NULL DEFAULT '',
+    list_name TEXT NOT NULL DEFAULT 'Default',
+    min_sol REAL NOT NULL DEFAULT 0,
+    last_slot INTEGER,
+    last_signature TEXT,
+    last_checked_at TEXT,
+    created_at TEXT NOT NULL
+);
+"""
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _store_path(store=None):
+    path = Path(store or os.environ.get("CASEBOOK_CASE_STORE") or DEFAULT_STORE).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _connect(store=None):
+    db = sqlite3.connect(_store_path(store), timeout=10)
+    db.row_factory = sqlite3.Row
+    db.executescript(SCHEMA)
+    return db
+
+
+def _validate_address(address):
+    if not isinstance(address, str):
+        raise ValueError("Enter a valid Solana, EVM, Bitcoin, or Tron address.")
+    addr = address.strip()
+    if (valid_key(addr, 32)
+            or (len(addr) == 42 and addr.startswith("0x") and all(c in "0123456789abcdefABCDEF" for c in addr[2:]))
+            or BTC_ADDR_RE.fullmatch(addr)
+            or TRON_ADDR_RE.fullmatch(addr)):
+        return addr
+    raise ValueError("Enter a valid Solana, EVM (0x), Bitcoin (bc1/1/3), or Tron (T...) address.")
+
+
+# ---------------- Cases ----------------
+
+def list_cases(*, store=None):
+    with closing(_connect(store)) as db:
+        rows = db.execute("SELECT id, title, summary, status, created_at, updated_at, graph_json, items_json FROM cases ORDER BY updated_at DESC").fetchall()
+    result = []
+    for row in rows:
+        graph = json.loads(row["graph_json"])
+        items = json.loads(row["items_json"])
+        result.append({
+            "id": row["id"], "title": row["title"], "summary": row["summary"], "status": row["status"],
+            "created_at": row["created_at"], "updated_at": row["updated_at"],
+            "node_count": len(graph.get("nodes", [])), "edge_count": len(graph.get("edges", [])),
+            "item_count": len(items),
+        })
+    return {"cases": result}
+
+
+def get_case(case_id, *, store=None):
+    with closing(_connect(store)) as db:
+        row = db.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+    if row is None:
+        raise LookupError("Case not found.")
+    return {
+        "id": row["id"], "title": row["title"], "summary": row["summary"], "status": row["status"],
+        "created_at": row["created_at"], "updated_at": row["updated_at"],
+        "graph": json.loads(row["graph_json"]), "items": json.loads(row["items_json"]),
+    }
+
+
+def save_case(payload, *, case_id=None, store=None):
+    if not isinstance(payload, dict):
+        raise ValueError("Case payload must be a JSON object.")
+    title = str(payload.get("title") or "").strip()
+    if not title or len(title) > 160:
+        raise ValueError("Provide a case title between 1 and 160 characters.")
+    summary = str(payload.get("summary") or "").strip()[:4000]
+    status = str(payload.get("status") or "open").strip()
+    if status not in ("open", "monitoring", "closed"):
+        raise ValueError("Case status must be open, monitoring, or closed.")
+    graph = payload.get("graph") if isinstance(payload.get("graph"), dict) else {"nodes": [], "edges": [], "memos": []}
+    items = payload.get("items") if isinstance(payload.get("items"), list) else []
+    now = _now()
+    cid = case_id or str(payload.get("id") or f"case-{uuid4().hex[:10]}")
+    with closing(_connect(store)) as db, db:
+        existing = db.execute("SELECT created_at FROM cases WHERE id = ?", (cid,)).fetchone()
+        created = existing["created_at"] if existing else now
+        db.execute(
+            """INSERT INTO cases(id, title, summary, status, created_at, updated_at, graph_json, items_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 title=excluded.title, summary=excluded.summary, status=excluded.status,
+                 updated_at=excluded.updated_at, graph_json=excluded.graph_json, items_json=excluded.items_json""",
+            (cid, title, summary, status, created, now,
+             json.dumps(graph, ensure_ascii=True), json.dumps(items, ensure_ascii=True)),
+        )
+    return get_case(cid, store=store)
+
+
+def delete_case(case_id, *, store=None):
+    with closing(_connect(store)) as db, db:
+        cur = db.execute("DELETE FROM cases WHERE id = ?", (case_id,))
+        if cur.rowcount == 0:
+            raise LookupError("Case not found.")
+    return {"deleted": case_id}
+
+
+def pin_case_item(case_id, item, *, store=None):
+    case = get_case(case_id, store=store)
+    if not isinstance(item, dict) or not item.get("kind"):
+        raise ValueError("Evidence item requires a kind.")
+    digest = sha256(json.dumps(item, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    entry = {"id": f"ev-{uuid4().hex[:8]}", "pinned_at": _now(), "sha256": digest, **item}
+    case["items"].append(entry)
+    return save_case(case, case_id=case_id, store=store)
+
+
+# ---------------- Custom Labels ----------------
+
+def list_labels(*, store=None):
+    with closing(_connect(store)) as db:
+        rows = db.execute("SELECT address, name, category, color, note, updated_at FROM labels ORDER BY updated_at DESC").fetchall()
+    return {"labels": [{**dict(r), "origin": "user_label"} for r in rows]}
+
+
+def upsert_label(address, name, *, category="custom", color="#38bdf8", note="", store=None):
+    addr = _validate_address(address)
+    clean_name = str(name or "").strip()
+    if not clean_name or len(clean_name) > 80:
+        raise ValueError("Provide a label name between 1 and 80 characters.")
+    clean_cat = str(category or "custom").strip()[:32]
+    clean_color = str(color or "#38bdf8").strip()
+    if not clean_color.startswith("#") or len(clean_color) not in (4, 7):
+        clean_color = "#38bdf8"
+    clean_note = str(note or "").strip()[:1000]
+    now = _now()
+    with closing(_connect(store)) as db, db:
+        db.execute(
+            """INSERT INTO labels(address, name, category, color, note, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(address) DO UPDATE SET
+                 name=excluded.name, category=excluded.category, color=excluded.color,
+                 note=excluded.note, updated_at=excluded.updated_at""",
+            (addr, clean_name, clean_cat, clean_color, clean_note, now),
+        )
+    return {"address": addr, "name": clean_name, "category": clean_cat, "color": clean_color,
+            "note": clean_note, "updated_at": now, "origin": "user_label"}
+
+
+def delete_label(address, *, store=None):
+    addr = _validate_address(address)
+    with closing(_connect(store)) as db, db:
+        cur = db.execute("DELETE FROM labels WHERE address = ?", (addr,))
+        if cur.rowcount == 0:
+            raise LookupError("Label not found.")
+    return {"deleted": addr}
+
+
+# ---------------- Watchlists ----------------
+
+def list_watchlists(*, store=None):
+    with closing(_connect(store)) as db:
+        rows = db.execute("SELECT * FROM watchlists ORDER BY list_name, created_at DESC").fetchall()
+    return {"watchlists": [dict(r) for r in rows]}
+
+
+def upsert_watch(address, *, label="", list_name="Default", min_sol=0.0, store=None):
+    addr = address.strip() if isinstance(address, str) else ""
+    if not valid_key(addr, 32):
+        raise ValueError("Watchlists monitor 32-byte Solana addresses.")
+    clean_label = str(label or "").strip()[:80]
+    clean_list = str(list_name or "Default").strip()[:48] or "Default"
+    try:
+        threshold = max(0.0, float(min_sol))
+    except (TypeError, ValueError):
+        raise ValueError("Minimum SOL threshold must be a nonnegative number.") from None
+    now = _now()
+    with closing(_connect(store)) as db, db:
+        db.execute(
+            """INSERT INTO watchlists(address, label, list_name, min_sol, created_at)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(address) DO UPDATE SET
+                 label=excluded.label, list_name=excluded.list_name, min_sol=excluded.min_sol""",
+            (addr, clean_label, clean_list, threshold, now),
+        )
+        row = db.execute("SELECT * FROM watchlists WHERE address = ?", (addr,)).fetchone()
+    return dict(row)
+
+
+def delete_watch(address, *, store=None):
+    addr = address.strip() if isinstance(address, str) else ""
+    if not valid_key(addr, 32):
+        raise ValueError("Enter a valid Solana address.")
+    with closing(_connect(store)) as db, db:
+        cur = db.execute("DELETE FROM watchlists WHERE address = ?", (addr,))
+        if cur.rowcount == 0:
+            raise LookupError("Watched address not found.")
+    return {"deleted": addr}
+
+
+def check_watchlist(*, address=None, store=None, history_fn=None):
+    """Poll finalized mentions for watched Solana addresses and return newly observed alerts."""
+    fetch = history_fn or wallet_history
+    alerts = []
+    now = _now()
+    with closing(_connect(store)) as db:
+        if address:
+            rows = db.execute("SELECT * FROM watchlists WHERE address = ?", (address,)).fetchall()
+        else:
+            rows = db.execute("SELECT * FROM watchlists ORDER BY list_name, address LIMIT 12").fetchall()
+        for row in rows:
+            addr = row["address"]
+            try:
+                page = fetch(addr, until=row["last_signature"])
+                events = page.get("events") or []
+            except Exception as error:
+                alerts.append({"address": addr, "label": row["label"], "status": "error", "error": str(error), "new_events": []})
+                continue
+            latest_sig = events[0]["signature"] if events else row["last_signature"]
+            latest_slot = events[0]["slot"] if events else row["last_slot"]
+            with db:
+                db.execute(
+                    "UPDATE watchlists SET last_slot=?, last_signature=?, last_checked_at=? WHERE address=?",
+                    (latest_slot, latest_sig, now, addr),
+                )
+            alerts.append({
+                "address": addr, "label": row["label"], "list_name": row["list_name"],
+                "status": "checked", "checked_at": now, "latest_slot": latest_slot,
+                "new_count": len(events), "new_events": events[:8],
+            })
+    return {"checked_at": now, "results": alerts}
