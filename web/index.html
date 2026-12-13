@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#080c12">
+  <meta name="theme-color" content="#070a0f">
   <title>Casebook · Solana Forensic Terminal</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080c12'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%2310b981'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070a0f'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%2310b981'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="investigate.css">
   <script src="training-data.js" defer></script>
@@ -16,629 +16,750 @@
   <script src="app.js" defer></script>
   <script src="investigate.js" defer></script>
   <script src="protocols.js" defer></script>
+  <script src="cases-graph.js" defer></script>
+  <script src="intel-tools.js" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main workspace</a>
 
   <header class="topbar">
     <div class="topbar-left">
-      <a href="#wallet" class="brand" aria-label="Casebook home">
+      <a href="#investigate" class="brand" aria-label="Casebook home">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="brand-name">Casebook</span>
-        <span class="brand-tag">SOLANA</span>
+        <span class="brand-tag">ANADU</span>
       </a>
     </div>
 
-    <form id="omnibox-form" class="omnibox" role="search" aria-label="Universal Solana lookup">
+    <form id="omnibox-form" class="omnibox" role="search" aria-label="Universal command bar">
       <svg class="ico omnibox-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       <input id="omnibox-input" name="query" type="search" spellcheck="false" autocapitalize="off" autocomplete="off"
-             aria-label="Search Solana wallet, program, mint, or transaction signature"
-             placeholder="Paste wallet, program, mint, or tx signature…">
+             aria-label="Inspect any wallet, tx, program, .sol, .eth, URL, or ask Anadu"
+             placeholder="Paste a wallet, tx, program, .sol, .eth, URL, or ask Anadu…">
       <kbd class="shortcut" aria-hidden="true">/</kbd>
-      <button type="submit" class="btn primary compact">Inspect</button>
+      <button type="submit" class="btn primary xs" style="border-radius:99px;padding:0 12px">Go</button>
     </form>
 
     <div class="topbar-controls">
-      <button type="button" id="tz-toggle" class="icon-pill" title="Toggle UTC or local time" aria-label="Toggle UTC or local timezone">UTC</button>
+      <button type="button" id="tz-toggle" class="icon-pill" title="Toggle UTC or local time">UTC</button>
       <button type="button" id="theme-toggle" class="icon-pill" title="Switch color theme" aria-label="Switch color theme">
         <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v1.5M10 15.5V17M3 10h1.5M15.5 10H17M5.05 5.05l1.06 1.06M13.89 13.89l1.06 1.06M14.95 5.05l-1.06 1.06M6.11 13.89l-1.06 1.06M13 10a3 3 0 11-6 0 3 3 0 016 0z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
-      <div class="engine-pill" id="engine-status" title="Local backend and Lean 4 prover status">
+      <div class="engine-pill" id="engine-status" title="Agent & Lean 4 verifier status">
         <span class="status-dot" aria-hidden="true"></span>
-        <span id="engine-status-text">Mainnet · Checking…</span>
+        <span id="engine-status-text">Checking…</span>
       </div>
     </div>
   </header>
 
   <div class="shell">
-    <nav class="rail" aria-label="Primary workspaces">
-      <a href="#wallet" data-page="wallet">
-        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M13 10h4.5M2.5 8h15" stroke="currentColor" stroke-width="1.5"/></svg>
-        <span>Wallet Desk</span>
-      </a>
-      <a href="#trace" data-page="trace">
-        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4.5h12M4 9.5h8M8 14.5h8M6 9.5v5h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>CPI Tracer</span>
-      </a>
-      <a href="#program" data-page="program">
-        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 6L3 10l4 4M13 6l4 4-4 4M11 4.5l-2 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Program Lab</span>
-      </a>
-      <a href="#forensics" data-page="forensics">
-        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="5" cy="10" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="5.5" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="14.5" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M7.1 9l5.8-2.6M7.1 11l5.8 2.6" stroke="currentColor" stroke-width="1.5"/></svg>
-        <span>Bridge &amp; Launch</span>
-      </a>
-      <a href="#replay" data-page="replay">
-        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 15.5V4.5M3.5 15.5h13M6.5 12.5l3-3.5 2.5 2 4-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Market Replay</span>
-      </a>
-      <a href="#anadu" data-page="anadu">
+    <nav class="rail" aria-label="Workspaces">
+      <div class="rail-section-label">Terminal</div>
+      <a href="#investigate" data-page="investigate">
         <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5L10 2.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.5"/></svg>
-        <span>Anadu Lab</span>
+        <span>Investigate</span>
       </a>
-      <a href="#coverage" data-page="coverage">
-        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h14M8.5 8v8.5" stroke="currentColor" stroke-width="1.5"/></svg>
-        <span>Coverage</span>
+      <a href="#explorer" data-page="explorer">
+        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.8" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>Inspect</span>
       </a>
+      <a href="#ops" data-page="ops">
+        <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 8.5h14M8.5 8.5v8" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>Workspace</span>
+      </a>
+
+      <div class="rail-footer">
+        <span class="mono" id="rail-model-badge">Anadu</span>
+        <span id="anadu-lean-badge">Lean 4 · Checking…</span>
+      </div>
     </nav>
 
     <main id="main-content" tabindex="-1">
       <p id="omnibox-status" class="banner-status" role="status" aria-live="polite" hidden></p>
 
-      <!-- ===================== 1. WALLET & ENTITY DESK ===================== -->
-      <section id="wallet" data-view="wallet" aria-labelledby="wallet-title">
-        <div class="view-head">
-          <div>
-            <h1 id="wallet-title">Wallet &amp; Entity Desk</h1>
-            <p class="subtitle">Finalized history, CoinGecko portfolio valuation, resumable SQLite archive, Kamino positions, and funding paths.</p>
-          </div>
-          <div class="head-actions">
-            <button type="button" id="previous-wallet" class="btn ghost compact" hidden>← Previous</button>
-            <button type="button" id="recorded-wallet" class="btn secondary compact" hidden>Load example trace</button>
-          </div>
-        </div>
-
-        <form id="subject-lookup" class="inline-bar" role="search">
-          <input id="subject-input" name="subject" type="search" required spellcheck="false" autocapitalize="off" autocomplete="off"
-                 aria-label="Solana wallet address or transaction signature"
-                 placeholder="Enter Solana wallet address (or tx signature to jump to CPI Tracer)…">
-          <button type="submit" class="btn primary">Open Subject</button>
-        </form>
-        <p id="lookup-status" class="field-error" role="status" aria-live="polite" hidden></p>
-
-        <div id="wallet-workspace" hidden>
-          <div class="subject-card panel">
-            <div class="subject-identity">
-              <div id="identicon" aria-hidden="true"></div>
-              <div class="subject-meta">
-                <div class="subject-title-row">
-                  <h2 id="subject-name" class="mono" translate="no"></h2>
-                  <button type="button" id="copy-subject" class="btn ghost xs" aria-label="Copy full wallet address">Copy</button>
-                  <span id="subject-attribution" class="badge neutral" hidden></span>
+      <!-- ==================================================================
+           1. INVESTIGATE (Home · Autonomous Anadu + Navigable Live Graph)
+           ================================================================== -->
+      <section id="investigate" data-view="investigate" aria-labelledby="investigate-title">
+        <div class="investigate-split">
+          <!-- Left: Autonomous Anadu -->
+          <section class="anadu-pane" aria-label="Anadu autonomous investigator">
+            <header class="anadu-header">
+              <div class="anadu-title-wrap">
+                <div class="anadu-orb" aria-hidden="true">A</div>
+                <div>
+                  <h1 id="investigate-title" style="font-size:15px">Anadu</h1>
+                  <p id="anadu-backend-label" class="muted xs">Autonomous on-chain investigator · Lean 4 verified</p>
                 </div>
-                <p id="subject-full" class="mono muted small wrap" translate="no"></p>
-                <p id="investigation-status" class="muted small" role="status" aria-live="polite"></p>
-              </div>
-            </div>
-            <div class="subject-actions">
-              <button type="button" id="ask-anadu-wallet" class="btn primary compact">Ask Anadu</button>
-              <button type="button" id="open-as-program" class="btn ghost compact">Inspect as Program</button>
-              <button type="button" id="watch-wallet" class="btn secondary compact">Watch address</button>
-              <p id="watch-status" class="muted xs" role="status" hidden></p>
-            </div>
-          </div>
-
-          <div class="kpi-strip" id="wallet-kpis">
-            <div class="kpi-card">
-              <span class="kpi-label">Priced Portfolio (USD)</span>
-              <strong class="kpi-value mono" id="kpi-portfolio-usd">—</strong>
-              <span class="kpi-sub" id="kpi-portfolio-sub">Open Portfolio tab to fetch</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Loaded Mentions</span>
-              <strong class="kpi-value mono" id="kpi-events-count">0</strong>
-              <span class="kpi-sub" id="kpi-events-sub">Finalized records</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Observed Counterparties</span>
-              <strong class="kpi-value mono" id="kpi-peers-count">0</strong>
-              <span class="kpi-sub">Direct transfer links</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">SQLite Archive</span>
-              <strong class="kpi-value mono" id="kpi-archive-count">—</strong>
-              <span class="kpi-sub" id="kpi-archive-sub">Token-account aware</span>
-            </div>
-          </div>
-
-          <div class="subtabs" role="tablist" aria-label="Wallet views">
-            <button type="button" role="tab" data-detail="timeline" aria-selected="true">Activity</button>
-            <button type="button" role="tab" data-detail="portfolio" aria-selected="false">Portfolio &amp; PnL</button>
-            <button type="button" role="tab" data-detail="archive" aria-selected="false">Archive &amp; Counterparties</button>
-            <button type="button" role="tab" data-detail="positions" aria-selected="false">Kamino Positions</button>
-            <button type="button" role="tab" data-detail="funding" aria-selected="false">Funding &amp; Timing</button>
-          </div>
-
-          <!-- Activity split desk -->
-          <div id="desk-timeline" class="desk-grid">
-            <section class="panel" aria-label="Wallet activity timeline">
-              <div id="desk-timeline-body"></div>
-            </section>
-            <aside class="panel receipt-pane" aria-labelledby="receipt-pane-title">
-              <header class="pane-header"><h2 id="receipt-pane-title" tabindex="-1">Selected Receipt</h2></header>
-              <div id="desk-receipt"></div>
-            </aside>
-          </div>
-
-          <!-- Portfolio & PnL -->
-          <div id="desk-portfolio" class="panel" hidden>
-            <div class="panel-head">
-              <div>
-                <h2>SOL, SPL &amp; Token-2022 Portfolio</h2>
-                <p>Finalized balances grouped by mint with CoinGecko / GeckoTerminal USD quotes.</p>
               </div>
               <div class="head-actions">
-                <label class="toggle-check"><input type="checkbox" id="portfolio-analytics"> <span>CoinGecko Analyst PnL</span></label>
-                <button type="button" id="load-portfolio" class="btn primary compact">Fetch Portfolio</button>
+                <button type="button" id="anadu-export-md" class="btn ghost xs">Export .md</button>
+                <button type="button" id="anadu-clear" class="btn secondary xs">New Case</button>
+              </div>
+            </header>
+
+            <div id="anadu-chat-log" class="anadu-thread" aria-live="polite"></div>
+
+            <p id="anadu-status" class="status-line" role="status" hidden></p>
+
+            <div class="anadu-composer-wrap">
+              <form id="anadu-chat-form" class="composer-box">
+                <textarea id="anadu-chat-input" name="question" rows="2" required spellcheck="true"
+                          aria-label="Prompt Anadu"
+                          placeholder="Ask Anadu to investigate any wallet, .sol / .eth name, program, or transaction…"></textarea>
+                <div class="composer-footer">
+                  <label class="toggle-check">
+                    <input type="checkbox" id="anadu-deep-mode" checked>
+                    <span>Autonomous multi-step trace</span>
+                  </label>
+                  <button type="submit" class="btn primary compact">Run</button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <!-- Right: Navigable Live Case Graph -->
+          <section class="canvas-pane" aria-label="Interactive flow graph">
+            <div class="graph-toolbar">
+              <input id="case-title-input" type="text" placeholder="Untitled investigation…" style="flex:1;min-width:150px;height:30px;padding:4px 9px">
+              <select id="graph-asset-filter" aria-label="Filter asset" style="width:auto;height:30px;padding:4px 8px"><option value="">All assets</option></select>
+              <button type="button" id="graph-save-case" class="btn secondary xs">Save</button>
+              <button type="button" id="graph-export-canvas" class="btn ghost xs">.canvas</button>
+              <button type="button" id="graph-export-mermaid" class="btn ghost xs">Mermaid</button>
+            </div>
+
+            <div class="graph-stage-wrap" id="graph-stage">
+              <div class="graph-world" id="graph-world">
+                <svg class="graph-edges" id="graph-edges" aria-hidden="true"></svg>
+                <div id="graph-nodes"></div>
+              </div>
+              <div class="graph-empty-state" id="graph-empty-state">
+                <div class="graph-empty-card">
+                  <strong class="small">Live Flow Canvas</strong>
+                  <p class="muted xs">Run an investigation with Anadu on the left, or trace an address below. Each new case starts on a clean canvas.</p>
+                </div>
+              </div>
+              <div class="graph-floating-controls" role="toolbar" aria-label="Graph navigation">
+                <button type="button" id="graph-zoom-out" class="btn ghost xs" title="Zoom out">−</button>
+                <span id="graph-zoom-label" class="mono xs muted" style="padding:0 4px">100%</span>
+                <button type="button" id="graph-zoom-in" class="btn ghost xs" title="Zoom in">+</button>
+                <button type="button" id="graph-fit" class="btn ghost xs" title="Center and fit graph">Fit</button>
+                <button type="button" id="graph-layout" class="btn ghost xs" title="Auto-arrange layout">Layout</button>
+                <button type="button" id="graph-clear" class="btn ghost xs" title="Clear canvas">Clear</button>
               </div>
             </div>
-            <p id="portfolio-status" class="status-line" role="status" hidden></p>
-            <div id="portfolio-body"></div>
-          </div>
 
-          <!-- Archive & Counterparties -->
-          <div id="desk-archive" class="stack" hidden>
-            <div class="desk-grid">
-              <section class="panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>Transfer Map</h2>
-                    <p id="map-meta">Observed transfer relationships for loaded activity.</p>
+            <form id="graph-expand-form" class="graph-toolbar" style="border-top:1px solid var(--line);border-bottom:0">
+              <input name="address" required spellcheck="false" placeholder="Address to trace onto canvas (Solana or 0x)…" style="flex:1;min-width:170px;height:30px;padding:4px 9px">
+              <select name="chain" style="width:auto;height:30px;padding:4px 8px"><option value="solana">SOL</option><option value="ethereum">ETH</option><option value="arbitrum">ARB</option><option value="base">BASE</option></select>
+              <select name="direction" style="width:auto;height:30px;padding:4px 8px"><option value="out">Outflows</option><option value="in">Inflows</option><option value="both">Both</option></select>
+              <select name="max_hops" style="width:auto;height:30px;padding:4px 8px"><option value="1">1 hop</option><option value="2" selected>2 hops</option><option value="3">3 hops</option></select>
+              <input name="min_amount" type="number" step="any" min="0" value="1" title="Minimum amount" style="width:66px;height:30px;padding:4px 7px">
+              <button type="submit" class="btn primary xs">Trace</button>
+            </form>
+            <p id="graph-status" class="status-line" role="status" hidden></p>
+
+            <div class="graph-bottom-drawer">
+              <div id="graph-inspector"></div>
+              <pre id="graph-mermaid-preview" class="code-block" hidden></pre>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           2. INSPECT (One Smart Universal Search + Contextual Entity/Tx/Program/Analysis Views)
+           ================================================================== -->
+      <section id="explorer" data-view="explorer" aria-labelledby="explorer-title" hidden>
+        <div class="view-head">
+          <div>
+            <h1 id="explorer-title">Inspect</h1>
+            <p class="subtitle">Paste any wallet, transaction, program, PDA, or .sol / .eth name — Casebook detects the entity automatically.</p>
+          </div>
+          <div class="workspace-pills" role="tablist" aria-label="Inspector modes">
+            <button type="button" role="tab" data-exp-tab="wallets" aria-selected="true">Entity &amp; Wallets</button>
+            <button type="button" role="tab" data-exp-tab="traces" aria-selected="false">Transactions &amp; Scorecard</button>
+            <button type="button" role="tab" data-exp-tab="programs" aria-selected="false">Programs &amp; State</button>
+            <button type="button" role="tab" data-exp-tab="bridges" aria-selected="false">Bridges &amp; Clustering</button>
+          </div>
+        </div>
+
+        <!-- Single Smart Lookup Bar -->
+        <form id="smart-inspect-form" class="inline-bar" role="search">
+          <input id="smart-inspect-input" name="q" type="search" required spellcheck="false" autocomplete="off"
+                 placeholder="Paste Solana address/tx/program, 0x EVM address/tx, Bitcoin, Tron, .sol, or .eth…">
+          <button type="submit" class="btn primary">Inspect</button>
+        </form>
+        <p id="smart-inspect-status" class="status-line" style="border-radius:8px;margin-bottom:12px" role="status" hidden></p>
+        <div id="smart-identity-card" class="panel" style="margin-bottom:14px" hidden></div>
+
+        <!-- 2A. ENTITY & WALLETS -->
+        <div id="exp-wallets" class="stack">
+          <form id="subject-lookup" hidden><input id="subject-input" name="subject" type="search"></form>
+          <p id="lookup-status" class="field-error" role="status" hidden></p>
+          <form id="mc-form" hidden><input name="q"><input name="chain"></form>
+          <p id="mc-status" class="status-line" role="status" hidden></p>
+          <section id="mc-result" class="panel" hidden></section>
+
+          <div id="wallet-workspace" hidden>
+            <div class="subject-card panel">
+              <div class="subject-identity">
+                <div id="identicon" aria-hidden="true"></div>
+                <div class="subject-meta">
+                  <div class="subject-title-row">
+                    <h2 id="subject-name" class="mono" translate="no"></h2>
+                    <button type="button" id="copy-subject" class="btn ghost xs">Copy</button>
+                    <span id="subject-attribution" class="badge neutral" hidden></span>
                   </div>
+                  <p id="subject-full" class="mono muted xs wrap" translate="no"></p>
+                  <p id="investigation-status" class="muted xs" role="status"></p>
                 </div>
-                <div id="peer-map">
-                  <div id="wallet-map" role="group" aria-label="Counterparty transfer map">
-                    <canvas id="map-lines" aria-hidden="true"></canvas>
-                    <div id="map-nodes"></div>
-                  </div>
-                  <div class="map-key">
-                    <span><i class="dot-root"></i>Subject</span>
-                    <span><i class="dot-peer"></i>Counterparty</span>
-                    <span id="map-range"></span>
-                  </div>
+              </div>
+              <div class="subject-actions">
+                <button type="button" id="previous-wallet" class="btn ghost compact" hidden>← Back</button>
+                <button type="button" id="recorded-wallet" class="btn ghost compact" hidden>Sample</button>
+                <button type="button" id="ask-anadu-wallet" class="btn primary compact">Ask Anadu</button>
+                <button type="button" id="open-as-program" class="btn ghost compact">Program View</button>
+                <button type="button" id="watch-wallet" class="btn secondary compact">Watch</button>
+                <p id="watch-status" class="muted xs" role="status" hidden></p>
+              </div>
+            </div>
+
+            <div class="kpi-strip">
+              <div class="kpi-card"><span class="kpi-label">Priced Portfolio</span><strong class="kpi-value mono" id="kpi-portfolio-usd">—</strong><span class="kpi-sub" id="kpi-portfolio-sub">Open Portfolio</span></div>
+              <div class="kpi-card"><span class="kpi-label">Loaded Mentions</span><strong class="kpi-value mono" id="kpi-events-count">0</strong><span class="kpi-sub" id="kpi-events-sub">Finalized</span></div>
+              <div class="kpi-card"><span class="kpi-label">Counterparties</span><strong class="kpi-value mono" id="kpi-peers-count">0</strong><span class="kpi-sub">Direct links</span></div>
+              <div class="kpi-card"><span class="kpi-label">Local Archive</span><strong class="kpi-value mono" id="kpi-archive-count">—</strong><span class="kpi-sub" id="kpi-archive-sub">Token-account aware</span></div>
+            </div>
+
+            <div class="subtabs" role="tablist" style="margin-bottom:12px">
+              <button type="button" role="tab" data-detail="timeline" aria-selected="true">Activity</button>
+              <button type="button" role="tab" data-detail="portfolio" aria-selected="false">Portfolio</button>
+              <button type="button" role="tab" data-detail="pnl" aria-selected="false">Cost-Basis PnL</button>
+              <button type="button" role="tab" data-detail="archive" aria-selected="false">Counterparties</button>
+              <button type="button" role="tab" data-detail="positions" aria-selected="false">Positions</button>
+              <button type="button" role="tab" data-detail="funding" aria-selected="false">Funding</button>
+              <button type="button" role="tab" data-detail="impersonator" aria-selected="false">Delegates</button>
+            </div>
+
+            <div id="desk-timeline" class="desk-grid">
+              <section class="panel"><div id="desk-timeline-body"></div></section>
+              <aside class="panel receipt-pane"><header class="panel-head"><h2 id="receipt-pane-title" tabindex="-1">Selected Receipt</h2></header><div id="desk-receipt"></div></aside>
+            </div>
+
+            <div id="desk-portfolio" class="panel" hidden>
+              <div class="panel-head">
+                <div><h2>Portfolio Valuation</h2><p>Finalized SOL, SPL &amp; Token-2022 balances with USD quotes.</p></div>
+                <div class="head-actions">
+                  <label class="toggle-check"><input type="checkbox" id="portfolio-analytics"> <span>Indexed PnL</span></label>
+                  <button type="button" id="load-portfolio" class="btn primary compact">Fetch Portfolio</button>
                 </div>
-                <div id="peer-rows"></div>
-              </section>
+              </div>
+              <p id="portfolio-status" class="status-line" role="status" hidden></p>
+              <div id="portfolio-body"></div>
+            </div>
+
+            <div id="desk-pnl" class="panel" hidden>
+              <div class="panel-head">
+                <div><h2>Cost-Basis PnL Ledger</h2><p>FIFO, LIFO, or Average-Cost accounting with missing-basis warnings and Lean 4 cent check.</p></div>
+                <div class="head-actions">
+                  <select id="pnl-method" style="width:auto"><option value="fifo">FIFO</option><option value="lifo">LIFO</option><option value="avg">Average Cost</option></select>
+                  <button type="button" id="run-pnl-btn" class="btn primary compact">Calculate</button>
+                </div>
+              </div>
+              <p id="pnl-status" class="status-line" role="status" hidden></p>
+              <div id="pnl-result" class="panel-body"></div>
+            </div>
+
+            <div id="desk-archive" class="stack" hidden>
+              <div class="desk-grid">
+                <section class="panel">
+                  <div class="panel-head"><div><h2>Transfer Map</h2><p id="map-meta">Observed transfer relationships.</p></div></div>
+                  <div id="peer-map">
+                    <div id="wallet-map" role="group"><canvas id="map-lines" aria-hidden="true"></canvas><div id="map-nodes"></div></div>
+                    <div class="map-key"><span><i class="dot-root"></i>Subject</span><span><i class="dot-peer"></i>Counterparty</span><span id="map-range"></span></div>
+                  </div>
+                  <div id="peer-rows"></div>
+                </section>
+                <section class="panel">
+                  <div class="panel-head">
+                    <div><h2>Local Wallet Archive</h2><p>Resumable SPL &amp; Token-2022 indexer.</p></div>
+                    <div class="head-actions">
+                      <button type="button" id="read-archive" class="btn secondary compact">Read Local</button>
+                      <button type="button" id="index-archive" class="btn primary compact">Index +2 Pages</button>
+                    </div>
+                  </div>
+                  <p id="archive-status" class="status-line" role="status" hidden></p>
+                  <div id="archive-body"></div>
+                </section>
+              </div>
+            </div>
+
+            <div id="desk-positions" class="panel" hidden></div>
+
+            <div id="desk-funding" class="stack" hidden>
               <section class="panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>Resumable SQLite Wallet Archive</h2>
-                    <p>Discovers current SPL &amp; Token-2022 accounts and follows historical accounts in receipts.</p>
+                <div class="panel-head"><div><h2>Inbound SOL Funding</h2><p>Trace confirmed inbound native SOL transfers up to 3 hops.</p></div></div>
+                <form class="form-grid" id="funding-form">
+                  <div class="form-row">
+                    <label>Target address<input name="address" required spellcheck="false"></label>
+                    <label>Before signature <span class="opt">Optional</span><input name="before" spellcheck="false"></label>
+                    <label style="flex:0 0 110px">Depth<select name="depth"><option value="1">1 hop</option><option value="2" selected>2 hops</option><option value="3">3 hops</option></select></label>
                   </div>
                   <div class="head-actions">
-                    <button type="button" id="read-archive" class="btn secondary compact">Read Local</button>
-                    <button type="button" id="index-archive" class="btn primary compact">Index +2 Pages</button>
+                    <button type="submit" class="btn primary compact">Trace Funding</button>
+                    <button type="button" id="captured-funding" class="btn ghost compact">Captured Example</button>
                   </div>
-                </div>
-                <p id="archive-status" class="status-line" role="status" hidden></p>
-                <div id="archive-body"></div>
+                </form>
+                <p id="funding-status" class="status-line" role="status" hidden></p>
+                <div id="funding-result" class="panel-body" hidden></div>
+              </section>
+              <section class="panel">
+                <div class="panel-head"><div><h2 id="funding-check-title">Slot Chronology Verification (Lean 4)</h2><p>Check whether a proposed source transaction contradicts finalized slot order.</p></div></div>
+                <form class="form-grid" id="funding-check-form">
+                  <div class="form-row">
+                    <label>Proposed source signature<input name="source" required spellcheck="false"></label>
+                    <label>Target signature<input name="target" required spellcheck="false"></label>
+                  </div>
+                  <button type="submit" class="btn secondary compact">Verify Order</button>
+                </form>
+                <p id="funding-check-status" class="status-line" role="status" hidden></p>
+                <div id="funding-check-result" hidden></div>
               </section>
             </div>
-          </div>
 
-          <!-- Kamino Positions -->
-          <div id="desk-positions" class="panel" hidden></div>
-
-          <!-- Funding Connections & Lean Timing -->
-          <div id="desk-funding" class="stack" hidden>
-            <section class="panel">
+            <div id="desk-impersonator" class="panel" hidden>
               <div class="panel-head">
-                <div>
-                  <h2>Multi-Hop Inbound SOL Funding</h2>
-                  <p>Follow confirmed inbound native SOL transfers up to 3 hops prior to an optional reference signature.</p>
-                </div>
-                <button type="button" id="captured-funding" class="btn secondary compact">Load Captured Trace</button>
+                <div><h2>Delegate &amp; Authority Audit</h2><p>Inspect active SPL/Token-2022 delegates, external close authorities &amp; frozen accounts.</p></div>
+                <button type="button" id="run-impersonator-btn" class="btn primary compact">Run Audit</button>
               </div>
-              <form class="form-grid" id="funding-form">
-                <label>Public address<input name="address" required spellcheck="false" autocomplete="off" placeholder="Solana account address…"></label>
-                <label>Before signature <span class="opt">Optional</span><input name="before" spellcheck="false" autocomplete="off" placeholder="Reference transaction signature…"></label>
-                <div class="form-row">
-                  <label>Depth<select name="depth"><option value="1">1 hop</option><option value="2" selected>2 hops</option><option value="3">3 hops</option></select></label>
-                  <button type="submit" class="btn primary">Trace Funding</button>
-                </div>
-              </form>
-              <p id="funding-status" class="status-line" role="status" hidden></p>
-              <div id="funding-result" hidden></div>
-            </section>
-
-            <section class="panel" aria-labelledby="funding-check-title">
-              <div class="panel-head">
-                <div>
-                  <h2 id="funding-check-title">Lean 4 Funding Chronology Check</h2>
-                  <p>Formally checks whether a proposed source transaction occurred after the target slot (<code>Casebook.fundingContradictedIff</code>).</p>
-                </div>
-              </div>
-              <form class="form-grid three-col" id="funding-check-form">
-                <label>Proposed source signature<input name="source" required spellcheck="false" autocomplete="off" placeholder="Source tx signature…"></label>
-                <label>Target transaction signature<input name="target" required spellcheck="false" autocomplete="off" placeholder="Target tx signature…"></label>
-                <button type="submit" class="btn primary">Verify with Lean 4</button>
-              </form>
-              <p id="funding-check-status" class="status-line" role="status" hidden></p>
-              <div id="funding-check-result" aria-live="polite" hidden></div>
-            </section>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 2. TRANSACTION & CPI TRACER ===================== -->
-      <section id="trace" data-view="trace" aria-labelledby="trace-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="trace-title" tabindex="-1">Transaction &amp; CPI Tracer</h1>
-            <p class="subtitle">Reconstruct outer instructions, nested CPI call stacks, Anchor IDL decoding, deployment-slot safety, balance deltas, and Lean 4 lamport proofs.</p>
-          </div>
-        </div>
-
-        <form id="trace-form" class="inline-bar" role="search">
-          <input id="trace-sig-input" name="signature" type="search" required spellcheck="false" autocapitalize="off" autocomplete="off"
-                 aria-label="Finalized Solana transaction signature"
-                 placeholder="Paste a finalized Solana transaction signature…">
-          <input id="trace-prog-input" name="program" type="search" class="narrow-input" spellcheck="false" autocapitalize="off" autocomplete="off"
-                 aria-label="Optional program filter"
-                 placeholder="Program filter (optional)…">
-          <button type="submit" class="btn primary">Trace Receipt</button>
-        </form>
-        <div class="chip-bar">
-          <span class="chip-label">Examples:</span>
-          <button type="button" class="chip" id="trace-ex-pumpswap">PumpSwap Captured Receipt</button>
-          <button type="button" class="chip" data-trace-sig="5koiuFqbzWExz54bdeQyKhfTxLGsRwjG9m7vCYTiNLxZvkKjmCvGhnWYKn8w59DDHdB9dBa3NZFpNfQX77WdWTky">Token-2022 Pre-Upgrade</button>
-          <button type="button" class="chip" data-trace-sig="4wYyU8bj66tXBUvbRJhrTJ621b4mY4CaDvMwHH2rpa9wHPctLAVoF4sbe12qnJuFPkxiVu8ojboQm4HTqvbnGTD1">Meteora DLMM Nested Swap</button>
-          <button type="button" class="chip" data-trace-sig="5rDXC5sZ974hJ7cjg8LCLbKUk8GCc6u2HQi1NamUZijLdFKxLWZk7DYgcnH1PUT21ffJsfgBCYKHnZKaDLUHf4qr">Token Transfer Fee Delta</button>
-        </div>
-        <p id="trace-status" class="status-line standalone" role="status" aria-live="polite" hidden></p>
-        <div id="trace-result" class="stack" hidden></div>
-      </section>
-
-      <!-- ===================== 3. PROGRAM & PROTOCOL LAB ===================== -->
-      <section id="program" data-view="program" aria-labelledby="program-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="program-title">Program &amp; Protocol Lab</h1>
-            <p class="subtitle">Inspect deployment slot, upgrade authority, executable SHA-256, OtterSec verified builds, on-chain Anchor IDLs, and recorded upgrade history.</p>
-          </div>
-        </div>
-
-        <form id="program-form" class="inline-bar" role="search">
-          <input id="program-input" name="program" type="search" required spellcheck="false" autocapitalize="off" autocomplete="off"
-                 aria-label="Solana program address"
-                 placeholder="Paste an executable Solana program address…">
-          <button type="submit" class="btn primary">Study Program</button>
-        </form>
-        <div class="chip-bar">
-          <span class="chip-label">Protocols:</span>
-          <button type="button" class="chip" data-program-id="whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc">Orca Whirlpools</button>
-          <button type="button" class="chip" data-program-id="LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo">Meteora DLMM</button>
-          <button type="button" class="chip" data-program-id="CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C">Raydium CPMM</button>
-          <button type="button" class="chip" data-program-id="TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb">Token-2022</button>
-          <button type="button" class="chip" data-program-id="KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD">Kamino Lend</button>
-          <button type="button" class="chip" data-program-id="SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy">SPL Stake Pool</button>
-        </div>
-        <p id="program-status" class="status-line standalone" role="status" aria-live="polite" hidden></p>
-        <div id="program-result" class="stack" hidden></div>
-
-        <section class="panel" id="account-decoder-section" style="margin-top:16px" aria-labelledby="account-decoder-title">
-          <div class="panel-head">
-            <div>
-              <h2 id="account-decoder-title">Universal Account &amp; PDA State Decoder</h2>
-              <p>Decode any Solana PDA against its owning program's Anchor IDL, or inspect SPL / Token-2022 extensions, ALTs, and Stake accounts.</p>
+              <p id="impersonator-status" class="status-line" role="status" hidden></p>
+              <div id="impersonator-result" class="panel-body"></div>
             </div>
           </div>
-          <form id="account-form" class="form-grid" role="search">
-            <div class="form-row">
-              <label>Account, Mint, Pool, or PDA address
-                <input id="account-input" name="address" type="search" required spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste any Solana PDA, pool, vault, or mint address…">
+        </div>
+
+        <!-- 2B. TRANSACTIONS & EXPLOIT SCORECARD -->
+        <div id="exp-traces" class="stack" hidden>
+          <section class="panel">
+            <div class="panel-head"><div><h2 id="trace-title" tabindex="-1">Transaction &amp; CPI Tracer</h2><p>Nested CPI execution tree, lookup tables, Anchor IDL decoding &amp; Lean 4 lamport verification.</p></div></div>
+            <form id="trace-form" class="form-grid">
+              <div class="form-row">
+                <label>Transaction signature<input id="trace-sig-input" name="signature" required spellcheck="false" placeholder="64-byte Solana transaction signature…"></label>
+                <label>Filter program <span class="opt">Optional</span><input id="trace-prog-input" name="program" spellcheck="false" placeholder="Program ID…"></label>
+                <button type="submit" class="btn primary compact">Trace</button>
+              </div>
+            </form>
+            <p id="trace-status" class="status-line" role="status" hidden></p>
+            <div id="trace-result" class="stack panel-body" hidden></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>Multi-Tx Net-Flow Scorecard (Lean 4)</h2><p>Aggregate 1–15 signatures to separate token burns, net extraction, flash-loan lenders, and MEV tips with Lean 4 proofs.</p></div></div>
+            <form id="scorecard-form" class="form-grid">
+              <label>Transaction signatures (comma or newline separated)
+                <textarea name="signatures" rows="2" required spellcheck="false" placeholder="Paste 1 to 15 finalized Solana transaction signatures…"></textarea>
               </label>
-              <button type="submit" class="btn primary">Decode Account State</button>
-            </div>
-            <div class="chip-bar" style="margin-bottom:0">
-              <span class="chip-label">Live State Examples:</span>
-              <button type="button" class="chip" data-account-id="HJPjoWUrhoZzkNfRpHuieeFk9WcZWjwy6PBjZ81ngndJ">Orca SOL/USDC Whirlpool PDA</button>
-              <button type="button" class="chip" data-account-id="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">Native USDC Mint</button>
-              <button type="button" class="chip" data-account-id="8RVBk8vxLiUHueLUW1f4izFVqN3nWippLhkohKg6EGkS">Token-2022 Transfer-Fee Mint</button>
-            </div>
-          </form>
-          <p id="account-status" class="status-line" role="status" aria-live="polite" hidden></p>
-          <div id="account-result" class="stack" style="padding:14px 16px" hidden></div>
-        </section>
-      </section>
-
-      <!-- ===================== 4. BRIDGE & LAUNCH FORENSICS ===================== -->
-      <section id="forensics" data-view="forensics" aria-labelledby="forensics-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="forensics-title">Bridge &amp; Launch Forensics</h1>
-            <p class="subtitle">Verify cross-chain Circle CCTP V2 attestations and inspect token launch coordination signals.</p>
-          </div>
-        </div>
-
-        <div class="two-col-grid">
-          <section class="panel" aria-labelledby="bridge-heading">
-            <div class="panel-head">
-              <div>
-                <h2 id="bridge-heading">Circle CCTP V2 Bridge Pairer</h2>
-                <p>Match a finalized Solana burn signature to Circle Iris attestations and finalized Ethereum, Arbitrum, or Base receipts.</p>
-              </div>
-            </div>
-            <form class="form-grid" id="bridge-form">
-              <label>Solana CCTP V2 source signature<input name="signature" required spellcheck="false" autocomplete="off" placeholder="Finalized Solana signature…"></label>
-              <label>Destination EVM tx hash <span class="opt">Optional</span><input name="destination" spellcheck="false" autocomplete="off" placeholder="0x… (64 hex bytes)"></label>
-              <div class="form-row">
-                <label>Or block range start<input name="first" type="number" min="0" placeholder="First block…"></label>
-                <label>Block range end<input name="last" type="number" min="0" placeholder="Last block (max +999)…"></label>
-              </div>
-              <div class="form-row">
-                <button type="submit" class="btn primary">Pair Bridge Leg</button>
-                <button type="button" id="bridge-ex-cctp" class="btn ghost compact">Load CCTP Example</button>
-              </div>
+              <div class="head-actions"><button type="submit" class="btn primary compact">Compute Scorecard</button></div>
             </form>
-            <p id="bridge-status" class="status-line" role="status" hidden></p>
-            <div id="bridge-result" hidden></div>
-          </section>
-
-          <section class="panel" aria-labelledby="launch-heading">
-            <div class="panel-head">
-              <div>
-                <h2 id="launch-heading">Launch Cohort Analyzer</h2>
-                <p>Detect early acquisitions in a mint window and surface shared slot, fee payer, signer, or SOL funder leads.</p>
-              </div>
-            </div>
-            <form class="form-grid" id="launch-form">
-              <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana SPL / Token-2022 mint…"></label>
-              <label>Launch anchor signature<input name="anchor" required spellcheck="false" autocomplete="off" placeholder="Mint init or early tx signature…"></label>
-              <div class="form-row">
-                <label>Slot window (1–10,000)<input name="slots" type="number" min="1" max="10000" value="64"></label>
-                <label>Before cursor <span class="opt">Optional</span><input name="before" spellcheck="false" autocomplete="off" placeholder="Pagination signature…"></label>
-              </div>
-              <button type="submit" class="btn primary">Analyze Launch Cohort</button>
-            </form>
-            <p id="launch-status" class="status-line" role="status" hidden></p>
-            <div id="launch-result" hidden></div>
+            <p id="scorecard-status" class="status-line" role="status" hidden></p>
+            <div id="scorecard-result" class="panel-body" hidden></div>
           </section>
         </div>
-      </section>
 
-      <!-- ===================== 5. MARKET REPLAY & ARCHIVE ===================== -->
-      <section id="replay" data-view="replay" aria-labelledby="replay-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="replay-title">Market Replay &amp; Dislocation Lab</h1>
-            <p class="subtitle">Test explanations against historical fills at an exact cutoff, verify calculations in Lean 4, and search captured venue activity.</p>
-          </div>
-          <div class="head-actions">
-            <button class="btn secondary compact" id="export-brief" type="button">Export Markdown Brief</button>
-            <button class="btn secondary compact" id="export-replay" type="button">Export Replay JSON</button>
-          </div>
+        <!-- 2C. PROGRAMS & ACCOUNT STATE -->
+        <div id="exp-programs" class="stack" hidden>
+          <section class="panel">
+            <div class="panel-head"><div><h2 id="program-title">Program Audit &amp; Upgrade Diffs</h2><p>Deployment slot, executable SHA-256, upgrade authority, Anchor IDL &amp; verified source commit.</p></div></div>
+            <form id="program-form" class="form-grid">
+              <div class="form-row">
+                <input id="program-input" name="program" required spellcheck="false" placeholder="Solana program address…">
+                <button type="submit" class="btn primary compact">Inspect</button>
+              </div>
+            </form>
+            <p id="program-status" class="status-line" role="status" hidden></p>
+            <div id="program-result" class="stack panel-body" hidden></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2 id="account-decoder-title">Account &amp; PDA State Decoder</h2><p>Decode raw Anchor PDA structs via owning program IDL, Token-2022 extensions, lookup tables &amp; stake accounts.</p></div></div>
+            <form id="account-form" class="form-grid">
+              <div class="form-row">
+                <input id="account-input" name="address" required spellcheck="false" placeholder="PDA, Token-2022 mint, lookup table, or stake account…">
+                <button type="submit" class="btn primary compact">Decode</button>
+              </div>
+            </form>
+            <p id="account-status" class="status-line" role="status" hidden></p>
+            <div id="account-result" class="stack panel-body" hidden></div>
+          </section>
         </div>
 
-        <div class="market-bar">
-          <div class="segmented" role="group" aria-label="Market family">
-            <button type="button" data-market="Spot" aria-pressed="true"><span class="market-dot spot"></span>Spot</button>
-            <button type="button" data-market="Perps" aria-pressed="false"><span class="market-dot perps"></span>Perps</button>
-            <button type="button" data-market="Prediction" aria-pressed="false"><span class="market-dot prediction"></span>Prediction</button>
-          </div>
-          <button type="button" class="btn primary compact" id="run-ranking">Verify &amp; Rank with Anadu (Lean 4)</button>
-        </div>
+        <!-- 2D. BRIDGES & CLUSTERING -->
+        <div id="exp-bridges" class="stack" hidden>
+          <section class="panel">
+            <div class="panel-head"><div><h2>Cross-Chain Bridge Tracker</h2><p>Probes Circle CCTP V2, Relay Depository, Mayan/Wormhole, deBridge DLN, and Socket V3 from any Solana or EVM hash.</p></div></div>
+            <form class="form-grid" id="bridge-agg-form">
+              <div class="form-row">
+                <label>Transaction hash<input name="tx" required spellcheck="false" placeholder="Solana signature or 0x EVM tx hash…"></label>
+                <label style="flex:0 0 170px">Protocol
+                  <select name="protocol"><option value="auto">Auto-detect</option><option value="mayan">Mayan / Wormhole</option><option value="relay">Relay Protocol</option><option value="cctp">Circle CCTP V2</option><option value="debridge">deBridge DLN</option><option value="socket">Socket V3</option></select>
+                </label>
+                <button type="submit" class="btn primary compact">Trace Bridge</button>
+              </div>
+            </form>
+            <p id="bridge-agg-status" class="status-line" role="status" hidden></p>
+            <div id="bridge-agg-result" class="panel-body" hidden></div>
+          </section>
 
-        <div id="ranking-status" class="proof-banner" role="status" aria-live="polite" hidden></div>
+          <section class="panel">
+            <div class="panel-head"><div><h2>Wallet &amp; Program Clustering</h2><p>Groups addresses by upgrade authority, shared SOL funders, and fee payers while isolating shared public infrastructure.</p></div></div>
+            <form id="cluster-form" class="form-grid">
+              <label>Seed address or comma-separated cohort (up to 12 Solana addresses)
+                <textarea name="addresses" rows="2" required spellcheck="false" placeholder="Paste 1 seed address or multiple addresses/programs…"></textarea>
+              </label>
+              <div class="head-actions"><button type="submit" class="btn primary compact">Analyze Clusters</button></div>
+            </form>
+            <p id="cluster-status" class="status-line" role="status" hidden></p>
+            <div id="cluster-result" class="panel-body" hidden></div>
+          </section>
 
-        <div class="summary-panel panel">
-          <div class="market-identity">
-            <div class="symbol-icon" id="symbol-icon" aria-hidden="true">S</div>
-            <div>
-              <div class="overline" id="market-venue">PumpSwap · spot</div>
-              <h2 id="market-title">Loading replay…</h2>
-              <p id="market-cut" class="mono muted small"></p>
+          <details class="panel">
+            <summary class="panel-head" style="cursor:pointer">
+              <div><h2>CCTP V2 Block Pairing &amp; Launch Cohorts</h2><p>Verify destination EVM receipts by block range or analyze early token launch acquisitions.</p></div>
+            </summary>
+            <div class="two-col-grid panel-body">
+              <div>
+                <h3 id="bridge-heading" style="margin-bottom:8px">CCTP V2 Destination Verifier</h3>
+                <form class="form-grid" id="bridge-form" style="padding:0">
+                  <label>Solana CCTP signature<input name="signature" required spellcheck="false"></label>
+                  <label>Destination EVM tx <span class="opt">Optional</span><input name="destination" spellcheck="false" placeholder="0x…"></label>
+                  <div class="form-row">
+                    <label>First block<input name="first" type="number" min="0"></label>
+                    <label>Last block<input name="last" type="number" min="0"></label>
+                  </div>
+                  <div class="head-actions">
+                    <button type="submit" class="btn secondary compact">Verify Leg</button>
+                    <button type="button" id="bridge-ex-cctp" class="btn ghost xs">Sample</button>
+                  </div>
+                </form>
+                <p id="bridge-status" class="status-line" role="status" hidden></p>
+                <div id="bridge-result" hidden></div>
+              </div>
+              <div>
+                <h3 id="launch-heading" style="margin-bottom:8px">Launch Cohort Analyzer</h3>
+                <form class="form-grid" id="launch-form" style="padding:0">
+                  <label>Token mint<input name="mint" required spellcheck="false"></label>
+                  <label>Anchor signature<input name="anchor" required spellcheck="false"></label>
+                  <div class="form-row">
+                    <label>Slot window<input name="slots" type="number" min="1" max="10000" value="64"></label>
+                    <label>Before cursor <span class="opt">Optional</span><input name="before" spellcheck="false"></label>
+                  </div>
+                  <button type="submit" class="btn secondary compact">Analyze</button>
+                </form>
+                <p id="launch-status" class="status-line" role="status" hidden></p>
+                <div id="launch-result" hidden></div>
+              </div>
             </div>
-          </div>
-          <dl class="key-figures" id="key-figures"></dl>
-        </div>
-
-        <article id="market-brief" class="panel market-brief" aria-labelledby="brief-question">
-          <div class="brief-heading">
-            <h2 id="brief-question"></h2>
-          </div>
-          <p id="brief-finding"></p>
-          <p id="brief-benchmark" hidden></p>
-          <p class="muted small" id="brief-follow-up"></p>
-          <div id="brief-source" class="muted small"></div>
-          <details id="brief-evidence">
-            <summary id="brief-evidence-label"></summary>
-            <div id="benchmark-evidence"></div>
-            <div id="brief-records"></div>
           </details>
-        </article>
+        </div>
+      </section>
 
-        <div class="desk-grid">
+      <!-- ==================================================================
+           3. WORKSPACE (Cases & Labels · Breakout Monitors · SQL Query · Market Replay · Benchmarks)
+           ================================================================== -->
+      <section id="ops" data-view="ops" aria-labelledby="ops-title" hidden>
+        <div class="view-head">
+          <div>
+            <h1 id="ops-title">Workspace</h1>
+            <p class="subtitle">Saved cases, live breakout monitors, SQL analytics, market replays, web snapshots, and Anadu benchmarks.</p>
+          </div>
+          <div class="workspace-pills" role="tablist" aria-label="Workspace sections">
+            <button type="button" role="tab" data-ops-tab="cases" aria-selected="true">Cases &amp; Labels</button>
+            <button type="button" role="tab" data-ops-tab="monitors" aria-selected="false">Monitors &amp; Feed</button>
+            <button type="button" role="tab" data-ops-tab="sql" aria-selected="false">SQL Query</button>
+            <button type="button" role="tab" data-ops-tab="replay" aria-selected="false">Market Replay</button>
+            <button type="button" role="tab" data-ops-tab="intel" aria-selected="false">Archives &amp; Net</button>
+            <button type="button" role="tab" data-ops-tab="ledger" aria-selected="false">Benchmarks</button>
+          </div>
+        </div>
+
+        <!-- 3A. SAVED CASES & PRIVATE LABELS -->
+        <div id="ops-cases" class="stack">
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head"><div><h2>Saved Cases</h2><p>Stored locally in <code>~/.casebook/cases.sqlite3</code>. Open any case straight onto the Investigate canvas.</p></div></div>
+              <div style="padding:12px 16px;border-bottom:1px solid var(--line)">
+                <label>Active Case Summary<textarea id="case-summary-input" rows="2" placeholder="Summary notes for the current investigation…"></textarea></label>
+              </div>
+              <div id="saved-cases-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><div><h2>Private Entity Labels</h2><p>Local address labels kept separate from verified on-chain registry declarations.</p></div></div>
+              <form id="label-form" class="form-grid">
+                <div class="form-row">
+                  <label>Address<input name="address" required spellcheck="false" placeholder="SOL / 0x / BTC / Tron"></label>
+                  <label>Name<input name="name" required placeholder="Label…"></label>
+                  <label style="flex:0 0 110px">Category<input name="category" value="entity"></label>
+                </div>
+                <div class="form-row">
+                  <label>Note<input name="note" placeholder="Supporting receipt or rationale…"></label>
+                  <button type="submit" class="btn secondary compact">Save</button>
+                </div>
+              </form>
+              <p id="labels-status" class="status-line" role="status" hidden></p>
+              <div id="labels-table"></div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>Active Case Evidence Locker (SHA-256)</h2><p>Receipts and proofs pinned to the active graph.</p></div></div>
+            <div id="graph-evidence-locker"></div>
+          </section>
+        </div>
+
+        <!-- 3B. MULTI-CHAIN MONITORS & CLASSIFIED FEED -->
+        <div id="ops-monitors" class="stack" hidden>
           <section class="panel">
             <div class="panel-head">
+              <div><h2>Breakout &amp; Upgrade Monitors</h2><p>Monitor Solana wallets, Solana executable programs, and EVM wallets with deduplicated alerts and optional HTTPS webhooks.</p></div>
+              <div class="head-actions">
+                <span id="daemon-status-badge" class="badge neutral">Daemon: Stopped</span>
+                <button type="button" id="daemon-toggle-btn" class="btn secondary compact">Start Daemon</button>
+                <button type="button" id="monitors-poll-btn" class="btn primary compact">Poll Now</button>
+              </div>
+            </div>
+            <form id="monitor-form" class="form-grid">
+              <div class="form-row">
+                <label>Address / Program<input name="address" required spellcheck="false" placeholder="Solana address/program or 0x EVM wallet…"></label>
+                <label style="flex:0 0 130px">Chain<select name="chain"><option value="solana">Solana</option><option value="ethereum">Ethereum</option><option value="arbitrum">Arbitrum</option><option value="base">Base</option></select></label>
+                <label style="flex:0 0 115px">Kind<select name="kind"><option value="wallet">Wallet</option><option value="program">Program</option></select></label>
+              </div>
+              <div class="form-row">
+                <label>Label<input name="label" placeholder="Monitor name…"></label>
+                <label style="flex:0 0 105px">Min Delta<input name="min_delta" type="number" step="any" min="0" value="1"></label>
+                <label>Webhook <span class="opt">Optional HTTPS</span><input name="webhook_url" type="url" placeholder="https://…"></label>
+                <button type="submit" class="btn primary compact">Add</button>
+              </div>
+            </form>
+            <p id="monitors-status" class="status-line" role="status" hidden></p>
+            <div id="monitors-table"></div>
+            <div class="panel-head" style="border-top:1px solid var(--line)"><div><h3>Triggered Alerts</h3></div></div>
+            <div id="monitor-alerts-table"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>Multi-Wallet Activity Feed</h2><p>Classified chronological stream across Solana wallets (Bridges, Swaps, DeFi, Deploys, Memos).</p></div></div>
+            <form id="wallet-feed-form" class="form-grid">
+              <div class="form-row">
+                <label>Addresses (comma-separated)<input name="addresses" spellcheck="false" placeholder="Solana wallet address(es)…"></label>
+                <label style="flex:0 0 140px">Filter<select name="action"><option value="all">All</option><option value="bridge">Bridges</option><option value="swap">Swaps</option><option value="defi">DeFi</option><option value="deploy">Deploys</option><option value="memo">Memos</option><option value="transfer">Transfers</option></select></label>
+                <label style="flex:0 0 90px">Min SOL<input name="min_sol" type="number" step="any" min="0" value="0"></label>
+                <button type="submit" class="btn secondary compact">Load Feed</button>
+              </div>
+            </form>
+            <p id="feed-status" class="status-line" role="status" hidden></p>
+            <div id="wallet-feed-result"></div>
+          </section>
+        </div>
+
+        <!-- 3C. SQL QUERY -->
+        <div id="ops-sql" class="stack" hidden>
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>SQL Query</h2><p id="sql-tables-hint">Query indexed wallet_transfers, wallet_events, market_fills, cb_cases, cb_labels &amp; cb_programs.</p></div>
+              <button type="button" id="sql-export-csv" class="btn secondary compact">Export CSV</button>
+            </div>
+            <div id="sql-presets-bar" class="chip-bar" style="padding:10px 16px 0"></div>
+            <form id="sql-form" class="form-grid">
+              <textarea id="sql-editor" class="sql-editor" spellcheck="false" aria-label="SQL query">SELECT wallet, counterparty, direction, asset, COUNT(*) AS transfer_count, MIN(slot) AS first_slot, MAX(slot) AS last_slot FROM wallet_transfers GROUP BY wallet, counterparty, direction, asset ORDER BY transfer_count DESC LIMIT 25</textarea>
+              <div class="head-actions"><button type="submit" class="btn primary compact">Run SQL</button></div>
+            </form>
+            <p id="sql-status" class="status-line" role="status" hidden></p>
+            <div id="sql-result" class="panel-body" hidden></div>
+          </section>
+        </div>
+
+        <!-- 3D. MARKET REPLAY -->
+        <div id="ops-replay" class="stack" hidden>
+          <div class="market-bar">
+            <div class="segmented" role="group">
+              <button type="button" data-market="Spot" aria-pressed="true"><span class="market-dot spot"></span>Spot</button>
+              <button type="button" data-market="Perps" aria-pressed="false"><span class="market-dot perps"></span>Perps</button>
+              <button type="button" data-market="Prediction" aria-pressed="false"><span class="market-dot prediction"></span>Prediction</button>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="btn primary compact" id="run-ranking">Verify &amp; Rank (Lean 4)</button>
+              <button class="btn secondary compact" id="export-brief" type="button">Export Brief</button>
+              <button class="btn ghost compact" id="export-replay" type="button">Export JSON</button>
+            </div>
+          </div>
+          <div id="ranking-status" class="proof-banner" role="status" hidden></div>
+          <div class="summary-panel panel">
+            <div class="market-identity">
+              <div class="symbol-icon" id="symbol-icon" aria-hidden="true">S</div>
               <div>
-                <h2>Participant Ranking</h2>
-                <p id="rank-context"></p>
+                <div class="overline" id="market-venue">PumpSwap · spot</div>
+                <h2 id="market-title">Loading replay…</h2>
+                <p id="market-cut" class="mono muted xs"></p>
               </div>
             </div>
-            <div class="activity">
-              <div class="activity-head">
-                <span id="activity-caption">Recent fills · log turnover</span>
-                <span class="legend"><i class="in"></i><span id="direction-in">Buy</span><i class="out"></i><span id="direction-out">Sell</span></span>
+            <dl class="key-figures" id="key-figures"></dl>
+          </div>
+          <article id="market-brief" class="panel market-brief">
+            <h2 id="brief-question"></h2>
+            <p id="brief-finding"></p>
+            <p id="brief-benchmark" hidden></p>
+            <p class="muted small" id="brief-follow-up"></p>
+            <div id="brief-source" class="muted xs"></div>
+            <details id="brief-evidence">
+              <summary id="brief-evidence-label" class="small muted" style="cursor:pointer"></summary>
+              <div id="benchmark-evidence"></div>
+              <div id="brief-records"></div>
+            </details>
+          </article>
+          <div class="desk-grid">
+            <section class="panel">
+              <div class="panel-head"><div><h2>Participant Ranking</h2><p id="rank-context">Ranked through cutoff.</p></div></div>
+              <div class="activity">
+                <div class="activity-head">
+                  <span id="activity-caption"></span>
+                  <span class="legend"><i class="in"></i><span id="direction-in">Buy</span><i class="out"></i><span id="direction-out">Sell</span></span>
+                </div>
+                <div class="trade-bars" id="trade-bars"></div>
               </div>
-              <div id="trade-bars" class="trade-bars" role="img" aria-label="Recent reported fill turnover"></div>
-            </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>#</th><th>Participant</th><th>Score</th><th class="numeric">Turnover</th></tr></thead>
+                  <tbody id="ranked-rows"></tbody>
+                </table>
+              </div>
+            </section>
+            <aside class="panel">
+              <div class="panel-head"><div><h2 id="participant-title">Participant Evidence</h2><p id="participant-role"></p></div></div>
+              <div class="participant-detail" id="participant-detail"></div>
+              <div class="panel-actions"><button type="button" class="btn secondary compact" id="reveal-outcome">Reveal Recorded Outcome</button></div>
+              <div class="replay-outcome" id="replay-outcome" hidden></div>
+            </aside>
+          </div>
+          <section class="panel" id="activity-section">
+            <div class="panel-head"><div><h2 id="activity-title">Captured Fill Search</h2><p>Search any address across captured fills through the cutoff.</p></div></div>
+            <form id="activity-form" class="form-grid">
+              <div class="form-row">
+                <label>Address<input id="activity-address" name="account" required spellcheck="false" placeholder="Address to search…"></label>
+                <label style="flex:0 0 210px">Cutoff (UTC) <span class="opt">Optional</span><input name="through" type="datetime-local" step="1"></label>
+                <button type="submit" class="btn secondary compact">Search</button>
+              </div>
+            </form>
+            <p id="activity-status" class="status-line" role="status" hidden></p>
+            <div id="activity-result"></div>
+          </section>
+        </div>
+
+        <!-- 3E. ARCHIVES, NETWORK & IDENTITY -->
+        <div id="ops-intel" class="stack" hidden>
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head"><div><h2>Naming &amp; Identity Resolver</h2><p>Direct on-chain <code>.sol</code> PDA, Ethereum <code>.eth</code> ENS, GitHub profiles &amp; Discord Snowflake timestamps.</p></div></div>
+              <form id="native-id-form" class="form-grid">
+                <div class="form-row">
+                  <input name="q" required spellcheck="false" placeholder="name.sol, name.eth, GitHub handle, or Discord ID…">
+                  <select name="kind" style="width:130px;flex:0 0 auto"><option value="auto">Auto</option><option value="sns">.sol</option><option value="ens">.eth</option><option value="discord_id">Discord ID</option><option value="github">GitHub</option></select>
+                  <button type="submit" class="btn primary compact">Resolve</button>
+                </div>
+              </form>
+              <p id="native-id-status" class="status-line" role="status" hidden></p>
+              <div id="native-id-result" class="panel-body" hidden></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><div><h2>Network, DNS &amp; RDAP</h2><p>IP/ASN/datacenter classification, RDAP registration, and DNS-over-HTTPS records.</p></div></div>
+              <form id="native-net-form" class="form-grid">
+                <div class="form-row">
+                  <input name="target" required spellcheck="false" placeholder="Public domain or IP address…">
+                  <button type="submit" class="btn primary compact">Inspect</button>
+                </div>
+              </form>
+              <p id="native-net-status" class="status-line" role="status" hidden></p>
+              <div id="native-net-result" class="panel-body" hidden></div>
+            </section>
+          </div>
+
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head"><div><h2>Immutable Webpage Snapshotter</h2><p>Captures public URLs locally with raw &amp; text SHA-256 digests in <code>~/.casebook/snapshots/</code>.</p></div></div>
+              <form id="local-snap-form" class="form-grid">
+                <div class="form-row">
+                  <input name="url" type="url" required placeholder="https://…">
+                  <button type="submit" class="btn primary compact">Capture</button>
+                </div>
+              </form>
+              <p id="local-snap-status" class="status-line" role="status" hidden></p>
+              <div id="local-snap-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><div><h2>Historical Web Archives</h2><p>Check Internet Archive snapshots and record SHA-256 provenance.</p></div></div>
+              <form id="web-archive-form" class="form-grid">
+                <div class="form-row">
+                  <input name="url" type="url" required placeholder="https://…">
+                  <input name="timestamp" placeholder="YYYYMMDD" style="width:115px;flex:0 0 auto">
+                  <button type="submit" class="btn secondary compact">Check</button>
+                </div>
+              </form>
+              <p id="archive-web-status" class="status-line" role="status" hidden></p>
+              <div id="web-archive-result" class="panel-body" hidden></div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>Off-Chain Evidence Locker</h2><p>Pin redacted off-chain notes with explicit corroboration tiers and SHA-256 provenance.</p></div></div>
+            <form id="osint-intake-form" class="form-grid">
+              <div class="form-row">
+                <input name="provider" type="hidden" value="custom">
+                <label style="flex:0 0 130px">Type<input name="selector_type" value="handle" required></label>
+                <label>Selector (Redacted)<input name="selector_value" required placeholder="@handle / domain / ID"></label>
+                <label>Linked Address <span class="opt">Optional</span><input name="linked_address" spellcheck="false"></label>
+                <label style="flex:0 0 180px">Tier<select name="corroboration_status"><option value="unverified_lead">unverified_lead</option><option value="corroborated_offchain">corroborated_offchain</option><option value="linked_onchain_proof">linked_onchain_proof</option></select></label>
+              </div>
+              <div class="form-row">
+                <label>Redacted Summary<input name="redacted_summary" required placeholder="Dated facts without raw secrets…"></label>
+                <button type="submit" class="btn secondary compact">Pin Record</button>
+              </div>
+            </form>
+            <p id="osint-intake-status" class="status-line" role="status" hidden></p>
+            <div id="osint-records-list"></div>
+          </section>
+        </div>
+
+        <!-- 3F. BENCHMARKS & COVERAGE -->
+        <div id="ops-ledger" class="stack" hidden>
+          <div class="kpi-strip">
+            <div class="kpi-card"><span class="kpi-label">Active Agent</span><strong class="kpi-value mono">Anadu Round 8</strong><span class="kpi-sub">Qwen4-35B-A3B · Rank-16 LoRA</span></div>
+            <div class="kpi-card"><span class="kpi-label">Live Mainnet Benchmark</span><strong class="kpi-value mono accent-text">14 / 14 (100%)</strong><span class="kpi-sub">All grounded · 21 tool reads</span></div>
+            <div class="kpi-card"><span class="kpi-label">Protocol Regressions</span><strong class="kpi-value mono accent-text">4 / 5</strong><span class="kpi-sub">Stake Pool &amp; Privacy Cash</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">79 / 79 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
+          </div>
+          <section class="panel">
+            <div class="panel-head"><div><h2>Anadu Training Ledger</h2><p>Verified progression across NVIDIA T4 (16 GB) and NVIDIA L40S (48 GB) runs.</p></div></div>
+            <div id="anadu-ledger" class="ledger-body"></div>
+          </section>
+          <div class="panel" id="training-summary"></div>
+          <section class="panel">
+            <div class="panel-head"><div><h2>System Capabilities</h2><p>Native analytical engines and verification status.</p></div></div>
             <div class="table-scroll">
               <table>
-                <thead><tr><th scope="col">Rank</th><th scope="col">Address</th><th scope="col">Priority</th><th scope="col" class="numeric">Recent turnover</th></tr></thead>
-                <tbody id="ranked-rows"></tbody>
+                <thead><tr><th>Domain</th><th>Capabilities</th><th>Status</th></tr></thead>
+                <tbody id="capability-rows"></tbody>
               </table>
             </div>
           </section>
-
-          <aside class="panel evidence-panel" aria-labelledby="participant-title">
-            <div class="panel-head"><div><h2 id="participant-title">Participant Evidence</h2><p id="participant-role"></p></div></div>
-            <div id="participant-detail" class="participant-detail"></div>
-            <div class="panel-actions"><button id="reveal-outcome" type="button" class="btn primary" aria-expanded="false">Reveal recorded outcome</button></div>
-            <div id="replay-outcome" class="replay-outcome" hidden></div>
-          </aside>
-        </div>
-
-        <section class="panel" id="activity-section" aria-labelledby="activity-title">
-          <div class="panel-head">
-            <div>
-              <h2 id="activity-title">Captured Fill Archive Search</h2>
-              <p>Search any exact wallet or subaccount across all captured Spot, Perps, and Prediction fills through an optional UTC cutoff.</p>
-            </div>
-          </div>
-          <form class="form-grid three-col" id="activity-form">
-            <label>Public address or subaccount<input name="account" required spellcheck="false" autocomplete="off" placeholder="Solana address or venue subaccount…"></label>
-            <label>Through UTC <span class="opt">Optional</span><input name="through" type="datetime-local" step="1"></label>
-            <button type="submit" class="btn primary">Search Captures</button>
-          </form>
-          <p class="status-line" id="activity-status" role="status" hidden></p>
-          <div id="activity-result" hidden></div>
-        </section>
-      </section>
-
-      <!-- ===================== 6. ANADU INVESTIGATOR LAB ===================== -->
-      <section id="anadu" data-view="anadu" aria-labelledby="anadu-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="anadu-title">Anadu Investigator Lab</h1>
-            <p class="subtitle">Run live Casebook evidence workflows with Lean 4 proofs, assemble cited evidence cards (E1, E2…), and review Anadu's training &amp; evaluation ledger.</p>
-          </div>
-        </div>
-
-        <div class="kpi-strip">
-          <div class="kpi-card">
-            <span class="kpi-label">Base Checkpoint</span>
-            <strong class="kpi-value mono">Qwen4-35B-A3B</strong>
-            <span class="kpi-sub">Rank-16 LoRA · 14.25M params</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Held-Out Evidence Cards</span>
-            <strong class="kpi-value mono accent-text">53 / 77</strong>
-            <span class="kpi-sub">vs 23 / 77 Base · 100% bare JSON</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Protocol Regressions + Holdouts</span>
-            <strong class="kpi-value mono accent-text">5/5 · 7/7</strong>
-            <span class="kpi-sub">Stake Pool, Privacy Cash, ALT, DLMM</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Lean 4 Verifier</span>
-            <strong class="kpi-value mono" id="anadu-lean-badge">Checking…</strong>
-            <span class="kpi-sub">Compiled native proof kernel</span>
-          </div>
-        </div>
-
-        <div class="desk-grid">
-          <section class="panel chat-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Ask Anadu · Live On-Chain Investigator</h2>
-                <p id="anadu-backend-label">Runs live Solana mainnet reads, Anchor PDA decoding, and Lean 4 proofs.</p>
-              </div>
-              <div class="head-actions">
-                <button type="button" id="anadu-export-md" class="btn secondary compact">Export Dossier (.md)</button>
-                <button type="button" id="anadu-clear" class="btn ghost compact">Clear</button>
-              </div>
-            </div>
-
-            <div class="chip-bar" style="padding:10px 16px 0;margin-bottom:0">
-              <span class="chip-label">Live Prompts:</span>
-              <button type="button" class="chip" data-anadu-prompt="Decode this Orca Whirlpool PDA state and inspect its owning program: HJPjoWUrhoZzkNfRpHuieeFk9WcZWjwy6PBjZ81ngndJ">Orca Whirlpool PDA</button>
-              <button type="button" class="chip" data-anadu-prompt="Inspect Token-2022 transfer fee delta and verify with Lean 4: 5rDXC5sZ974hJ7cjg8LCLbKUk8GCc6u2HQi1NamUZijLdFKxLWZk7DYgcnH1PUT21ffJsfgBCYKHnZKaDLUHf4qr">Token-2022 Fee + Lean</button>
-              <button type="button" class="chip" data-anadu-prompt="Check if this receipt predates deployment for Token-2022: 5koiuFqbzWExz54bdeQyKhfTxLGsRwjG9m7vCYTiNLxZvkKjmCvGhnWYKn8w59DDHdB9dBa3NZFpNfQX77WdWTky">Upgrade-Slot Check</button>
-              <button type="button" class="chip" data-anadu-prompt="Audit Orca Whirlpools deployment, upgrade authority, and Anchor IDL: whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc">Orca Program Audit</button>
-              <button type="button" class="chip" data-anadu-prompt="Verify Circle CCTP V2 cross-chain attestation: 3GeJZJuhF4Gmm2vxuZNvAtN9hcneimAvuLQ6wDa934WA4YQZSg5HkJeWG1BTVATiVQWs8vFhk5hDD4B9MGeaBj89">CCTP V2 Bridge</button>
-            </div>
-
-            <div id="anadu-chat-log" class="chat-log" aria-live="polite"></div>
-
-            <form id="anadu-chat-form" class="chat-composer">
-              <textarea id="anadu-chat-input" name="question" rows="2" required spellcheck="true"
-                        aria-label="Ask Anadu an on-chain Solana question"
-                        placeholder="Ask Anadu about any Solana wallet, program, PDA, mint, or tx signature (paste addresses/sigs inline)…"></textarea>
-              <button type="submit" class="btn primary">Investigate</button>
-            </form>
-            <p id="anadu-status" class="status-line" role="status" hidden></p>
-
-            <details class="manual-tool-drawer">
-              <summary class="panel-head" style="cursor:pointer;border-top:1px solid var(--line)">
-                <div>
-                  <h3>Direct Single-Tool Evidence Runner</h3>
-                  <p>Run an individual Casebook tool manually into the session evidence chain.</p>
-                </div>
-              </summary>
-              <form id="anadu-tool-form" class="form-grid">
-                <div class="form-row">
-                  <label>Evidence tool
-                    <select name="tool" id="anadu-tool-select">
-                      <option value="trace">trace — Full CPI execution + Lean balance check</option>
-                      <option value="program">program — Deployment, IDL, upgrade diff &amp; verified source</option>
-                      <option value="account">account — Decode Anchor PDA, Token-2022 extensions &amp; mints</option>
-                      <option value="portfolio">portfolio — SOL/SPL/Token-2022 + CoinGecko USD</option>
-                      <option value="archive">archive — Resumable SQLite wallet archive</option>
-                      <option value="attribution">attribution — Published address check</option>
-                      <option value="bridge">bridge — Circle CCTP V2 message pair</option>
-                      <option value="funding-timing">funding-timing — Lean 4 slot chronology check</option>
-                    </select>
-                  </label>
-                  <label id="anadu-key-label">Primary key (address or signature)<input name="key" required spellcheck="false" autocomplete="off" placeholder="Paste Solana address or tx signature…"></label>
-                </div>
-                <div class="form-row" id="anadu-extra-row" hidden>
-                  <label id="anadu-extra-label">Secondary signature<input name="extra" spellcheck="false" autocomplete="off" placeholder="Target tx signature…"></label>
-                </div>
-                <div class="form-row">
-                  <button type="submit" class="btn secondary compact">Run Tool Read</button>
-                </div>
-              </form>
-              <div id="anadu-evidence-list" class="evidence-feed"></div>
-            </details>
-          </section>
-
-          <aside class="panel">
-            <div class="panel-head">
-              <div>
-                <h2>Training &amp; Benchmark Ledger</h2>
-                <p>Verified scores recorded across T4 and L40S runs.</p>
-              </div>
-            </div>
-            <div id="anadu-ledger" class="ledger-body"></div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- ===================== 7. COVERAGE & PROVENANCE ===================== -->
-      <section id="coverage" data-view="coverage" aria-labelledby="coverage-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="coverage-title">Data Coverage &amp; Provenance</h1>
-            <p class="subtitle">Live backend endpoints, formal Lean 4 rules, replay ranking metrics, and honest scope boundaries.</p>
-          </div>
-        </div>
-        <div class="panel coverage-summary" id="training-summary"></div>
-        <div class="panel coverage-matrix">
-          <div class="panel-head"><div><h2>Capability Matrix</h2><p>Every analytical domain mapped to live Casebook modules and explicit coverage limits.</p></div></div>
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th scope="col">Domain</th><th scope="col">Analytical questions supported</th><th scope="col">Live Casebook implementation</th></tr></thead>
-              <tbody id="capability-rows"></tbody>
-            </table>
-          </div>
         </div>
       </section>
 
       <footer class="footer">
-        <span>Casebook · Solana Forensic Terminal</span>
-        <span>Sources · <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">GeckoTerminal</a> · <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a> · <a href="https://docs.velocity.exchange/developers/data-api" target="_blank" rel="noreferrer">Velocity</a> · <a href="https://developers.jup.ag/docs/prediction/position-data" target="_blank" rel="noreferrer">Jupiter</a> · <a href="https://verify.osec.io/" target="_blank" rel="noreferrer">OtterSec Verify</a> · <a href="https://developers.circle.com/cctp" target="_blank" rel="noreferrer">Circle CCTP V2</a> · Solana mainnet</span>
+        <span>Casebook · Autonomous Solana &amp; Multi-Chain Forensic Terminal</span>
+        <span>Finalized Mainnet RPC · Lean 4.36.0 Formal Proofs · Local SQLite Provenance</span>
       </footer>
     </main>
   </div>

@@ -1,0 +1,993 @@
+"use strict";
+
+/* Casebook Native Intelligence Modules: Multi-Chain Explorer, Bridge Tracker, PnL Ledger, Delegate Audit,
+   SQL Studio, Web Archives, Identity/Network Telemetry, Exploit Scorecard, Clustering & Breakout Monitors. */
+(() => {
+  const el = id => document.getElementById(id);
+
+  /* ========================================================================
+     1. MULTI-CHAIN EXPLORER (EVM / Bitcoin / Tron) inside Wallet Desk
+     ======================================================================== */
+  async function runMultichain(identifier, chain) {
+    if (!localServer) { showStatus("#mc-status", "Start scripts/serve.py locally for live multi-chain queries."); return; }
+    const q = (identifier || "").trim();
+    if (!q) return;
+    showStatus("#mc-status", `Querying ${chain || "auto-detected chain"} for ${short(q)}…`);
+    const out = el("mc-result");
+    try {
+      const data = await query("/api/multichain", { q, ...(chain ? { chain } : {}) });
+      if (data.chain === "solana") {
+        showStatus("#mc-status", "");
+        if (data.kind === "tx") window.Casebook.openTrace(q);
+        else window.Casebook.openWallet(q);
+        return;
+      }
+      out.replaceChildren();
+      const head = element("div", undefined, "panel-head");
+      const left = element("div");
+      left.append(
+        element("h3", `${data.chain.toUpperCase()} ${data.kind === "tx" ? "Transaction" : "Wallet Profile"} · ${short(data.address || data.hash)}`),
+        element("p", data.address || data.hash, "mono xs muted wrap"),
+      );
+      const links = element("div", undefined, "head-actions");
+      for (const [k, url] of Object.entries(data.sources || {})) {
+        const a = sourceLink(url, k.toUpperCase() + " ↗");
+        a.className = "btn ghost xs";
+        links.append(a);
+      }
+      if (data.kind === "address" && data.chain !== "bitcoin" && data.chain !== "tron") {
+        const expBtn = element("button", "Expand in Case Graph", "btn secondary xs");
+        expBtn.type = "button";
+        expBtn.addEventListener("click", () => {
+          window.Casebook.openGraph();
+          window.CasebookGraph?.smartExpand(data.address, data.chain, "both", 0);
+        });
+        links.append(expBtn);
+      }
+      head.append(left, links);
+      out.append(head);
+
+      const bodyWrap = element("div", undefined, "mc-strip");
+      if (data.poisoning_alerts?.length) {
+        const warn = element("div", undefined, "poison-banner");
+        warn.append(
+          element("strong", `Address-Poisoning Dust Detected (${data.poisoning_alerts.length}): `),
+          document.createTextNode(data.poisoning_alerts.map(p => `${short(p.spoof_address)} mimics ${short(p.mimics)}`).join(" · ")),
+        );
+        bodyWrap.append(warn);
+      }
+      const kpis = element("div", undefined, "kpi-strip");
+      if (data.kind === "address") {
+        kpis.append(
+          metricCard("Native Balance", `${data.balance_native} ${data.symbol}`, `Atomic: ${data.balance_atomic}`),
+          metricCard("Transactions", String(data.nonce ?? data.tx_count ?? data.transactions?.length ?? 0), data.is_contract ? `Contract: ${data.contract_name || "verified/bytecode"}` : "EOA / Address"),
+          metricCard("Tokens", String((data.tokens || data.trc20_tokens || []).length), data.chain.toUpperCase()),
+        );
+      } else {
+        kpis.append(
+          metricCard("Status", data.status || (data.confirmed ? "confirmed" : "unconfirmed"), `Block ${data.block ?? "—"}`),
+          metricCard("Value", data.value_native != null ? `${data.value_native} ETH` : `${data.inputs?.length || 0} in / ${data.outputs?.length || 0} out`, data.method || "—"),
+        );
+      }
+      bodyWrap.append(kpis);
+      if (data.explorer_note) bodyWrap.append(element("p", data.explorer_note, "muted xs"));
+
+      if (data.tokens?.length) {
+        const { container, body } = makeTable(["Token", "Balance", "Contract"]);
+        for (const tk of data.tokens.slice(0, 12)) {
+          const tr = element("tr");
+          cell(tr, tk.symbol || "ERC20");
+          cell(tr, String(tk.balance), "mono numeric");
+          cell(tr, short(tk.address || ""), "mono xs");
+          body.append(tr);
+        }
+        bodyWrap.append(element("h4", "Token Balances", "small-heading"), container);
+      }
+
+      if (data.transactions?.length) {
+        const { container, body } = makeTable(["Hash", "Block / Time", "From → To", "Amount", "Flags"]);
+        for (const tx of data.transactions) {
+          const tr = element("tr");
+          const link = sourceLink(tx.source, short(tx.hash) + " ↗");
+          link.className = "mono xs";
+          cell(tr, link);
+          cell(tr, `${tx.block ?? "—"} · ${(tx.timestamp || "").slice(0, 19)}`, "mono xs");
+          cell(tr, tx.from ? `${short(tx.from)} → ${short(tx.to || "")}` : `${tx.inputs} in / ${tx.outputs} out`, "mono xs");
+          cell(tr, tx.value_native != null ? `${tx.value_native} ETH` : (tx.net_btc != null ? `${tx.net_btc} BTC` : `${tx.amount} ${tx.token || ""}`), "mono numeric");
+          const flag = tx.poisoning_flag?.reason === "lookalike_vanity_dust"
+            ? badge("POISONING", "bad") : (tx.status ? badge(tx.status, tx.status === "ok" ? "ok" : "warn") : "—");
+          cell(tr, flag);
+          body.append(tr);
+        }
+        bodyWrap.append(element("h4", "Recent Transactions", "small-heading"), container);
+      }
+      out.append(bodyWrap);
+      out.hidden = false;
+      showStatus("#mc-status", "");
+    } catch (err) {
+      showStatus("#mc-status", err.message);
+    }
+  }
+
+  function metricCard(title, value, sub) {
+    const c = element("div", undefined, "kpi-card");
+    c.append(element("span", title, "kpi-label"), element("strong", value, "kpi-value mono"), element("span", sub, "kpi-sub"));
+    return c;
+  }
+
+  el("mc-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    runMultichain(fd.get("q"), fd.get("chain") || "");
+  });
+  document.querySelectorAll("[data-mc-sample]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const form = el("mc-form");
+      if (form) {
+        form.elements.q.value = btn.dataset.mcSample;
+        form.elements.chain.value = btn.dataset.mcChain || "";
+      }
+      runMultichain(btn.dataset.mcSample, btn.dataset.mcChain || "");
+    });
+  });
+
+  /* ========================================================================
+     2. WALLET PNL & DELEGATE AUDIT
+     ======================================================================== */
+  el("run-pnl-btn")?.addEventListener("click", async () => {
+    const addr = el("subject-full")?.textContent?.trim();
+    if (!addr || !localServer) { showStatus("#pnl-status", "Open a Solana wallet locally first."); return; }
+    const method = el("pnl-method")?.value || "fifo";
+    showStatus("#pnl-status", `Computing ${method.toUpperCase()} cost-basis PnL with Lean 4 cent check…`);
+    const out = el("pnl-result");
+    try {
+      const data = await query("/api/pnl", { address: addr, method });
+      out.replaceChildren();
+      const t = data.totals || {};
+      const kpis = element("div", undefined, "kpi-strip");
+      kpis.append(
+        metricCard("Realized PnL", fmtUsd(t.realized_pnl_usd), `${data.method} method`),
+        metricCard("Unrealized PnL", fmtUsd(t.unrealized_pnl_usd), "Open indexed lots"),
+        metricCard("Unmatched / Missing Basis", String(t.unmatched_warnings || 0), "Flagged, never assumed $0"),
+        metricCard("Lean 4 Sum Check", data.lean_check?.status || "unavailable", data.lean_check?.theorem || "signed_sum"),
+      );
+      out.append(kpis, element("p", data.accounting_policy?.cex_transfers || "", "desk-note"));
+      if (data.assets?.length) {
+        const { container, body } = makeTable(["Asset", "Spot USD", "Open Lots", "Realized PnL", "Unrealized PnL", "Missing Basis"]);
+        for (const a of data.assets) {
+          const tr = element("tr");
+          cell(tr, a.symbol || short(a.mint));
+          cell(tr, a.spot_usd != null ? fmtUsd(a.spot_usd) : "Unpriced", "mono numeric");
+          cell(tr, String(a.open_lot_qty), "mono numeric");
+          cell(tr, fmtUsd(a.realized_pnl_usd), "mono numeric");
+          cell(tr, a.unrealized_pnl_usd != null ? fmtUsd(a.unrealized_pnl_usd) : "—", "mono numeric");
+          cell(tr, String(a.missing_basis_disposals || 0), "mono numeric");
+          body.append(tr);
+        }
+        out.append(container);
+      }
+      const csvLink = sourceLink(`/api/pnl?address=${encodeURIComponent(addr)}&method=${encodeURIComponent(method)}&format=csv`, "Download Tax Ledger CSV");
+      csvLink.className = "btn secondary compact";
+      csvLink.style.marginTop = "10px";
+      csvLink.style.display = "inline-flex";
+      out.append(csvLink);
+      showStatus("#pnl-status", "");
+    } catch (err) { showStatus("#pnl-status", err.message); }
+  });
+
+  el("run-impersonator-btn")?.addEventListener("click", async () => {
+    const addr = el("subject-full")?.textContent?.trim();
+    if (!addr || !localServer) { showStatus("#impersonator-status", "Open a wallet locally first."); return; }
+    showStatus("#impersonator-status", "Scanning SPL/Token-2022 delegates, close authorities & Kamino positions (read-only)…");
+    const out = el("impersonator-result");
+    try {
+      const data = await query("/api/impersonator", { address: addr });
+      out.replaceChildren();
+      const kpis = element("div", undefined, "kpi-strip");
+      kpis.append(
+        metricCard("SOL Balance", `${data.sol_balance} SOL`, `Slot ${integer.format(data.observed_slot || 0)}`),
+        metricCard("Token Accounts", String(data.token_accounts_scanned || 0), "SPL + Token-2022"),
+        metricCard("Active Delegates", String((data.active_delegates || []).length), "Third-party spend authority"),
+        metricCard("External Close Auth", String((data.external_close_authorities || []).length), "Non-owner close authority"),
+      );
+      const linkBar = element("div", undefined, "head-actions");
+      linkBar.style.margin = "10px 0";
+      for (const [name, url] of Object.entries(data.session_links || {})) {
+        const a = sourceLink(url, name.replaceAll("_", " ") + " ↗");
+        a.className = "btn ghost xs";
+        linkBar.append(a);
+      }
+      out.append(kpis, linkBar, element("p", data.safety_note || "", "desk-note"));
+      if (data.active_delegates?.length) {
+        const { container, body } = makeTable(["Token Account", "Mint", "Delegate", "Delegated Amount"]);
+        for (const d of data.active_delegates) {
+          const tr = element("tr");
+          cell(tr, short(d.token_account), "mono"); cell(tr, short(d.mint), "mono");
+          cell(tr, short(d.delegate), "mono"); cell(tr, d.delegated_ui || d.delegated_atomic, "mono numeric");
+          body.append(tr);
+        }
+        out.append(element("h4", "Active SPL / Token-2022 Delegates", "small-heading"), container);
+      }
+      showStatus("#impersonator-status", "");
+    } catch (err) { showStatus("#impersonator-status", err.message); }
+  });
+
+  /* ========================================================================
+     3. CROSS-CHAIN BRIDGE TRACKER
+     ======================================================================== */
+  async function runBridgeAgg(tx, protocol) {
+    if (!localServer) { showStatus("#bridge-agg-status", "Start scripts/serve.py locally."); return; }
+    showStatus("#bridge-agg-status", `Probing cross-chain bridges (${protocol}) for ${short(tx)}…`);
+    const out = el("bridge-agg-result");
+    try {
+      const data = await query("/api/bridge-agg", { tx: tx.trim(), protocol: protocol || "auto" });
+      out.replaceChildren();
+      const summary = element("p", `Matched ${data.matched_count} provider(s) for ${short(data.tx_hash)} (${data.chain_guess.toUpperCase()}).`, "desk-note");
+      out.append(summary);
+      const { container, body } = makeTable(["Bridge / Explorer", "Status", "Cross-Chain Details", "Link"]);
+      for (const p of data.providers || []) {
+        const tr = element("tr");
+        cell(tr, p.protocol);
+        const st = p.status || "unknown";
+        cell(tr, badge(st, st === "matched" || st === "onchain_deposit_decoded" ? "ok" : (st === "api_key_required" ? "warn" : "neutral")));
+        let detail = p.note || p.error || "—";
+        if (p.order_id) {
+          detail = `${p.from_amount} ${p.from_token} (${p.source_chain}) → ${p.to_amount} ${p.to_token} (${p.dest_chain}) · Dest: ${p.dest_address} · Fulfill: ${short(p.fulfill_tx || "")}`;
+        } else if (p.deposit) {
+          detail = `Relay ${p.deposit.instruction} (${p.deposit.amount_atomic} atomic) · requestId: ${short(p.request_id || "")}`;
+        } else if (p.messages?.length) {
+          detail = `CCTP domain ${p.messages[0].destination_domain} · attestation ${p.messages[0].attestation_status}`;
+        }
+        cell(tr, detail, "small mono wrap");
+        const url = p.explorer || p.range_explorer || p.source;
+        cell(tr, url ? sourceLink(url, "Open ↗") : "—");
+        body.append(tr);
+      }
+      out.append(container);
+      out.hidden = false;
+      showStatus("#bridge-agg-status", "");
+    } catch (err) { showStatus("#bridge-agg-status", err.message); }
+  }
+
+  el("bridge-agg-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    runBridgeAgg(fd.get("tx"), fd.get("protocol"));
+  });
+  document.querySelectorAll("[data-bridge-sample]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const form = el("bridge-agg-form");
+      if (form) {
+        form.elements.tx.value = btn.dataset.bridgeSample;
+        form.elements.protocol.value = btn.dataset.bridgeProto || "auto";
+      }
+      runBridgeAgg(btn.dataset.bridgeSample, btn.dataset.bridgeProto || "auto");
+    });
+  });
+
+  /* ========================================================================
+     4. SQL & DUNE ANALYTICS STUDIO
+     ======================================================================== */
+  let lastSqlResult = null;
+
+  async function loadSqlPresets() {
+    if (!localServer) return;
+    const bar = el("sql-presets-bar");
+    if (!bar || bar.dataset.loaded) return;
+    try {
+      const data = await query("/api/sql/presets");
+      bar.dataset.loaded = "1";
+      bar.replaceChildren(element("span", "Forensic Presets:", "chip-label"));
+      for (const p of data.presets || []) {
+        const chip = element("button", p.title, "chip");
+        chip.type = "button"; chip.title = p.description;
+        chip.addEventListener("click", () => {
+          const ed = el("sql-editor");
+          if (ed) ed.value = p.sql;
+          executeLocalSql(p.sql);
+        });
+        bar.append(chip);
+      }
+      const tblInfo = el("sql-tables-hint");
+      if (tblInfo) tblInfo.textContent = "Tables: " + (data.tables || []).join(", ");
+    } catch { /* ignore */ }
+  }
+
+  async function executeLocalSql(sqlText) {
+    if (!localServer) return;
+    showStatus("#sql-status", "Executing read-only SQL query…");
+    const out = el("sql-result");
+    try {
+      const resp = await fetch("/api/sql/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ sql: sqlText, limit: 200 }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "SQL query failed.");
+      lastSqlResult = data;
+      out.replaceChildren();
+      out.append(element("p", `${data.row_count} row(s) returned${data.truncated ? " (truncated at 200)" : ""} · ${data.engine}`, "desk-note"));
+      if (data.columns?.length) {
+        const { container, body } = makeTable(data.columns);
+        for (const r of data.rows || []) {
+          const tr = element("tr");
+          for (const col of data.columns) cell(tr, r[col] == null ? "—" : String(r[col]), "mono xs");
+          body.append(tr);
+        }
+        out.append(container);
+      }
+      out.hidden = false;
+      showStatus("#sql-status", "");
+    } catch (err) { showStatus("#sql-status", err.message); }
+  }
+
+  el("sql-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    executeLocalSql(el("sql-editor")?.value || "");
+  });
+  el("sql-export-csv")?.addEventListener("click", () => {
+    if (!lastSqlResult?.columns?.length) { window.Casebook.toast("Run a query first"); return; }
+    const esc = v => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const lines = [lastSqlResult.columns.map(esc).join(","),
+      ...lastSqlResult.rows.map(r => lastSqlResult.columns.map(c => esc(r[c])).join(","))];
+    downloadText("casebook-sql-result.csv", lines.join("\n"), "text/csv;charset=utf-8");
+  });
+
+  el("dune-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const qid = new FormData(ev.currentTarget).get("query_id");
+    showStatus("#dune-status", `Fetching Dune query #${qid}…`);
+    const out = el("dune-result");
+    try {
+      const data = await query("/api/dune", { query_id: qid });
+      out.replaceChildren();
+      out.append(
+        badge(data.status, data.status === "ok" ? "ok" : "warn"),
+        element("p", data.note || data.error || `Returned ${data.row_count || 0} rows from Dune execution ${data.execution_id || "—"}.`, "desk-note"),
+        sourceLink(data.query_url, `Open Dune Query #${data.query_id} ↗`),
+      );
+      if (data.columns?.length && data.rows?.length) {
+        const { container, body } = makeTable(data.columns);
+        for (const r of data.rows.slice(0, 50)) {
+          const tr = element("tr");
+          for (const c of data.columns) cell(tr, String(r[c] ?? "—"), "mono xs");
+          body.append(tr);
+        }
+        out.append(container);
+      }
+      out.hidden = false;
+      showStatus("#dune-status", "");
+    } catch (err) { showStatus("#dune-status", err.message); }
+  });
+
+  /* ========================================================================
+     5. OSINT, WEB ARCHIVES (Wayback / Archive.today), LABELS & WATCHLISTS
+     ======================================================================== */
+  el("web-archive-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    showStatus("#archive-web-status", "Querying Wayback Machine CDX & preparing archive.today provenance…");
+    const out = el("web-archive-result");
+    try {
+      const data = await query("/api/web-archive", {
+        url: fd.get("url"),
+        ...(fd.get("timestamp") ? { timestamp: fd.get("timestamp") } : {}),
+        check_archive_today: fd.get("check_at") ? "true" : "false",
+      });
+      out.replaceChildren();
+      const wb = data.wayback || {};
+      const at = data.archive_today || {};
+      const top = element("div", undefined, "head-actions");
+      top.style.flexWrap = "wrap";
+      top.append(
+        badge(`Wayback: ${wb.status}`, wb.status === "snapshots_found" ? "ok" : "warn"),
+        badge(`archive.today: ${at.status}`, at.status === "accessible" ? "ok" : "neutral"),
+        sourceLink(wb.save_page_now_url, "Wayback Save Now ↗"),
+        sourceLink(at.full_url_index, "archive.ph Index ↗"),
+        sourceLink(at.save_url, "Save on archive.ph ↗"),
+      );
+      out.append(top, element("p", `Record SHA-256: ${data.record_sha256}`, "mono xs muted wrap"));
+      if (wb.captures?.length) {
+        const { container, body } = makeTable(["Timestamp (UTC)", "HTTP", "MIME", "Digest", "Replay"]);
+        for (const c of wb.captures) {
+          const tr = element("tr");
+          cell(tr, c.timestamp, "mono xs"); cell(tr, c.statuscode, "mono");
+          cell(tr, c.mimetype, "xs"); cell(tr, (c.digest || "").slice(0, 12), "mono xs");
+          cell(tr, sourceLink(c.replay_url, "Open Snapshot ↗"));
+          body.append(tr);
+        }
+        out.append(container);
+      }
+      out.append(element("p", wb.provenance_note, "desk-note"));
+      out.hidden = false;
+      showStatus("#archive-web-status", "");
+    } catch (err) { showStatus("#archive-web-status", err.message); }
+  });
+
+  async function loadOsintProviders() {
+    if (!localServer) return;
+    const grid = el("osint-providers-grid");
+    if (!grid || grid.dataset.loaded) return;
+    try {
+      const data = await query("/api/osint/providers");
+      grid.dataset.loaded = "1";
+      grid.replaceChildren();
+      for (const p of data.providers || []) {
+        const card = element("div", undefined, "provider-card");
+        const head = element("div", undefined, "provider-card-head");
+        head.append(
+          element("strong", p.name, "small"),
+          badge(p.configured ? "API Key Active" : (p.keyless_supported ? "Keyless Ready" : `BYOK · ${p.key_env}`),
+                p.configured || p.keyless_supported ? "ok" : "neutral"),
+        );
+        card.append(
+          head,
+          element("div", `${p.category} · Selectors: ${p.selectors.join(", ")}`, "muted xs"),
+          element("p", p.caveat, "xs muted"),
+          sourceLink(p.docs, "Documentation ↗"),
+        );
+        grid.append(card);
+      }
+    } catch { /* ignore */ }
+  }
+
+  el("osint-query-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    showStatus("#osint-status", `Querying ${fd.get("provider")}…`);
+    const out = el("osint-query-result");
+    try {
+      const data = await query("/api/osint/query", {
+        provider: fd.get("provider"), selector: fd.get("selector"),
+        ...(fd.get("type") ? { type: fd.get("type") } : {}),
+      });
+      out.replaceChildren();
+      out.append(
+        badge(`${data.service || data.provider}: ${data.status}`, data.status === "decoded" || data.status === "ok" ? "ok" : "warn"),
+        element("pre", JSON.stringify(data, null, 2), "code-block"),
+      );
+      out.hidden = false;
+      showStatus("#osint-status", "");
+    } catch (err) { showStatus("#osint-status", err.message); }
+  });
+
+  async function refreshOsintRecords() {
+    if (!localServer) return;
+    const box = el("osint-records-list");
+    if (!box) return;
+    try {
+      const data = await query("/api/osint/records");
+      box.replaceChildren();
+      const rows = data.records || [];
+      if (!rows.length) {
+        box.append(element("p", "No OSINT observations pinned yet. Log redacted leads from external tools with SHA-256 provenance.", "desk-note"));
+        return;
+      }
+      const { container, body } = makeTable(["Provider", "Selector", "Linked Address", "Tier", "Redacted Summary", "SHA-256"]);
+      for (const r of rows) {
+        const tr = element("tr");
+        cell(tr, badge(r.provider, "info"));
+        cell(tr, `${r.selector_type}: ${r.selector_value}`, "mono xs");
+        cell(tr, r.linked_address ? short(r.linked_address) : "—", "mono xs");
+        cell(tr, badge(r.corroboration_status, r.corroboration_status === "linked_onchain_proof" ? "ok" : "warn"));
+        cell(tr, r.redacted_summary, "small");
+        cell(tr, r.record_sha256.slice(0, 12) + "…", "mono xs");
+        body.append(tr);
+      }
+      box.append(container);
+    } catch { /* ignore */ }
+  }
+
+  el("osint-intake-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.currentTarget).entries());
+    try {
+      const resp = await fetch("/api/osint/records", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(fd),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Failed to save OSINT record.");
+      ev.currentTarget.reset();
+      window.Casebook.toast("Pinned OSINT record (SHA-256: " + data.record_sha256.slice(0, 10) + "…)");
+      refreshOsintRecords();
+    } catch (err) { showStatus("#osint-intake-status", err.message); }
+  });
+
+  /* Private Labels & Watchlists */
+  async function refreshLabelsAndWatchlists() {
+    if (!localServer) return;
+    try {
+      const [lbls, wls] = await Promise.all([query("/api/labels"), query("/api/watchlists")]);
+      const lblBox = el("labels-table");
+      if (lblBox) {
+        lblBox.replaceChildren();
+        const items = lbls.labels || [];
+        if (!items.length) lblBox.append(element("p", "No custom entity labels saved yet.", "desk-note"));
+        else {
+          const { container, body } = makeTable(["Name", "Category", "Address", "Note", ""]);
+          for (const l of items) {
+            const tr = element("tr");
+            cell(tr, element("strong", l.name));
+            cell(tr, badge(l.category, "info"));
+            cell(tr, short(l.address), "mono xs");
+            cell(tr, l.note || "—", "small muted");
+            const del = element("button", "×", "btn ghost xs"); del.type = "button";
+            del.addEventListener("click", async () => {
+              await fetch("/api/labels?address=" + encodeURIComponent(l.address), { method: "DELETE" });
+              refreshLabelsAndWatchlists();
+            });
+            cell(tr, del);
+            body.append(tr);
+          }
+          lblBox.append(container);
+        }
+      }
+      const wlBox = el("watchlists-table");
+      if (wlBox) {
+        wlBox.replaceChildren();
+        const items = wls.watchlists || [];
+        if (!items.length) wlBox.append(element("p", "No Solana watchlists saved yet.", "desk-note"));
+        else {
+          const { container, body } = makeTable(["List", "Label", "Address", "Min SOL", "Last Slot", ""]);
+          for (const w of items) {
+            const tr = element("tr");
+            cell(tr, badge(w.list_name, "neutral"));
+            cell(tr, w.label || "—");
+            const open = element("button", short(w.address), "data-link mono xs"); open.type = "button";
+            open.addEventListener("click", () => window.Casebook.openWallet(w.address));
+            cell(tr, open);
+            cell(tr, String(w.min_sol || 0), "mono numeric");
+            cell(tr, w.last_slot ? integer.format(w.last_slot) : "Unchecked", "mono xs");
+            const del = element("button", "×", "btn ghost xs"); del.type = "button";
+            del.addEventListener("click", async () => {
+              await fetch("/api/watchlists?address=" + encodeURIComponent(w.address), { method: "DELETE" });
+              refreshLabelsAndWatchlists();
+            });
+            cell(tr, del);
+            body.append(tr);
+          }
+          wlBox.append(container);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  el("label-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.currentTarget).entries());
+    try {
+      const resp = await fetch("/api/labels", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(fd),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Failed to save label.");
+      ev.currentTarget.reset();
+      window.Casebook.toast("Saved entity label: " + data.name);
+      refreshLabelsAndWatchlists();
+    } catch (err) { showStatus("#labels-status", err.message); }
+  });
+
+  el("watchlist-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.currentTarget).entries());
+    try {
+      const resp = await fetch("/api/watchlists", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(fd),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Failed to add watch.");
+      ev.currentTarget.reset();
+      window.Casebook.toast("Added to watchlist: " + data.list_name);
+      refreshLabelsAndWatchlists();
+    } catch (err) { showStatus("#watchlists-status", err.message); }
+  });
+
+  el("poll-watchlists-btn")?.addEventListener("click", async () => {
+    showStatus("#watchlists-status", "Polling finalized mainnet mentions across saved watchlists…");
+    try {
+      const data = await query("/api/watchlists/check");
+      const total = (data.results || []).reduce((acc, r) => acc + (r.new_count || 0), 0);
+      showStatus("#watchlists-status", `Checked ${data.results?.length || 0} address(es) at ${data.checked_at.slice(11, 19)} UTC · ${total} new event(s).`);
+      refreshLabelsAndWatchlists();
+    } catch (err) { showStatus("#watchlists-status", err.message); }
+  });
+
+  /* ========================================================================
+     6. NATIVE IDENTITY (.sol/.eth/GitHub/Discord), IP/DNS/RDAP, LOCAL SNAPSHOTS & MULTI-WALLET FEED
+     ======================================================================== */
+  async function runNativeId(q, kind) {
+    showStatus("#native-id-status", `Resolving ${q}…`);
+    const out = el("native-id-result");
+    try {
+      const data = await query("/api/native-osint/identity", { q, kind: kind || "auto" });
+      out.replaceChildren();
+      out.append(badge(`${data.kind || data.provider}: ${data.status}`, data.status === "resolved" || data.status === "decoded" ? "ok" : "warn"));
+      if (data.solana_owner) {
+        const b = element("button", "Open Solana Owner " + short(data.solana_owner) + " ↗", "btn secondary xs");
+        b.type = "button"; b.style.marginLeft = "8px";
+        b.addEventListener("click", () => window.Casebook.openWallet(data.solana_owner));
+        out.append(b);
+      } else if (data.ethereum_address) {
+        const b = element("button", "Open ETH Address " + short(data.ethereum_address) + " ↗", "btn secondary xs");
+        b.type = "button"; b.style.marginLeft = "8px";
+        b.addEventListener("click", () => window.Casebook.openMultichain(data.ethereum_address, "ethereum"));
+        out.append(b);
+      }
+      out.append(element("pre", JSON.stringify(data, null, 2), "code-block"));
+      out.hidden = false;
+      showStatus("#native-id-status", "");
+    } catch (err) { showStatus("#native-id-status", err.message); }
+  }
+
+  el("native-id-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    runNativeId(fd.get("q"), fd.get("kind"));
+  });
+  document.querySelectorAll("[data-native-id]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const f = el("native-id-form");
+      if (f) { f.elements.q.value = btn.dataset.nativeId; f.elements.kind.value = "auto"; }
+      runNativeId(btn.dataset.nativeId, "auto");
+    });
+  });
+
+  async function runNativeNet(target) {
+    showStatus("#native-net-status", `Querying native RDAP / DNS / ASN for ${target}…`);
+    const out = el("native-net-result");
+    try {
+      const data = await query("/api/native-osint/net", { target });
+      out.replaceChildren();
+      out.append(
+        badge(`${data.kind.toUpperCase()} · ${data.infrastructure_classification || data.corroboration_status}`, "info"),
+        element("pre", JSON.stringify(data, null, 2), "code-block"),
+      );
+      out.hidden = false;
+      showStatus("#native-net-status", "");
+    } catch (err) { showStatus("#native-net-status", err.message); }
+  }
+
+  el("native-net-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    runNativeNet(new FormData(ev.currentTarget).get("target"));
+  });
+  document.querySelectorAll("[data-native-net]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const f = el("native-net-form");
+      if (f) f.elements.target.value = btn.dataset.nativeNet;
+      runNativeNet(btn.dataset.nativeNet);
+    });
+  });
+
+  async function refreshLocalSnapshots() {
+    if (!localServer) return;
+    const box = el("local-snap-list");
+    if (!box) return;
+    try {
+      const data = await query("/api/native-osint/snapshots");
+      box.replaceChildren();
+      const snaps = data.snapshots || [];
+      if (!snaps.length) {
+        box.append(element("p", "No local snapshots captured yet.", "desk-note"));
+        return;
+      }
+      const { container, body } = makeTable(["Captured UTC", "Title / URL", "HTTP", "Raw SHA-256"]);
+      for (const s of snaps.slice(0, 12)) {
+        const tr = element("tr");
+        cell(tr, (s.captured_at || "").slice(0, 19), "mono xs");
+        cell(tr, s.title || s.url, "small");
+        cell(tr, badge(String(s.http_status), s.http_status === 200 ? "ok" : "warn"));
+        cell(tr, (s.raw_sha256 || "").slice(0, 14) + "…", "mono xs");
+        body.append(tr);
+      }
+      box.append(container);
+    } catch { /* ignore */ }
+  }
+
+  el("local-snap-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const url = new FormData(ev.currentTarget).get("url");
+    showStatus("#local-snap-status", `Capturing immutable local snapshot of ${url}…`);
+    try {
+      const resp = await fetch("/api/native-osint/snapshot", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Snapshot failed.");
+      showStatus("#local-snap-status", `Captured (${data.byte_length} bytes) · Raw SHA-256: ${data.raw_sha256.slice(0, 16)}…`);
+      refreshLocalSnapshots();
+    } catch (err) { showStatus("#local-snap-status", err.message); }
+  });
+
+  el("wallet-feed-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    showStatus("#feed-status", "Fetching & classifying finalized activity across wallets…");
+    const out = el("wallet-feed-result");
+    try {
+      const data = await query("/api/feed", {
+        ...(fd.get("addresses") ? { addresses: fd.get("addresses") } : {}),
+        action: fd.get("action") || "all",
+        min_sol: fd.get("min_sol") || "0",
+      });
+      out.replaceChildren();
+      const evs = data.events || [];
+      if (!evs.length) {
+        out.append(element("p", `Scanned ${data.wallets_scanned} wallet(s) — no matching '${data.action_filter}' events.`, "desk-note"));
+      } else {
+        const { container, body } = makeTable(["Slot", "Wallet", "Class", "Protocol", "SOL Vol", "Receipt"]);
+        for (const row of evs) {
+          const tr = element("tr");
+          cell(tr, integer.format(row.slot), "mono numeric");
+          const wBtn = element("button", row.wallet_label, "data-link mono xs"); wBtn.type = "button";
+          wBtn.addEventListener("click", () => window.Casebook.openWallet(row.wallet));
+          cell(tr, wBtn);
+          cell(tr, badge(row.action_type, row.action_type === "bridge" ? "warn" : (row.action_type === "defi" ? "info" : "neutral")));
+          cell(tr, row.protocol, "small");
+          cell(tr, row.sol_volume ? row.sol_volume.toFixed(4) : "—", "mono numeric");
+          const txBtn = element("button", short(row.signature) + " ↗", "data-link mono xs"); txBtn.type = "button";
+          txBtn.addEventListener("click", () => window.Casebook.openTrace(row.signature));
+          cell(tr, txBtn);
+          body.append(tr);
+        }
+        out.append(container);
+      }
+      showStatus("#feed-status", `Loaded ${evs.length} classified event(s) across ${data.wallets_scanned} wallet(s).`);
+    } catch (err) { showStatus("#feed-status", err.message); }
+  });
+
+  /* ========================================================================
+     7. PHASE 2 UI: EXPLOIT SCORECARD (LEAN 4), WALLET CLUSTERING & BREAKOUT MONITORS
+     ======================================================================== */
+  async function runScorecard(sigsRaw) {
+    if (!localServer) { showStatus("#scorecard-status", "Start scripts/serve.py locally."); return; }
+    showStatus("#scorecard-status", "Aggregating atomic SOL/SPL deltas and verifying sums in Lean 4…");
+    const out = el("scorecard-result");
+    try {
+      const resp = await fetch("/api/exploit-scorecard", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ signatures: sigsRaw }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Scorecard failed.");
+      out.replaceChildren();
+      const kpis = element("div", undefined, "kpi-strip");
+      kpis.append(
+        metricCard("Transactions", String(data.transaction_count), data.slot_range ? `Slots ${data.slot_range[0]}–${data.slot_range[1]}` : "—"),
+        metricCard("Flash-Loan Lenders", (data.flash_loan_protocols_detected || []).join(", ") || "None detected", "Observed programs"),
+        metricCard("Jito MEV Tips", `${data.totals?.jito_mev_tips_sol || "0"} SOL`, `Fees: ${data.totals?.network_fees_sol || "0"} SOL`),
+        metricCard("Lean 4 Proofs", `${(data.lean_proofs || []).filter(p => p.status === "verified").length} / ${(data.lean_proofs || []).length}`, "Casebook.signedSumVerifiedIff"),
+      );
+      out.append(kpis);
+      if (data.lean_proofs?.length) {
+        const sealRow = element("div", undefined, "step-timeline");
+        for (const p of data.lean_proofs) {
+          sealRow.append(element("span", `${p.status === "verified" ? "✓" : "?"} ${p.claim}: ${p.verified_value_ui}`, "step-pill " + (p.status === "verified" ? "proof" : "")));
+        }
+        out.append(sealRow);
+      }
+      if (data.mint_supply_breakdowns?.length) {
+        const { container, body } = makeTable(["Asset", "Supply Event", "Net Supply Delta", "Gross Debits", "Gross Credits"]);
+        for (const m of data.mint_supply_breakdowns) {
+          const tr = element("tr");
+          cell(tr, m.symbol);
+          cell(tr, badge(m.supply_event, m.supply_event === "net_burn" ? "bad" : (m.supply_event === "conserved_transfer" ? "ok" : "info")));
+          cell(tr, m.net_supply_delta_ui, "mono numeric");
+          cell(tr, m.gross_debits_ui, "mono numeric");
+          cell(tr, m.gross_credits_ui, "mono numeric");
+          body.append(tr);
+        }
+        out.append(element("h4", "Token Supply Conservation & Burns", "small-heading"), container);
+      }
+      if (data.participants?.length) {
+        const { container, body } = makeTable(["Role", "Participant", "Net SOL", "Net Token Deltas"]);
+        for (const p of data.participants.slice(0, 12)) {
+          const tr = element("tr");
+          cell(tr, badge(p.role, p.role === "initiator_or_extractor" ? "bad" : (p.role === "drained_pool_or_vault" ? "warn" : "neutral")));
+          const btn = element("button", p.label ? `${p.label} (${short(p.address)})` : short(p.address), "data-link mono xs");
+          btn.type = "button";
+          btn.addEventListener("click", () => window.Casebook.openWallet(p.address));
+          cell(tr, btn);
+          cell(tr, p.sol_delta, "mono numeric");
+          const toks = Object.values(p.token_deltas || {}).map(t => `${t.delta_ui} ${t.symbol}`).join(" · ") || "—";
+          cell(tr, toks, "mono xs wrap");
+          body.append(tr);
+        }
+        out.append(element("h4", "Ranked Participant Net Flows", "small-heading"), container);
+      }
+      out.hidden = false;
+      showStatus("#scorecard-status", "");
+    } catch (err) { showStatus("#scorecard-status", err.message); }
+  }
+
+  el("scorecard-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    runScorecard(new FormData(ev.currentTarget).get("signatures"));
+  });
+
+  async function runCluster(addrsRaw) {
+    if (!localServer) { showStatus("#cluster-status", "Start scripts/serve.py locally."); return; }
+    showStatus("#cluster-status", "Analyzing upgrade authorities, SOL funders, fee payers & cohorts…");
+    const out = el("cluster-result");
+    try {
+      const resp = await fetch("/api/cluster", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ addresses: addrsRaw }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Cluster analysis failed.");
+      out.replaceChildren();
+      const topBar = element("div", undefined, "head-actions");
+      topBar.style.marginBottom = "10px";
+      topBar.append(badge(`${data.clusters?.length || 0} Cluster(s)`, "info"), badge(`${data.links?.length || 0} Link(s)`, "neutral"));
+      if (data.graph?.nodes?.length) {
+        const openG = element("button", "Open Cluster on Investigate Canvas ↗", "btn secondary xs");
+        openG.type = "button";
+        openG.addEventListener("click", () => {
+          window.Casebook.openGraph();
+          window.CasebookGraph?.loadCaseObject({
+            id: "cluster-" + Date.now(), title: `Entity Cluster (${data.cohort_size} addresses)`,
+            summary: data.methodology_note, status: "open", graph: data.graph, items: [],
+          });
+        });
+        topBar.append(openG);
+      }
+      out.append(topBar);
+      if (data.clusters?.length) {
+        const { container, body } = makeTable(["Cluster", "Highest Proof Tier", "Size", "Members"]);
+        for (const c of data.clusters) {
+          const tr = element("tr");
+          cell(tr, c.cluster_id, "mono");
+          cell(tr, badge(c.highest_evidence_tier, c.highest_evidence_tier === "cryptographic_proof" ? "ok" : (c.highest_evidence_tier === "strong_lead" ? "warn" : "neutral")));
+          cell(tr, String(c.size), "mono numeric");
+          cell(tr, (c.members || []).map(short).join(" · "), "mono xs wrap");
+          body.append(tr);
+        }
+        out.append(container);
+      }
+      if (data.links?.length) {
+        const { container, body } = makeTable(["Signal", "Tier", "Score", "Detail"]);
+        for (const l of data.links) {
+          const tr = element("tr");
+          cell(tr, l.signal, "mono xs");
+          cell(tr, badge(l.tier, l.tier === "cryptographic_proof" ? "ok" : (l.cluster_eligible ? "warn" : "neutral")));
+          cell(tr, String(l.confidence), "mono numeric");
+          cell(tr, l.detail, "small");
+          body.append(tr);
+        }
+        out.append(element("h4", "Observed Evidence Links", "small-heading"), container);
+      }
+      out.append(element("p", data.methodology_note || "", "desk-note"));
+      out.hidden = false;
+      showStatus("#cluster-status", "");
+    } catch (err) { showStatus("#cluster-status", err.message); }
+  }
+
+  el("cluster-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    runCluster(new FormData(ev.currentTarget).get("addresses"));
+  });
+
+  let daemonRunning = false;
+
+  async function refreshMonitors() {
+    if (!localServer) return;
+    try {
+      const [mData, aData] = await Promise.all([query("/api/monitors"), query("/api/monitors/alerts")]);
+      const d = mData.daemon || {};
+      daemonRunning = Boolean(d.running);
+      const badgeEl = el("daemon-status-badge");
+      const toggleBtn = el("daemon-toggle-btn");
+      if (badgeEl) {
+        badgeEl.textContent = daemonRunning ? `Daemon: Running (${d.interval_seconds}s)` : "Daemon: Stopped";
+        badgeEl.className = "badge " + (daemonRunning ? "ok" : "neutral");
+      }
+      if (toggleBtn) toggleBtn.textContent = daemonRunning ? "Stop Daemon" : "Start Daemon";
+
+      const mBox = el("monitors-table");
+      if (mBox) {
+        mBox.replaceChildren();
+        const rows = mData.monitors || [];
+        if (!rows.length) mBox.append(element("p", "No active monitors yet. Add a Solana wallet/program or EVM wallet above to watch for breakouts or upgrades.", "desk-note"));
+        else {
+          const { container, body } = makeTable(["Chain", "Kind", "Label", "Address", "Last Checked", ""]);
+          for (const m of rows) {
+            const tr = element("tr");
+            cell(tr, badge(m.chain.toUpperCase(), m.chain === "solana" ? "info" : "warn"));
+            cell(tr, m.kind, "xs");
+            cell(tr, m.label || "—", "small");
+            cell(tr, short(m.address), "mono xs");
+            cell(tr, m.last_checked_at ? m.last_checked_at.slice(0, 19) : "Pending", "mono xs");
+            const del = element("button", "×", "btn ghost xs"); del.type = "button";
+            del.addEventListener("click", async () => {
+              await fetch("/api/monitors?id=" + encodeURIComponent(m.id), { method: "DELETE" });
+              refreshMonitors();
+            });
+            cell(tr, del);
+            body.append(tr);
+          }
+          mBox.append(container);
+        }
+      }
+
+      const aBox = el("monitor-alerts-table");
+      if (aBox) {
+        aBox.replaceChildren();
+        const alerts = aData.alerts || [];
+        if (!alerts.length) aBox.append(element("p", "No alerts triggered yet.", "desk-note"));
+        else {
+          const { container, body } = makeTable(["Time UTC", "Severity", "Type", "Entity", "Summary"]);
+          for (const a of alerts) {
+            const tr = element("tr");
+            cell(tr, (a.detected_at || "").slice(0, 19), "mono xs");
+            cell(tr, badge(a.severity, a.severity === "high" ? "bad" : "warn"));
+            cell(tr, a.alert_type, "mono xs");
+            cell(tr, a.label || short(a.address), "small");
+            cell(tr, a.summary, "small");
+            body.append(tr);
+          }
+          aBox.append(container);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  el("monitor-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.currentTarget).entries());
+    try {
+      const resp = await fetch("/api/monitors", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(fd),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Failed to save monitor.");
+      ev.currentTarget.reset();
+      window.Casebook.toast(`Monitoring ${short(data.address)} (${data.chain})`);
+      refreshMonitors();
+    } catch (err) { showStatus("#monitors-status", err.message); }
+  });
+
+  el("monitors-poll-btn")?.addEventListener("click", async () => {
+    showStatus("#monitors-status", "Polling all active Solana & EVM monitors…");
+    try {
+      const resp = await fetch("/api/monitors/poll", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await resp.json();
+      showStatus("#monitors-status", `Checked ${data.monitors_checked} monitor(s) · ${data.new_alerts_count} new alert(s).`);
+      refreshMonitors();
+    } catch (err) { showStatus("#monitors-status", err.message); }
+  });
+
+  el("daemon-toggle-btn")?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/monitors/daemon", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ action: daemonRunning ? "stop" : "start", interval: 60 }),
+      });
+      refreshMonitors();
+    } catch (err) { showStatus("#monitors-status", err.message); }
+  });
+
+  window.CasebookIntel = {
+    runMultichain,
+    runBridgeAgg,
+    runScorecard,
+    runCluster,
+    ensureMonitorsLoaded: refreshMonitors,
+    ensureSqlLoaded: loadSqlPresets,
+    ensureOsintLoaded() {
+      loadOsintProviders();
+      refreshLocalSnapshots();
+      refreshOsintRecords();
+      refreshLabelsAndWatchlists();
+    },
+  };
+})();

@@ -36,12 +36,11 @@
 
   function syncUrl(state) {
     if (!state) return;
-    if (location.hash.startsWith("#wallet") || location.hash === "" || location.hash.startsWith("#investigate")) {
-      const p = new URLSearchParams();
+    if (location.hash.startsWith("#explorer") || location.hash.startsWith("#wallet")) {
+      const p = new URLSearchParams({ section: "wallets" });
       if (!state.recorded || state.address !== example?.seed) p.set("address", state.address);
       if (detail !== "timeline") p.set("tab", detail);
-      const qs = p.toString();
-      history.replaceState(null, "", "#wallet" + (qs ? "?" + qs : ""));
+      history.replaceState(null, "", "#explorer?" + p.toString());
     }
   }
 
@@ -62,7 +61,7 @@
       archive: null, archiveBusy: false, archiveError: "",
       attribution: null,
     };
-    detail = ["timeline", "portfolio", "archive", "positions", "funding"].includes(targetTab) ? targetTab : "timeline";
+    detail = ["timeline", "portfolio", "pnl", "archive", "positions", "funding", "impersonator"].includes(targetTab) ? targetTab : "timeline";
     const showingExample = recorded && address === example?.seed;
     input.value = showingExample ? "" : address;
     input.removeAttribute("aria-invalid");
@@ -175,13 +174,14 @@
     el("kpi-peers-count").textContent = integer.format(peers.size);
 
     document.querySelectorAll("[data-detail]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.detail === detail)));
-    for (const key of ["timeline", "portfolio", "archive", "positions", "funding"]) {
-      el("desk-" + key).hidden = key !== detail;
+    for (const key of ["timeline", "portfolio", "pnl", "archive", "positions", "funding", "impersonator"]) {
+      const node = el("desk-" + key);
+      if (node) node.hidden = key !== detail;
     }
     drawReceipt(selected, peers);
     if (detail === "timeline") drawTimeline(state, rows);
     if (detail === "portfolio") drawPortfolio(state);
-    if (detail === "archive" && !el("wallet").hidden) {
+    if (detail === "archive" && !el("explorer").hidden) {
       drawCounterparties(state, peers, selected);
       drawArchive(state);
     }
@@ -765,7 +765,8 @@
   window.addEventListener("pagehide", stopWatch);
 
   window.Casebook.onRoute(route => {
-    if (route.view !== "wallet") {
+    const inWallets = route.view === "explorer" && (!route.params.get("section") || route.params.get("section") === "wallets");
+    if (!inWallets) {
       stopWatch();
       return;
     }

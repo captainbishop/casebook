@@ -4,8 +4,14 @@ const training = window.CASEBOOK_TRAINING;
 const reference = window.CASEBOOK_REFERENCE;
 const localServer = location.protocol !== "file:";
 const explorer = "https://explorer.solana.com/tx/";
-const views = ["wallet", "trace", "program", "forensics", "replay", "anadu", "coverage"];
-const legacyAliases = { investigate: "wallet", receipts: "trace", connections: "wallet", activity: "replay" };
+const views = ["investigate", "explorer", "ops"];
+const legacyAliases = {
+  anadu: "investigate", graph: "investigate",
+  wallet: "explorer", trace: "explorer", receipts: "explorer", program: "explorer",
+  forensics: "explorer", connections: "explorer",
+  query: "ops", sql: "ops", replay: "ops", activity: "ops",
+  osint: "ops", coverage: "ops", monitors: "ops", cases: "ops",
+};
 const venues = { Spot: "PumpSwap · spot", Perps: "Velocity · perpetuals", Prediction: "Jupiter · prediction" };
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const integer = new Intl.NumberFormat("en-US");
@@ -138,18 +144,28 @@ function parseRoute() {
   const raw = location.hash.slice(1);
   const [rawView, rawQuery = ""] = raw.split("?");
   const mapped = legacyAliases[rawView] || rawView;
-  const view = views.includes(mapped) ? mapped : "wallet";
+  const view = views.includes(mapped) ? mapped : "investigate";
   const params = new URLSearchParams(rawQuery);
   if (rawView === "connections" && !params.has("tab")) params.set("tab", "funding");
   return { view, params, legacy: rawView };
 }
 
 function selectView(view, params = null) {
-  const target = views.includes(view) ? view : "wallet";
+  const mapped = legacyAliases[view] || view;
+  const target = views.includes(mapped) ? mapped : "investigate";
   const queryText = params && [...params.entries()].length ? "?" + params.toString() : "";
   const nextHash = "#" + target + queryText;
   if (location.hash !== nextHash) location.hash = nextHash;
   else showView();
+}
+
+function setSubTab(attr, prefix, target) {
+  document.querySelectorAll(`[${attr}]`).forEach(btn => {
+    const active = btn.getAttribute(attr) === target;
+    btn.setAttribute("aria-selected", String(active));
+    const panel = find(`#${prefix}-${btn.getAttribute(attr)}`);
+    if (panel) panel.hidden = !active;
+  });
 }
 
 const routeListeners = [];
@@ -165,8 +181,24 @@ function showView() {
     if (node.dataset.page === route.view) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   });
-  if (route.view === "replay" && route.params.get("market") && route.params.get("market") !== market) {
-    changeMarket(route.params.get("market"), false);
+  if (route.view === "explorer") {
+    const sub = route.params.get("section")
+      || (route.legacy === "trace" || route.legacy === "receipts" ? "traces"
+          : route.legacy === "program" ? "programs"
+          : route.legacy === "forensics" ? "bridges" : "wallets");
+    setSubTab("data-exp-tab", "exp", sub);
+  }
+  if (route.view === "ops") {
+    const sub = route.params.get("section")
+      || (route.legacy === "coverage" ? "ledger"
+          : route.legacy === "osint" ? "intel"
+          : route.legacy === "sql" || route.legacy === "query" ? "sql"
+          : route.legacy === "replay" || route.legacy === "activity" ? "replay"
+          : route.legacy === "monitors" ? "monitors" : "cases");
+    setSubTab("data-ops-tab", "ops", sub);
+    if (sub === "replay" && route.params.get("market") && route.params.get("market") !== market) {
+      changeMarket(route.params.get("market"), false);
+    }
   }
   if (route.legacy === "activity") {
     find("#activity-section")?.scrollIntoView({ behavior: "smooth" });
@@ -417,17 +449,17 @@ function paintCoverage() {
     output.append(container, element("p", report.definition, "desk-note"));
   }
   const rows = [
-    ["Wallet History & Archive", "Finalized mentions, live WebSocket watch, SPL/Token-2022 account discovery, resumable SQLite counterparty index.", "Live · /api/wallet-history & /api/address-archive"],
-    ["Portfolio & Valuation", "Finalized SOL, SPL & Token-2022 balances grouped by mint with CoinGecko/GeckoTerminal USD quotes and optional Analyst PnL.", "Live · /api/portfolio"],
-    ["Transaction & CPI Tracing", "Outer & nested inner CPI execution tree, resolved lookup tables, Anchor IDL decoding, deployment-slot safety, balance deltas, logs.", "Live · /api/trace & /api/receipt"],
-    ["Program & Protocol Study", "Upgradeable / LoaderV4 / native deployment slots, executable SHA-256, OtterSec verified builds, on-chain Anchor IDL, upgrade diffs & SQLite history.", "Live · /api/program"],
-    ["Universal Account & PDA Decoding", "Decode raw Solana PDA state via owner Anchor IDLs, plus Token-2022 extensions (transfer fee, permanent delegate), ALTs, and Stake accounts.", "Live · /api/account"],
-    ["Formal Verification (Lean 4)", "Native lamport conservation, slot-order funding contradiction, replay cutoffs, signed sums/flows, owner counts, ordered transfer routes.", "Live · Compiled native Lean 4.36.0 checker"],
-    ["Cross-Chain Bridges", "Circle CCTP V2 Solana message attestations paired with finalized Ethereum, Arbitrum, or Base logs by hash or block range.", "Live · /api/bridge"],
-    ["Launch Cohorts", "Early mint acquisition windows, same-slot / shared fee-payer / shared signer / earlier SOL funder signals (bundle membership kept explicit).", "Live · /api/launch"],
-    ["Lending & Liquidity", "Kamino lending obligations, leveraged positions, and liquidity snapshots separated from spot wallet holdings.", "Live · /api/positions"],
-    ["Market Replay (Spot / Perps / Prediction)", "PumpSwap fills + CoinGecko SOL/USD benchmark, Velocity taker flow, Jupiter Predict owner concentration, LangGraph + Lean 4 verification.", "Live · /api/replay & /api/activity"],
-    ["Address Attribution", "Published Circle, Orca, and Token-2022 declarations checked against live account types at a finalized slot.", "Live · /api/attribution"],
+    ["Autonomous Investigation Agent (Anadu)", "16-step multi-chain tool loop, auto-assembled interactive Case Graphs, and 14/14 blind live mainnet verification.", "Live · /api/anadu-chat"],
+    ["Auto-Trace & Interactive Case Graph", "1–3 hop chronological fund tracing, directional Smart Expand, inflow/outflow/retained markers, JSON Canvas v1.0 & Mermaid export.", "Live · /api/graph/* & /api/cases"],
+    ["Exploit & Flash-Loan Net-Flow Scorecard", "Exact atomic SOL/SPL delta aggregation across 1–15 txs separating pool burns, attacker gains, flash-loan lenders & MEV tips with Lean 4 proofs.", "Live · /api/exploit-scorecard"],
+    ["Wallet & Program Clustering", "Evidence-tiered linking across upgrade authorities, shared SOL funders, fee payers, and same-slot cohorts (isolating public bridges).", "Live · /api/cluster"],
+    ["Multi-Chain Wallet & Tx Explorer", "Finalized Solana, Ethereum, Arbitrum, Base, Bitcoin & Tron profiles with automated EVM address-poisoning dust detection.", "Live · /api/multichain & /api/wallet-history"],
+    ["Cross-Chain Bridge Tracker", "Unified tracing across CCTP V2 attestations, Relay Depository IDL, Mayan Swift, deBridge DLN, and Socket V3 routes.", "Live · /api/bridge & /api/bridge-agg"],
+    ["Multi-Chain Breakout Monitors & Live Feed", "Persistent Solana wallet/program & EVM balance/nonce monitors, background daemon, webhook alerts & classified multi-wallet feed.", "Live · /api/monitors/* & /api/feed"],
+    ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans.", "Live · /api/pnl & /api/impersonator"],
+    ["Forensic SQL & Market Replay", "Read-only SQLite SQL over live indexed wallet_transfers, programs, cases & fills, plus Lean-verified Spot/Perps/Prediction replays.", "Live · /api/sql/run & /api/replay"],
+    ["Native Identity, Network & Immutable Snapshots", "Direct on-chain .sol PDA lookup, .eth ENS, Discord Snowflake math, IP/ASN/RDAP/DNS telemetry, local SHA-256 webpage snapshots & archives.", "Live · /api/native-osint/* & /api/web-archive"],
+    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, PnL & replay flows.", "Live · 79/79 tests verified"],
   ];
   const matrix = find("#capability-rows");
   matrix.replaceChildren();
@@ -479,8 +511,11 @@ async function checkEngineStatus() {
       anaduLean.classList.toggle("accent-text", st.lean_available);
     }
     const backendLbl = find("#anadu-backend-label");
-    if (backendLbl && st.anadu) {
-      backendLbl.textContent = `Backend: ${st.anadu.model} (${st.anadu.mode === "remote_model" ? "LLM + live tools" : "Live mainnet tools + Lean 4"})`;
+    const railModel = find("#rail-model-badge");
+    if (st.anadu) {
+      const lbl = `${st.anadu.model} · ${st.anadu.mode === "remote_model" ? "Autonomous LLM" : "Deterministic + Lean 4"}`;
+      if (backendLbl) backendLbl.textContent = lbl;
+      if (railModel) railModel.textContent = st.anadu.model;
     }
   } catch {
     pill.classList.add("warn");
@@ -496,6 +531,23 @@ find("#omnibox-form").addEventListener("submit", async event => {
   const val = input.value.trim();
   showStatus("#omnibox-status", "");
   if (!val) return;
+  if (/^https?:\/\//i.test(val)) {
+    selectView("ops", new URLSearchParams({ section: "intel" }));
+    const wf = find("#web-archive-form");
+    if (wf) { wf.elements.url.value = val; wf.requestSubmit(); }
+    input.blur();
+    return;
+  }
+  if (/^\d{17,20}$/.test(val) || /^[a-z0-9-]+\.(sol|eth)$/i.test(val)) {
+    window.Casebook.smartInspect(val);
+    input.blur();
+    return;
+  }
+  if (/^0x[0-9a-fA-F]{40}$/.test(val) || /^(bc1[a-z0-9]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(val) || /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(val)) {
+    window.Casebook.openMultichain(val);
+    input.blur();
+    return;
+  }
   const bytes = keyBytes(val);
   if (bytes === 64) {
     window.Casebook.openTrace(val);
@@ -503,13 +555,8 @@ find("#omnibox-form").addEventListener("submit", async event => {
     return;
   }
   if (isEvmHash(val)) {
-    selectView("forensics");
-    const bridgeForm = find("#bridge-form");
-    if (bridgeForm) {
-      bridgeForm.elements.destination.value = val;
-      bridgeForm.elements.signature.focus();
-    }
-    toast("EVM hash loaded in CCTP V2 Bridge Pairer — add Solana source signature");
+    window.Casebook.openMultichain(val, "ethereum");
+    input.blur();
     return;
   }
   if (bytes === 32) {
@@ -527,7 +574,9 @@ find("#omnibox-form").addEventListener("submit", async event => {
     input.blur();
     return;
   }
-  showStatus("#omnibox-status", "Unrecognized identifier. Enter a 32-byte Solana address/program/mint, a 64-byte Solana tx signature, or a 0x EVM tx hash.");
+  // Plain-English forensic prompt -> route straight to Ask Anadu on Investigate split-canvas!
+  window.Casebook.askAnadu(val, true);
+  input.blur();
 });
 
 document.addEventListener("keydown", event => {
@@ -585,37 +634,125 @@ find("#export-replay").addEventListener("click", () => {
 window.Casebook = {
   onRoute,
   openWallet(address, tab = "timeline") {
-    const p = new URLSearchParams();
+    const p = new URLSearchParams({ section: "wallets" });
     if (address) p.set("address", address);
     if (tab && tab !== "timeline") p.set("tab", tab);
-    selectView("wallet", p);
+    selectView("explorer", p);
   },
   openTrace(signature, program = "") {
-    const p = new URLSearchParams();
+    const p = new URLSearchParams({ section: "traces" });
     if (signature) p.set("signature", signature);
     if (program) p.set("program", program);
-    selectView("trace", p);
+    selectView("explorer", p);
   },
   openProgram(program) {
-    const p = new URLSearchParams();
+    const p = new URLSearchParams({ section: "programs" });
     if (program) p.set("program", program);
-    selectView("program", p);
+    selectView("explorer", p);
   },
   openBridge(signature) {
-    selectView("forensics");
+    selectView("explorer", new URLSearchParams({ section: "bridges" }));
+    const aggForm = find("#bridge-agg-form");
+    if (aggForm && signature) {
+      aggForm.elements.tx.value = signature;
+      window.CasebookIntel?.runBridgeAgg(signature, "auto");
+    }
     const form = find("#bridge-form");
     if (form && signature) form.elements.signature.value = signature;
   },
-  askAnadu(promptText) {
-    selectView("anadu");
+  openGraph() {
+    selectView("investigate");
+    window.CasebookGraph?.ensureLoaded();
+  },
+  openMultichain(identifier, chain = "") {
+    selectView("explorer", new URLSearchParams({ section: "wallets" }));
+    const form = find("#mc-form");
+    if (form) {
+      form.elements.q.value = identifier;
+      form.elements.chain.value = chain;
+    }
+    window.CasebookIntel?.runMultichain(identifier, chain);
+  },
+  async smartInspect(rawVal) {
+    const val = String(rawVal || "").trim();
+    if (!val) return;
+    selectView("explorer", new URLSearchParams({ section: "wallets" }));
+    const box = find("#smart-inspect-input");
+    if (box) box.value = val;
+    const idCard = find("#smart-identity-card");
+    if (idCard) idCard.hidden = true;
+    showStatus("#smart-inspect-status", "");
+
+    if (/^[a-z0-9-]+\.(sol|eth)$/i.test(val)) {
+      showStatus("#smart-inspect-status", `Resolving naming service ${val}…`);
+      try {
+        const res = await query("/api/native-osint/identity", { q: val, kind: "auto" });
+        if (idCard) {
+          idCard.replaceChildren();
+          const head = element("div", undefined, "panel-head");
+          const owner = res.solana_owner || res.ethereum_address || "Unresolved";
+          head.append(
+            element("div", `${res.domain || val} → ${owner}`, "mono small"),
+            badge(res.status || "checked", res.status === "resolved" ? "ok" : "warn"),
+          );
+          idCard.append(head);
+          idCard.hidden = false;
+        }
+        showStatus("#smart-inspect-status", "");
+        if (res.solana_owner) { window.Casebook.openWallet(res.solana_owner); return; }
+        if (res.ethereum_address) { window.Casebook.openMultichain(res.ethereum_address, "ethereum"); return; }
+      } catch (err) {
+        showStatus("#smart-inspect-status", err.message);
+      }
+      return;
+    }
+    if (/^\d{17,20}$/.test(val)) {
+      selectView("ops", new URLSearchParams({ section: "intel" }));
+      const nf = find("#native-id-form");
+      if (nf) { nf.elements.q.value = val; nf.elements.kind.value = "discord_id"; nf.requestSubmit(); }
+      return;
+    }
+    if (/^0x[0-9a-fA-F]{40}$/.test(val) || isEvmHash(val) || /^(bc1[a-z0-9]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(val) || /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(val)) {
+      window.Casebook.openMultichain(val);
+      return;
+    }
+    const bytes = keyBytes(val);
+    if (bytes === 64) { window.Casebook.openTrace(val); return; }
+    if (bytes === 32) {
+      if (localServer) {
+        try {
+          const attr = await query("/api/attribution", { address: val });
+          if (attr.label?.kind === "program") { window.Casebook.openProgram(val); return; }
+        } catch { /* fall through */ }
+      }
+      window.Casebook.openWallet(val);
+      return;
+    }
+    showStatus("#smart-inspect-status", "Unrecognized identifier. Paste a Solana/EVM/BTC/Tron address or tx, or a .sol/.eth domain.");
+  },
+  askAnadu(promptText, autoSubmit = false) {
+    selectView("investigate");
     const box = find("#anadu-chat-input");
     if (box) {
       box.value = promptText;
       box.focus();
+      if (autoSubmit) find("#anadu-chat-form")?.requestSubmit();
     }
   },
   monoNode, badge, copyButton, copyText, toast, fmtUsd, keyBytes,
 };
+
+find("#smart-inspect-form")?.addEventListener("submit", ev => {
+  ev.preventDefault();
+  window.Casebook.smartInspect(find("#smart-inspect-input")?.value || "");
+});
+
+document.querySelectorAll("[data-exp-tab]").forEach(btn => {
+  btn.addEventListener("click", () => selectView("explorer", new URLSearchParams({ section: btn.dataset.expTab })));
+});
+document.querySelectorAll("[data-ops-tab]").forEach(btn => {
+  btn.addEventListener("click", () => selectView("ops", new URLSearchParams({ section: btn.dataset.opsTab })));
+});
 
 applyTheme(localStorage.getItem("casebook-theme") || "dark");
 applyTimezone(timeZoneMode);
@@ -628,5 +765,14 @@ if (training?.cases?.length) {
   find("#reveal-outcome").disabled = true;
 }
 addEventListener("hashchange", showView);
+onRoute(route => {
+  if (route.view === "investigate") window.CasebookGraph?.ensureLoaded();
+  if (route.view === "ops") {
+    window.CasebookGraph?.refreshCases();
+    window.CasebookIntel?.ensureSqlLoaded();
+    window.CasebookIntel?.ensureOsintLoaded();
+    window.CasebookIntel?.ensureMonitorsLoaded();
+  }
+});
 showView();
 checkEngineStatus();

@@ -274,13 +274,13 @@
     }
   }
 
-  el("trace-form").addEventListener("submit", e => {
+  el("trace-form")?.addEventListener("submit", e => {
     e.preventDefault();
     const sig = el("trace-sig-input").value.trim();
-    const prog = el("trace-prog-input").value.trim();
+    const prog = (el("trace-prog-input")?.value || "").trim();
     window.Casebook.openTrace(sig, prog);
   });
-  el("trace-ex-pumpswap").addEventListener("click", () => {
+  el("trace-ex-pumpswap")?.addEventListener("click", () => {
     if (reference) runTrace(reference.signature, "", !localServer);
   });
   document.querySelectorAll("[data-trace-sig]").forEach(b => {
@@ -629,47 +629,166 @@
   const sessionEvidence = [];
   const chatHistory = [];
 
+  const STARTERS = [
+    {
+      title: "Resolve .sol / .eth & Trace Wallet",
+      desc: "Paste any Solana address, 0x wallet, or .sol / .eth name to map balances, outflows, and counterparties.",
+      prefill: "Investigate vitalik.eth — resolve its address, check balance, recent activity, and flag any address-poisoning dust.",
+    },
+    {
+      title: "Dissect Transaction & CPI Tree",
+      desc: "Paste any Solana transaction signature to decode nested CPI calls, balance deltas, and Lean 4 checks.",
+      prefill: "Trace transaction ",
+    },
+    {
+      title: "Audit Program Deployment & PDA",
+      desc: "Check upgrade authority, Anchor IDL status, verified build hash, or decode an on-chain PDA account.",
+      prefill: "Audit Solana program ",
+    },
+    {
+      title: "Trace Cross-Chain Bridge Exit",
+      desc: "Follow a Solana or EVM bridge hash across CCTP V2, Relay, Mayan/Wormhole, deBridge, or Socket.",
+      prefill: "Trace cross-chain bridge transaction ",
+    },
+  ];
+
+  async function generateThreadReport(msg, container) {
+    const btn = container.querySelector(".gen-report-btn");
+    if (btn) btn.disabled = true;
+    try {
+      const resp = await fetch("/api/anadu-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          question: msg.question || "",
+          answer: msg.text || "",
+          observations: msg.observations || [],
+          assembled_case: msg.assembled_case || null,
+          proofs: msg.proofs || [],
+          model: msg.model || "Anadu",
+        }),
+      });
+      const rep = await resp.json();
+      if (!resp.ok) throw new Error(rep.error || "Report generation failed.");
+      msg.report = rep;
+      renderChatLog();
+      window.Casebook.toast(`Generated ${rep.post_count}-part investigative report`);
+    } catch (err) {
+      showStatus("#anadu-status", err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderChatLog() {
     const log = el("anadu-chat-log");
+    if (!log) return;
     log.replaceChildren();
     if (!chatHistory.length) {
-      log.append(element("p", "Ask Anadu any question containing a Solana wallet, program, PDA, mint, or transaction signature — or pick a live prompt above.", "muted small"));
+      const wrap = element("div", undefined, "anadu-empty");
+      const hero = element("div", undefined, "anadu-empty-hero");
+      hero.append(
+        element("span", "AUTONOMOUS INVESTIGATOR", "overline"),
+        element("h2", "Investigate any on-chain entity"),
+        element("p", "Enter a wallet, .sol or .eth name, transaction signature, or program ID. Anadu runs live RPC reads, verifies math in Lean 4, updates the flow graph on the right, and writes numbered forensic reports.", "muted small"),
+      );
+      const grid = element("div", undefined, "starter-grid");
+      for (const s of STARTERS) {
+        const card = element("button", undefined, "starter-card");
+        card.type = "button";
+        card.append(element("strong", s.title), element("span", s.desc));
+        card.addEventListener("click", () => {
+          const box = el("anadu-chat-input");
+          if (box) { box.value = s.prefill; box.focus(); }
+        });
+        grid.append(card);
+      }
+      wrap.append(hero, grid);
+      log.append(wrap);
       return;
     }
     for (const msg of chatHistory) {
       const box = element("article", undefined, "chat-msg " + msg.role);
       const head = element("div", undefined, "chat-msg-head");
-      head.append(element("strong", msg.role === "user" ? "Analyst" : "Anadu", "small"));
+      head.append(element("strong", msg.role === "user" ? "Investigator" : "Anadu", "small"));
       const right = element("div", undefined, "head-actions");
       if (msg.model) right.append(badge(msg.model, msg.mode === "remote_model" ? "ok" : "info"));
       for (const proof of msg.proofs || []) {
-        right.append(badge(`Lean 4: ${proof.status}`, proof.status === "verified" ? "ok" : proof.status === "contradicted" ? "bad" : "warn"));
+        right.append(badge(`Lean 4 · ${proof.status}`, proof.status === "verified" ? "ok" : proof.status === "contradicted" ? "bad" : "warn"));
       }
       head.append(right);
       box.append(head, element("div", msg.text, "chat-msg-body"));
 
-      if (msg.observations?.length) {
-        const strip = element("div", undefined, "chat-ev-strip");
-        for (const obs of msg.observations) {
-          if (obs.evidence && obs.request) {
-            const chip = element("button", `${obs.evidence} · ${obs.request.tool}`, "chip");
-            chip.type = "button";
-            chip.title = JSON.stringify(obs.request);
-            chip.addEventListener("click", () => {
-              const t = obs.request.tool, k = obs.request.key;
+      if (msg.role === "assistant") {
+        const timeline = element("div", undefined, "step-timeline");
+        for (const obs of msg.observations || []) {
+          if (obs.proof) {
+            timeline.append(element("span", `✓ Lean 4 · ${obs.proof.kind || "proof"} (${obs.proof.status})`, "step-pill proof"));
+          } else if (obs.evidence && obs.request) {
+            const t = obs.request.tool, k = obs.request.key || "";
+            const labelTxt = `${obs.evidence} · ${t}${obs.request.path ? " #" + obs.request.path : ""}${k ? " · " + short(k) : ""}`;
+            const pill = element("button", labelTxt, "step-pill");
+            pill.type = "button";
+            pill.title = JSON.stringify(obs.request);
+            pill.addEventListener("click", () => {
               if (t === "trace") window.Casebook.openTrace(k);
               else if (t === "program") window.Casebook.openProgram(k);
               else if (t === "account") { window.Casebook.openProgram(); runAccountDecode(k); }
-              else if (t === "bridge") window.Casebook.openBridge(k);
-              else window.Casebook.openWallet(k);
+              else if (t === "bridge" || t === "bridge_agg") window.Casebook.openBridge(k);
+              else if (t === "multichain") window.Casebook.openMultichain(k, obs.request.chain || "ethereum");
+              else if (k && k.length >= 32) window.Casebook.openWallet(k);
             });
-            strip.append(chip);
+            timeline.append(pill);
+          } else if (obs.error) {
+            timeline.append(element("span", `✗ ${obs.request?.tool || "step"} error`, "step-pill err"));
           }
         }
-        const details = element("details");
-        details.append(element("summary", `Inspect ${msg.observations.length} live read & proof trace(s)`, "small muted"));
-        details.append(element("pre", JSON.stringify(msg.observations, null, 2), "code-block"));
-        box.append(strip, details);
+        const actions = element("div", undefined, "head-actions");
+        const repBtn = element("button", msg.report ? "Refresh Report" : "Write Full Report", "btn primary xs gen-report-btn");
+        repBtn.type = "button";
+        repBtn.addEventListener("click", () => generateThreadReport(msg, box));
+        actions.append(repBtn);
+
+        if (msg.assembled_case?.graph?.nodes?.length) {
+          const syncBtn = element(
+            "button",
+            `Focus Graph (${msg.assembled_case.graph.nodes.length} nodes · ${msg.assembled_case.graph.edges.length} edges)`,
+            "btn secondary xs",
+          );
+          syncBtn.type = "button";
+          syncBtn.addEventListener("click", () => {
+            window.CasebookGraph?.loadCaseObject(msg.assembled_case);
+            window.Casebook.toast("Centered investigation graph");
+          });
+          actions.append(syncBtn);
+        }
+        if (timeline.childNodes.length) box.append(timeline);
+        box.append(actions);
+
+        if (msg.report?.posts?.length) {
+          const repCard = element("div", undefined, "report-card");
+          const repHead = element("div", undefined, "chat-msg-head");
+          repHead.append(element("strong", `Forensic Report (${msg.report.post_count} sections · ${msg.report.receipt_count} receipts)`, "small"));
+          const repActs = element("div", undefined, "head-actions");
+          const cpBtn = element("button", "Copy Thread", "btn secondary xs"); cpBtn.type = "button";
+          cpBtn.addEventListener("click", () => window.Casebook.copyText(msg.report.thread_text, "Copied numbered investigation thread"));
+          const dlBtn = element("button", "Download .md", "btn ghost xs"); dlBtn.type = "button";
+          dlBtn.addEventListener("click", () => downloadText("casebook-investigation-report.md", msg.report.markdown, "text/markdown;charset=utf-8"));
+          repActs.append(cpBtn, dlBtn);
+          repHead.append(repActs);
+          repCard.append(repHead);
+          for (const post of msg.report.posts) {
+            repCard.append(element("div", post, "report-post"));
+          }
+          box.append(repCard);
+        }
+
+        if (msg.observations?.length) {
+          const details = element("details");
+          details.append(element("summary", `Evidence trace (${msg.observations.length} steps)`, "xs muted"));
+          details.append(element("pre", JSON.stringify(msg.observations, null, 2), "code-block"));
+          box.append(details);
+        }
       }
       log.append(box);
     }
@@ -688,19 +807,31 @@
     submit.disabled = true;
     chatHistory.push({ role: "user", text: q });
     renderChatLog();
-    showStatus("#anadu-status", "Anadu is reading live Solana mainnet evidence and running Lean 4 checks…");
+    // Always clear stale graph when starting a fresh investigation thread!
+    if (chatHistory.length === 1) {
+      window.CasebookGraph?.clearGraph("Building flow graph from Anadu's live reads…");
+    }
+    const deep = Boolean(el("anadu-deep-mode")?.checked);
+    showStatus("#anadu-status", deep ? "Anadu is investigating autonomously (live RPC reads, Lean 4 proofs & flow graph)…" : "Anadu is reading live mainnet evidence…");
     try {
       const response = await fetch("/api/anadu-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify({ question: q, deep }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Anadu investigation failed.");
       chatHistory.push({
-        role: "assistant", text: data.answer, model: data.model, mode: data.mode,
+        role: "assistant", question: q, text: data.answer, model: data.model, mode: data.mode,
         observations: data.observations || [], proofs: data.proofs || [],
+        assembled_case: data.assembled_case || null, report: null,
       });
+      if (data.assembled_case?.graph?.nodes?.length) {
+        window.CasebookGraph?.loadCaseObject(data.assembled_case);
+        showStatus("#graph-status", "");
+      } else if (chatHistory.length <= 2) {
+        window.CasebookGraph?.clearGraph("");
+      }
       for (const obs of data.observations || []) {
         if (obs.evidence && obs.request) {
           sessionEvidence.push({
@@ -738,7 +869,7 @@
     b.addEventListener("click", () => submitAnaduChat(b.dataset.anaduPrompt));
   });
 
-  el("anadu-tool-select").addEventListener("change", () => {
+  el("anadu-tool-select")?.addEventListener("change", () => {
     const tool = el("anadu-tool-select").value;
     el("anadu-extra-row").hidden = tool !== "funding-timing";
     el("anadu-key-label").firstChild.textContent = tool === "funding-timing" ? "Proposed source signature" : "Primary key (address or signature)";
@@ -746,6 +877,7 @@
 
   function renderEvidenceFeed() {
     const feed = el("anadu-evidence-list");
+    if (!feed) return;
     feed.replaceChildren();
     if (!sessionEvidence.length) {
       feed.append(element("p", "No evidence cards recorded in this session yet. Select a tool above and run a live mainnet or Lean 4 check.", "muted small"));
@@ -782,7 +914,7 @@
     }
   }
 
-  el("anadu-tool-form").addEventListener("submit", async e => {
+  el("anadu-tool-form")?.addEventListener("submit", async e => {
     e.preventDefault();
     const form = e.currentTarget;
     const tool = form.elements.tool.value;
@@ -841,7 +973,8 @@
     chatHistory.length = 0;
     renderChatLog();
     renderEvidenceFeed();
-    showStatus("#anadu-status", "Session cleared.");
+    window.CasebookGraph?.clearGraph("");
+    showStatus("#anadu-status", "");
   });
 
   el("anadu-export-md").addEventListener("click", () => {
@@ -865,6 +998,7 @@
       { title: "Round 5 · Corrective & Evidence Repair (L40S)", score: "5/5 Public Regressions", tone: "ok", detail: "Loss-masked repairs + dynamic context budget. 0 context limits. SHA 58ba2c9f…" },
       { title: "Round 6 · Live Solana Agent (L40S · 16 steps)", score: "5/6 Live vs 4/6 Base", tone: "ok", detail: "Passed upgrade safety, Token-2022 fee delta, Orca IDL, CCTP V2, and USDC metadata in 10 reads vs 15 Base. SHA f84f94e4…" },
       { title: "Round 7 · Protocol & PDA Mastery (L40S · 11 steps)", score: "7/8 Live vs 6/8 Base", tone: "ok", detail: "Passed live Orca Whirlpool Anchor PDA state + Token-2022 transfer-fee extension in 21 turns vs 39 Base. SHA 6d9fd8bf…" },
+      { title: "Round 8 · Blind Hylo & Autonomous Investigator (L40S · 21 steps)", score: "14/14 Live · 4/5 Reg", tone: "ok", detail: "100% (14/14) grounded on blind live mainnet incl. 5/5 Hylo exploit cases & .sol/Discord/Wayback in 21 reads (vs Base 3/6 on new cases). SHA 4e0fe3d0…" },
     ];
     ledger.replaceChildren();
     for (const r of rounds) {
@@ -882,13 +1016,14 @@
 
   /* ---------- Route Deep-Link Handling ---------- */
   window.Casebook.onRoute(route => {
-    if (route.view === "trace") {
+    const section = route.params.get("section") || "";
+    if (route.view === "explorer" && (section === "traces" || route.legacy === "trace" || route.legacy === "receipts")) {
       const sig = route.params.get("signature");
       const prog = route.params.get("program") || "";
       if (sig && window.Casebook.keyBytes(sig) === 64) {
         runTrace(sig, prog, !localServer && sig === reference?.signature);
       }
-    } else if (route.view === "program") {
+    } else if (route.view === "explorer" && (section === "programs" || route.legacy === "program")) {
       const pid = route.params.get("program");
       if (pid && window.Casebook.keyBytes(pid) === 32) {
         runProgram(pid);

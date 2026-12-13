@@ -12,18 +12,37 @@ from urllib.parse import parse_qs, urlsplit
 
 from anadu_chat import backend_status as anadu_backend_status, investigate as anadu_investigate
 from attribution import attribute_address
+from bridge_agg import aggregate_bridge
+from cases import (
+    check_watchlist, delete_case, delete_label, delete_watch,
+    get_case, list_cases, list_labels, list_watchlists,
+    pin_case_item, save_case, upsert_label, upsert_watch,
+)
 from cctp import pair_bridge
+from clustering import analyze_cluster
 from evidence import ROOT, recent_funding
+from exploit_scorecard import score_exploit
+from graph_engine import auto_trace, build_hylo_case, expand_node_graph, export_mermaid, export_obsidian_canvas
+from impersonator import inspect_view_as, simulate_solana_tx
 from launch_cohorts import launch_cohorts
 from market import address_activity
+from monitor import DAEMON as MONITOR_DAEMON, delete_monitor, list_alerts, list_monitors, poll_monitors, upsert_monitor
+from multichain import inspect_multichain
+from native_osint import capture_local_snapshot, inspect_ip_or_domain, list_local_snapshots, resolve_identity
+from osint_hub import list_osint_records, provider_catalog, query_osint, save_osint_record
+from pnl_engine import compute_pnl, export_pnl_csv
 from portfolio import portfolio
 from programs import inspect_program, read_build_registry
+from report_gen import build_investigation_report
 from solana_accounts import inspect_account
 from solana_trace import trace_transaction
+from sql_studio import list_presets as sql_presets, query_dune, run_local_sql
 from verification import check_funding_timing, inspect_receipt
+from web_archive import archive_url
 from workflow import review
 from wallet import kamino_positions, wallet_history
 from wallet_archive import wallet_archive
+from wallet_feed import build_multi_wallet_feed
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -100,6 +119,87 @@ class Handler(SimpleHTTPRequestHandler):
                 data = inspect_account(query.get("address", ""))
             elif path.path == "/api/trace":
                 data = trace_transaction(query.get("signature", ""), query.get("program"))
+            elif path.path == "/api/cases":
+                data = list_cases()
+            elif path.path == "/api/cases/hylo":
+                data = build_hylo_case()
+            elif path.path.startswith("/api/cases/"):
+                data = get_case(path.path.removeprefix("/api/cases/"))
+            elif path.path == "/api/labels":
+                data = list_labels()
+            elif path.path == "/api/watchlists":
+                data = list_watchlists()
+            elif path.path == "/api/watchlists/check":
+                data = check_watchlist(address=query.get("address"))
+            elif path.path == "/api/multichain":
+                data = inspect_multichain(query.get("q", ""), query.get("chain"))
+            elif path.path == "/api/bridge-agg":
+                blocks = None
+                if "first" in query or "last" in query:
+                    if not {"first", "last"} <= query.keys():
+                        raise ValueError("Supply both destination block bounds.")
+                    blocks = (int(query["first"]), int(query["last"]))
+                data = aggregate_bridge(
+                    query.get("tx", ""), protocol=query.get("protocol", "auto"),
+                    destination=query.get("destination"), blocks=blocks,
+                )
+            elif path.path == "/api/pnl":
+                report = compute_pnl(query.get("address", ""), method=query.get("method", "fifo"))
+                if query.get("format") == "csv":
+                    csv_bytes = export_pnl_csv(report).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/csv; charset=utf-8")
+                    self.send_header("Content-Length", str(len(csv_bytes)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(csv_bytes)
+                    return
+                data = report
+            elif path.path == "/api/impersonator":
+                data = inspect_view_as(query.get("address", ""), chain=query.get("chain"))
+            elif path.path == "/api/web-archive":
+                data = archive_url(
+                    query.get("url", ""), timestamp=query.get("timestamp"),
+                    check_archive_today=query.get("check_archive_today") == "true",
+                )
+            elif path.path == "/api/sql/presets":
+                data = sql_presets()
+            elif path.path == "/api/dune":
+                data = query_dune(query.get("query_id", ""), limit=int(query.get("limit", "100")))
+            elif path.path == "/api/osint/providers":
+                data = provider_catalog()
+            elif path.path == "/api/osint/query":
+                data = query_osint(
+                    query.get("provider", ""), query.get("selector", ""),
+                    selector_type=query.get("type"),
+                )
+            elif path.path == "/api/osint/records":
+                data = list_osint_records(linked_address=query.get("address"))
+            elif path.path == "/api/native-osint/net":
+                data = inspect_ip_or_domain(query.get("target", ""))
+            elif path.path == "/api/native-osint/identity":
+                data = resolve_identity(query.get("q", ""), kind=query.get("kind", "auto"))
+            elif path.path == "/api/native-osint/snapshots":
+                data = list_local_snapshots()
+            elif path.path == "/api/feed":
+                raw_addrs = [a.strip() for a in (query.get("addresses") or "").split(",") if a.strip()]
+                data = build_multi_wallet_feed(
+                    raw_addrs or None,
+                    list_name=query.get("list_name"),
+                    action_filter=query.get("action", "all"),
+                    min_sol=float(query.get("min_sol", "0") or "0"),
+                )
+            elif path.path == "/api/cluster":
+                data = analyze_cluster(
+                    query.get("addresses", ""),
+                    min_confidence=float(query.get("min_confidence", "0.45") or "0.45"),
+                )
+            elif path.path == "/api/exploit-scorecard":
+                data = score_exploit(query.get("signatures", ""))
+            elif path.path == "/api/monitors":
+                data = {**list_monitors(), "daemon": MONITOR_DAEMON.status()}
+            elif path.path == "/api/monitors/alerts":
+                data = list_alerts(limit=int(query.get("limit", "50")))
             else:
                 return self.json_response({"error": "Unknown endpoint."}, 404)
         except ValueError as error:
@@ -112,21 +212,101 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         self.json_response(data)
 
+    def _read_json_body(self, limit=512 * 1024):
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= limit:
+            raise ValueError(f"Request body must be between 1 and {limit} bytes.")
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(body, dict):
+            raise ValueError("Expected a JSON object.")
+        return body
+
     def do_POST(self):
         port = self.server.server_port
         if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
             return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
         path = urlsplit(self.path)
-        if path.path != "/api/anadu-chat":
-            return self.json_response({"error": "Unknown endpoint."}, 404)
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 65536:
-                raise ValueError("Request body must be between 1 and 65536 bytes.")
-            body = json.loads(self.rfile.read(length).decode("utf-8"))
-            if not isinstance(body, dict):
-                raise ValueError("Expected a JSON object with question and optional seed.")
-            data = anadu_investigate(body.get("question", ""), body.get("seed"))
+            body = self._read_json_body()
+            if path.path == "/api/anadu-chat":
+                data = anadu_investigate(body.get("question", ""), body.get("seed"), deep=bool(body.get("deep")))
+            elif path.path == "/api/anadu-report":
+                data = build_investigation_report(
+                    body.get("question", ""), body.get("answer", ""),
+                    body.get("observations") or [],
+                    assembled_case=body.get("assembled_case"),
+                    proofs=body.get("proofs"),
+                    model=body.get("model"),
+                )
+            elif path.path == "/api/cases":
+                data = save_case(body)
+            elif path.path.startswith("/api/cases/") and path.path.endswith("/pin"):
+                cid = path.path.removeprefix("/api/cases/").removesuffix("/pin")
+                data = pin_case_item(cid, body)
+            elif path.path == "/api/labels":
+                data = upsert_label(
+                    body.get("address", ""), body.get("name", ""),
+                    category=body.get("category", "custom"), color=body.get("color", "#38bdf8"),
+                    note=body.get("note", ""),
+                )
+            elif path.path == "/api/watchlists":
+                data = upsert_watch(
+                    body.get("address", ""), label=body.get("label", ""),
+                    list_name=body.get("list_name", "Default"), min_sol=body.get("min_sol", 0),
+                )
+            elif path.path == "/api/sql/run":
+                data = run_local_sql(body.get("sql", ""), limit=int(body.get("limit", 200)))
+            elif path.path == "/api/osint/records":
+                data = save_osint_record(body)
+            elif path.path == "/api/simulate":
+                data = simulate_solana_tx(body.get("tx_base64", ""))
+            elif path.path == "/api/graph/expand":
+                data = expand_node_graph(
+                    body.get("address", ""), chain=body.get("chain", "solana"),
+                    direction=body.get("direction", "both"), min_amount=body.get("min_amount", 0),
+                    asset=body.get("asset"), limit=min(int(body.get("limit", 15)), 40),
+                )
+            elif path.path == "/api/graph/auto-trace":
+                data = auto_trace(
+                    body.get("address", ""), chain=body.get("chain", "solana"),
+                    direction=body.get("direction", "out"), max_hops=int(body.get("max_hops", 2)),
+                    min_amount=float(body.get("min_amount", 1.0) or 0),
+                    max_nodes=int(body.get("max_nodes", 18)),
+                )
+            elif path.path == "/api/native-osint/snapshot":
+                data = capture_local_snapshot(body.get("url", ""))
+            elif path.path == "/api/cluster":
+                data = analyze_cluster(
+                    body.get("addresses", []),
+                    min_confidence=float(body.get("min_confidence", 0.45) or 0.45),
+                )
+            elif path.path == "/api/exploit-scorecard":
+                data = score_exploit(body.get("signatures", []))
+            elif path.path == "/api/monitors":
+                data = upsert_monitor(
+                    body.get("address", ""), chain=body.get("chain", "solana"),
+                    kind=body.get("kind", "wallet"), label=body.get("label", ""),
+                    min_delta=float(body.get("min_delta", 0) or 0),
+                    webhook_url=body.get("webhook_url", ""), enabled=bool(body.get("enabled", True)),
+                )
+            elif path.path == "/api/monitors/poll":
+                data = poll_monitors(monitor_id=body.get("id"))
+            elif path.path == "/api/monitors/daemon":
+                action = str(body.get("action") or "status").lower()
+                if action == "start":
+                    data = MONITOR_DAEMON.start(body.get("interval"))
+                elif action == "stop":
+                    data = MONITOR_DAEMON.stop()
+                else:
+                    data = MONITOR_DAEMON.status()
+            elif path.path == "/api/graph/export":
+                fmt = str(body.get("format", "canvas")).strip().lower()
+                if fmt == "mermaid":
+                    data = {"format": "mermaid", "mermaid": export_mermaid(body)}
+                else:
+                    data = {"format": "obsidian_canvas_v1", "canvas": export_obsidian_canvas(body)}
+            else:
+                return self.json_response({"error": "Unknown endpoint."}, 404)
         except (ValueError, json.JSONDecodeError) as error:
             return self.json_response({"error": str(error)}, 400)
         except LookupError as error:
@@ -135,6 +315,31 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_response({"error": str(error)}, 502)
         except (KeyError, IndexError, TypeError):
             return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
+        self.json_response(data)
+
+    def do_DELETE(self):
+        port = self.server.server_port
+        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
+        path = urlsplit(self.path)
+        query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=4).items()}
+        try:
+            if path.path.startswith("/api/cases/"):
+                data = delete_case(path.path.removeprefix("/api/cases/"))
+            elif path.path == "/api/labels":
+                data = delete_label(query.get("address", ""))
+            elif path.path == "/api/watchlists":
+                data = delete_watch(query.get("address", ""))
+            elif path.path == "/api/monitors":
+                data = delete_monitor(query.get("id", ""))
+            else:
+                return self.json_response({"error": "Unknown endpoint."}, 404)
+        except ValueError as error:
+            return self.json_response({"error": str(error)}, 400)
+        except LookupError as error:
+            return self.json_response({"error": str(error)}, 404)
+        except SQLiteError as error:
+            return self.json_response({"error": str(error)}, 502)
         self.json_response(data)
 
 
