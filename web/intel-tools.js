@@ -54,6 +54,13 @@
           window.CasebookGraph?.smartExpand(data.address, data.chain, "both", 0);
         });
         links.append(expBtn);
+      } else if (data.kind === "tx") {
+        const askBtn = element("button", "Ask Anadu", "btn primary xs");
+        askBtn.type = "button";
+        askBtn.addEventListener("click", () => {
+          window.Casebook.askAnadu(`Investigate this ${data.chain} transaction, trace all drained/moved tokens, check sender and recipient histories, and map the flow: ${data.hash}`);
+        });
+        links.append(askBtn);
       }
       head.append(left, links);
       out.append(head);
@@ -67,6 +74,11 @@
         );
         bodyWrap.append(warn);
       }
+      if (data.forensic_flags?.length) {
+        const flagBox = element("div", undefined, "poison-banner");
+        flagBox.append(element("strong", "Forensic Signals: "), document.createTextNode(data.forensic_flags.join(" · ")));
+        bodyWrap.append(flagBox);
+      }
       const kpis = element("div", undefined, "kpi-strip");
       if (data.kind === "address") {
         kpis.append(
@@ -75,13 +87,72 @@
           metricCard("Tokens", String((data.tokens || data.trc20_tokens || []).length), data.chain.toUpperCase()),
         );
       } else {
+        const ttCount = (data.token_transfers || []).length;
+        const usdLabel = data.usd_estimate_total != null ? `≈ ${fmtUsd(data.usd_estimate_total)}` : `${data.log_count ?? 0} receipt log(s)`;
         kpis.append(
-          metricCard("Status", data.status || (data.confirmed ? "confirmed" : "unconfirmed"), `Block ${data.block ?? "—"}`),
-          metricCard("Value", data.value_native != null ? `${data.value_native} ETH` : `${data.inputs?.length || 0} in / ${data.outputs?.length || 0} out`, data.method || "—"),
+          metricCard("Status", (data.status || (data.confirmed ? "confirmed" : "unconfirmed")).toUpperCase(), `Block ${data.block ?? "—"}${data.timestamp ? " · " + data.timestamp.slice(0, 19).replace("T", " ") + " UTC" : ""}`),
+          metricCard("Method", data.method || "—", data.selector ? `Selector ${data.selector}` : data.chain.toUpperCase()),
+          metricCard("Native Value", data.value_native != null ? `${data.value_native} ETH` : `${data.inputs?.length || 0} in / ${data.outputs?.length || 0} out`, data.fee_eth != null ? `Gas fee ${data.fee_eth} ETH` : "—"),
+          metricCard("Token Movements", `${ttCount} transfer${ttCount === 1 ? "" : "s"}`, usdLabel),
         );
       }
       bodyWrap.append(kpis);
       if (data.explorer_note) bodyWrap.append(element("p", data.explorer_note, "muted xs"));
+
+      const addrBtn = addr => {
+        if (!addr) return "—";
+        const b = element("button", short(addr), "data-link mono xs");
+        b.type = "button";
+        b.title = addr;
+        b.addEventListener("click", () => runMultichain(addr, data.chain));
+        return b;
+      };
+
+      if (data.kind === "tx" && (data.from || data.to)) {
+        const partyGrid = element("div", undefined, "kv-grid");
+        const mkKv = (lbl, node) => {
+          const box = element("div", undefined, "kv-box");
+          box.append(element("span", lbl));
+          const st = element("strong");
+          if (node instanceof Node) st.append(node); else st.textContent = node;
+          box.append(st);
+          return box;
+        };
+        partyGrid.append(
+          mkKv("Transaction Sender (From)", addrBtn(data.from)),
+          mkKv("Target Contract / Recipient (To)", addrBtn(data.to)),
+        );
+        bodyWrap.append(partyGrid);
+      }
+
+      if (data.token_transfers?.length) {
+        const { container, body } = makeTable(["Asset", "Amount", "Est. USD", "From", "To", "Token Contract"]);
+        for (const tr of data.token_transfers) {
+          const row = element("tr");
+          cell(row, badge(`${tr.token || "ERC20"}${tr.kind === "erc721" ? " #" + tr.token_id : ""}`, "info"));
+          cell(row, `${tr.amount ?? tr.amount_atomic} ${tr.token || ""}`, "mono numeric");
+          cell(row, tr.usd_estimate != null ? fmtUsd(tr.usd_estimate) : "—", "mono numeric");
+          cell(row, addrBtn(tr.from));
+          cell(row, addrBtn(tr.to));
+          cell(row, addrBtn(tr.token_address));
+          body.append(row);
+        }
+        bodyWrap.append(element("h4", `Decoded Token Transfers (${data.token_transfers.length})`, "small-heading"), container);
+      }
+
+      if (data.approvals?.length) {
+        const { container, body } = makeTable(["Type", "Asset", "Owner", "Spender / Operator", "Risk"]);
+        for (const ap of data.approvals) {
+          const row = element("tr");
+          cell(row, ap.kind || "approval", "mono xs");
+          cell(row, ap.token || "—", "mono xs");
+          cell(row, addrBtn(ap.owner));
+          cell(row, addrBtn(ap.spender));
+          cell(row, ap.unlimited || ap.approved ? badge("HIGH RISK · UNLIMITED", "bad") : badge("Scoped", "warn"));
+          body.append(row);
+        }
+        bodyWrap.append(element("h4", `Decoded Approvals (${data.approvals.length})`, "small-heading"), container);
+      }
 
       if (data.tokens?.length) {
         const { container, body } = makeTable(["Token", "Balance", "Contract"]);
@@ -99,14 +170,20 @@
         const { container, body } = makeTable(["Hash", "Block / Time", "From → To", "Amount", "Flags"]);
         for (const tx of data.transactions) {
           const tr = element("tr");
-          const link = sourceLink(tx.source, short(tx.hash) + " ↗");
-          link.className = "mono xs";
-          cell(tr, link);
+          const hashWrap = element("div", undefined, "head-actions");
+          const inspectTxBtn = element("button", short(tx.hash), "data-link mono xs");
+          inspectTxBtn.type = "button";
+          inspectTxBtn.title = tx.hash;
+          inspectTxBtn.addEventListener("click", () => runMultichain(tx.hash, data.chain));
+          const extLink = sourceLink(tx.source, "↗");
+          extLink.className = "mono xs muted";
+          hashWrap.append(inspectTxBtn, extLink);
+          cell(tr, hashWrap);
           cell(tr, `${tx.block ?? "—"} · ${(tx.timestamp || "").slice(0, 19)}`, "mono xs");
           cell(tr, tx.from ? `${short(tx.from)} → ${short(tx.to || "")}` : `${tx.inputs} in / ${tx.outputs} out`, "mono xs");
-          cell(tr, tx.value_native != null ? `${tx.value_native} ETH` : (tx.net_btc != null ? `${tx.net_btc} BTC` : `${tx.amount} ${tx.token || ""}`), "mono numeric");
+          cell(tr, tx.amount != null && tx.token ? `${tx.amount} ${tx.token}` : (tx.value_native != null ? `${tx.value_native} ETH` : (tx.net_btc != null ? `${tx.net_btc} BTC` : "—")), "mono numeric");
           const flag = tx.poisoning_flag?.reason === "lookalike_vanity_dust"
-            ? badge("POISONING", "bad") : (tx.status ? badge(tx.status, tx.status === "ok" ? "ok" : "warn") : "—");
+            ? badge("POISONING", "bad") : (tx.method ? badge(String(tx.method).slice(0, 22), "info") : (tx.status ? badge(tx.status, tx.status === "ok" ? "ok" : "warn") : "—"));
           cell(tr, flag);
           body.append(tr);
         }

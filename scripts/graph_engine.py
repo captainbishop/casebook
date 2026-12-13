@@ -442,13 +442,27 @@ def assemble_graph_from_observations(question, seed, observations):
 
         elif tool == "multichain":
             ch = res.get("chain", "ethereum")
-            if res.get("kind") == "tx" and res.get("from") and res.get("to"):
-                add_node(res["from"], chain=ch, category="breakout")
-                add_node(res["to"], chain=ch, category="protocol")
-                add_edge(res["from"], res["to"], asset="ETH" if ch != "bitcoin" else "BTC", chain=ch,
-                         amount=float(res.get("value_native") or 0), sig=key, slot=res.get("block"),
-                         label=f"{res.get('value_native')} ({res.get('status')})")
-                item_entry["note"] = f"{ch} block {res.get('block')} · {res.get('value_native')}"
+            if res.get("kind") == "tx":
+                tts = res.get("token_transfers") or []
+                if tts:
+                    for tr in tts[:10]:
+                        src, dst = tr.get("from"), tr.get("to")
+                        if src and dst:
+                            add_node(src, chain=ch, category="victim" if res.get("from") and src.lower() != res["from"].lower() else "breakout")
+                            add_node(dst, chain=ch, category="collector")
+                            sym = tr.get("token") or "ERC20"
+                            amt = float(tr.get("amount") or 0) if isinstance(tr.get("amount"), (int, float)) else 0.0
+                            usd_s = f" (~${tr['usd_estimate']:,.0f})" if tr.get("usd_estimate") else ""
+                            add_edge(src, dst, asset=sym, chain=ch, amount=amt, sig=key, slot=res.get("block"),
+                                     label=f"{tr.get('amount')} {sym}{usd_s}")
+                    item_entry["note"] = f"{ch} block {res.get('block')} · {len(tts)} token transfer(s)"
+                elif res.get("from") and res.get("to"):
+                    add_node(res["from"], chain=ch, category="breakout")
+                    add_node(res["to"], chain=ch, category="protocol")
+                    add_edge(res["from"], res["to"], asset="ETH" if ch != "bitcoin" else "BTC", chain=ch,
+                             amount=float(res.get("value_native") or 0), sig=key, slot=res.get("block"),
+                             label=f"{res.get('value_native')} ({res.get('status')})")
+                    item_entry["note"] = f"{ch} block {res.get('block')} · {res.get('value_native')}"
             elif res.get("kind") == "address" and res.get("address"):
                 addr = res["address"]
                 add_node(addr, label=res.get("contract_name") or (addr[:8] + "…" + addr[-4:]),
