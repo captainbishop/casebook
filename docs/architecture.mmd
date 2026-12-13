@@ -1,0 +1,19 @@
+flowchart LR
+  UI["Web Terminal (web/)<br/>Investigate · Inspect · Workspace"]
+  API["Local Python Server (scripts/serve.py)<br/>REST + SSE · Host Guard · .env Loader"]
+  ANADU["Anadu Orchestrator<br/>anadu_chat.py · anadu_study.py · report_gen.py"]
+  LLM["Qwen4-35B-A3B + Round 8 LoRA<br/>CUDA llama-server (16K context, ~48 tok/s)"]
+  ENG["Native Forensic Engines<br/>Solana CPI/IDL/PDA · EVM/BTC/Tron · Bridges<br/>Auto-Trace · Clustering · Scorecard · PnL · SQL · OSINT"]
+  LEAN["Lean 4.36.0 Formal Verifier<br/>proofs/Casebook.lean"]
+  RPC["Live Mainnets & Feeds<br/>Solana · ETH · ARB · Base · Etherscan · CoinGecko"]
+  DB["Local SQLite Provenance<br/>~/.casebook/{cases,wallets,programs,monitors}.sqlite3"]
+
+  UI <-->|"JSON / SSE"| API
+  API --> ANADU
+  API --> ENG
+  ANADU <-->|"Streamed thoughts + JSON tools"| LLM
+  ANADU --> ENG
+  ANADU --> LEAN
+  ENG --> LEAN
+  ENG <--> RPC
+  ENG <--> DB
