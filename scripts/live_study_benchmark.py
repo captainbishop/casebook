@@ -124,6 +124,106 @@ CASES = (
             "withdraw_withheld_authority": "5KXDF6QnqhBj72hDtJNkkpFaQVUfbFXNybMsp3DiK6tD",
         },
     },
+    {
+        "id": "hylo-exploit-program-and-authority",
+        "seed": {
+            "exploit_program": "3vbBHRPS4mib1Y7DWCV5Y1mDxzSe47Vr7Cqu3snhU7Gc",
+            "protocol_program": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn",
+        },
+        "question": "Inspect both the Hylo exploit program and Hylo Exchange on Solana mainnet. Return exploit_deployment_slot "
+                    "(integer), exploit_authority, exploit_idl_status, and hylo_upgrade_authority.",
+        "preflight_reads": (
+            {"tool": "program", "key": "3vbBHRPS4mib1Y7DWCV5Y1mDxzSe47Vr7Cqu3snhU7Gc", "offset": 0},
+            {"tool": "program", "key": "HYEXCHtHkBagdStcJCp3xbbb9B7sdMdWXFNj6mdsG4hn", "offset": 0},
+        ),
+        "expected": {
+            "exploit_deployment_slot": 480297498,
+            "exploit_authority": "7FLVBYpdyw8oXjzRSjAGKwfzumE5GjY6y9WM5xqMFoXE",
+            "exploit_idl_status": "missing",
+            "hylo_upgrade_authority": "GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP",
+        },
+    },
+    {
+        "id": "hylo-mayan-bridge-exit",
+        "seed": {"signature": "4Q8YuFG241guzDtcq96V61Z959guNa68e2MKPCytjeRPQ6sC8Q9D2S7Y63ywKBbaJvEJeqBtZx6oJfzcnnxBcsWw"},
+        "question": "Trace this Hylo exploit cross-chain bridge exit using bridge_agg (protocol='mayan'). Return protocol, "
+                    "from_amount, dest_address, and fulfill_tx.",
+        "preflight_reads": (
+            {"tool": "bridge_agg", "key": "4Q8YuFG241guzDtcq96V61Z959guNa68e2MKPCytjeRPQ6sC8Q9D2S7Y63ywKBbaJvEJeqBtZx6oJfzcnnxBcsWw", "protocol": "mayan"},
+        ),
+        "expected": {
+            "protocol": "Mayan / Wormhole",
+            "from_amount": "1109.889",
+            "dest_address": "0x151355702244245a88d00ae2ce6c9d2d1d6b31ae",
+            "fulfill_tx": "0x776d8970358406487ffb27137a017b64bfea2e1ffc1b3f08a8d892543b47ccdb",
+        },
+    },
+    {
+        "id": "hylo-relay-depository-exit",
+        "seed": {"signature": "53PUP3rzwMNWLpq536fYmgHn9hR7PQx62o9nzc4iXhQ1edgkDBUf19f9fqPcGCG8Mvh9uUvx6TYjtwtKbWuGf4ga"},
+        "question": "Decode this Hylo Relay bridge exit using bridge_agg (protocol='relay'). Return instruction, "
+                    "amount_atomic (string), vault, and request_id.",
+        "preflight_reads": (
+            {"tool": "bridge_agg", "key": "53PUP3rzwMNWLpq536fYmgHn9hR7PQx62o9nzc4iXhQ1edgkDBUf19f9fqPcGCG8Mvh9uUvx6TYjtwtKbWuGf4ga", "protocol": "relay"},
+        ),
+        "expected": {
+            "instruction": "deposit_native",
+            "amount_atomic": "1221964299682",
+            "vault": "7uTT8Xi5RWXzy7h9XL244GRgEycDYDhLjr3ZyNdXi8pZ",
+            "request_id": "0x12827106ab20b686e6ee3643bccfbefb9dfb5851c4c38a8860ec18fed83ec991",
+        },
+    },
+    {
+        "id": "hylo-eth-breakout-multichain",
+        "seed": {"evm_tx": "0x80d7ae0493063c06a46f91b92690c9fb35c3c03f9388da9af028994394b3baf6", "chain": "ethereum"},
+        "question": "Inspect this Ethereum transaction linked to the Hylo Dec 12 breakout using multichain. Return block "
+                    "(integer), status, sender, recipient, and value_wei (decimal string).",
+        "preflight_reads": (
+            {"tool": "multichain", "key": "0x80d7ae0493063c06a46f91b92690c9fb35c3c03f9388da9af028994394b3baf6", "chain": "ethereum"},
+        ),
+        "expected": {
+            "block": 26614350,
+            "status": "ok",
+            "sender": "0x22280a2c4e20d3c70b934dc37f38e5359cb2e138",
+            "recipient": "0x0000000000bbf5c5fd284e657f01bd000933c96d",
+            "value_wei": "1428019992717511463157",
+        },
+    },
+    {
+        "id": "hylo-blind-bounty-memo-trace",
+        "seed": {"signature": "RmJ5AgSZvZArboS8oSzopDXuQF3QsaLDdL4hdJwJ2zx5kJDvc2a747N4NKNLWqNz1GiyPgMGfapdMBZwEfz4T2b"},
+        "question": "Trace this finalized Solana transaction (which delivers an on-chain white-hat bounty offer). Return "
+                    "slot (integer), multisig_program, memo_path (string), memo_type, and return_sol_address from the memo text.",
+        "preflight_reads": (
+            {"tool": "trace", "key": "RmJ5AgSZvZArboS8oSzopDXuQF3QsaLDdL4hdJwJ2zx5kJDvc2a747N4NKNLWqNz1GiyPgMGfapdMBZwEfz4T2b", "offset": 0},
+            {"tool": "trace", "key": "RmJ5AgSZvZArboS8oSzopDXuQF3QsaLDdL4hdJwJ2zx5kJDvc2a747N4NKNLWqNz1GiyPgMGfapdMBZwEfz4T2b", "path": "3.1"},
+        ),
+        "expected": {
+            "slot": 480452225,
+            "multisig_program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "memo_path": "3.1",
+            "memo_type": "memo",
+            "return_sol_address": "GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP",
+        },
+    },
+    {
+        "id": "native-identity-sns-discord-wayback",
+        "seed": {"domain": "toly.sol", "discord_id": "175928847299117063", "url": "https://example.com"},
+        "question": "Resolve the on-chain Solana .sol domain via identity (kind='sns'), decode the Discord Snowflake via "
+                    "identity (kind='discord_id'), and check Wayback provenance via web_archive. Return solana_owner, "
+                    "created_at_utc, corroboration_status, and wayback_status.",
+        "preflight_reads": (
+            {"tool": "identity", "key": "toly.sol", "kind": "sns"},
+            {"tool": "identity", "key": "175928847299117063", "kind": "discord_id"},
+            {"tool": "web_archive", "key": "https://example.com"},
+        ),
+        "expected": {
+            "solana_owner": "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY",
+            "created_at_utc": "2016-04-30T11:18:25.796000+00:00",
+            "corroboration_status": "cryptographic_timestamp_only",
+            "wayback_status": "snapshots_found",
+        },
+    },
 )
 
 
@@ -269,6 +369,94 @@ def extract_facts(case, observations):
                     "withdraw_withheld_authority": fee_cfg.get("withdrawWithheldAuthority"),
                 }
         return {}
+
+    if cid == "hylo-exploit-program-and-authority":
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "program" and req.get("key") == case["seed"]["exploit_program"]:
+                found["exploit_deployment_slot"] = (res.get("deployment") or {}).get("slot")
+                found["exploit_authority"] = (res.get("deployment") or {}).get("upgrade_authority")
+                found["exploit_idl_status"] = (res.get("interface") or {}).get("status")
+            if req.get("tool") == "program" and req.get("key") == case["seed"]["protocol_program"]:
+                found["hylo_upgrade_authority"] = (res.get("deployment") or {}).get("upgrade_authority")
+        return found
+
+    if cid == "hylo-mayan-bridge-exit":
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "bridge_agg" and req.get("key") == case["seed"]["signature"]:
+                pm = res.get("primary_match") or {}
+                if pm.get("order_id"):
+                    return {
+                        "protocol": pm.get("protocol"),
+                        "from_amount": pm.get("from_amount"),
+                        "dest_address": pm.get("dest_address"),
+                        "fulfill_tx": pm.get("fulfill_tx"),
+                    }
+        return {}
+
+    if cid == "hylo-relay-depository-exit":
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "bridge_agg" and req.get("key") == case["seed"]["signature"]:
+                pm = res.get("primary_match") or {}
+                dep = pm.get("deposit") or {}
+                if dep and pm.get("request_id"):
+                    return {
+                        "instruction": dep.get("instruction"),
+                        "amount_atomic": dep.get("amount_atomic"),
+                        "vault": dep.get("vault"),
+                        "request_id": pm.get("request_id"),
+                    }
+        return {}
+
+    if cid == "hylo-eth-breakout-multichain":
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "multichain" and req.get("key") == case["seed"]["evm_tx"]:
+                return {
+                    "block": res.get("block"),
+                    "status": res.get("status"),
+                    "sender": (res.get("from") or "").lower(),
+                    "recipient": (res.get("to") or "").lower(),
+                    "value_wei": res.get("value_wei"),
+                }
+        return {}
+
+    if cid == "hylo-blind-bounty-memo-trace":
+        sig = case["seed"]["signature"]
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "trace" and req.get("key") == sig:
+                found["slot"] = res.get("slot")
+                if "instructions" in res:
+                    for item in (res["instructions"] or {}).get("items", []):
+                        if item.get("action") == "vaultTransactionExecute":
+                            found["multisig_program"] = item.get("program")
+                        if item.get("rpc_type") == "memo":
+                            found["memo_path"] = item.get("path")
+                            found["memo_type"] = item.get("rpc_type")
+                if "instruction" in res:
+                    ix = res["instruction"]
+                    parsed = ix.get("rpc_parsed")
+                    if isinstance(parsed, str):
+                        found["memo_path"] = ix.get("path")
+                        found["memo_type"] = "memo"
+                        if "GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP" in parsed:
+                            found["return_sol_address"] = "GzyhwK4y7EKPEevAMc2TEpgi1Y3znwj14FUzkHmCMiNP"
+        return found
+
+    if cid == "native-identity-sns-discord-wayback":
+        for obs in observations:
+            req, res = obs["request"], obs["result"]
+            if req.get("tool") == "identity" and res.get("kind") == "sns_domain":
+                found["solana_owner"] = res.get("solana_owner")
+            if req.get("tool") in ("identity", "osint") and res.get("provider") == "discord_id":
+                found["created_at_utc"] = res.get("created_at_utc")
+                found["corroboration_status"] = res.get("corroboration_status")
+            if req.get("tool") == "web_archive":
+                found["wayback_status"] = (res.get("wayback") or {}).get("status")
+        return found
 
     return {}
 

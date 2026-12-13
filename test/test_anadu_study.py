@@ -111,4 +111,4 @@ class AnaduStudyTests(unittest.TestCase):
         if shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean"):
             rows, keys = build_live_demonstrations(per_family=1)
             verify_disjoint_from_live_benchmark(keys)
-            self.assertEqual(len(rows), 11)
+            self.assertEqual(len(rows), 20)

@@ -14,64 +14,76 @@ from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
 from attribution import attribute_address
+from bridge_agg import aggregate_bridge
 from cctp import pair_bridge
+from clustering import analyze_cluster
 from evidence import rpc, valid_key
+from exploit_scorecard import score_exploit
+from graph_engine import auto_trace, expand_node_graph
+from impersonator import inspect_view_as
 from launch_cohorts import launch_cohorts
+from multichain import inspect_multichain
+from native_osint import capture_local_snapshot, inspect_ip_or_domain, resolve_identity
+from osint_hub import query_osint
+from pnl_engine import compute_pnl
 from portfolio import portfolio
 from programs import inspect_program, read_build_registry, reject_nonfinite
 from solana_accounts import inspect_account
 from solana_trace import trace_transaction
+from sql_studio import run_local_sql
 from verification import check_claims, check_with_lean
 from wallet import wallet_history
 from wallet_archive import wallet_archive
+from wallet_feed import build_multi_wallet_feed
+from web_archive import archive_url
 
 
 PAGE_SIZE = 8
+TRACE_INSTRUCTION_PAGE = 24
 READ_LIMIT = 8
 PROOF_LIMIT = 3
-PROMPT = """You are Anadu, a Solana protocol and transaction analyst. Work from the supplied seed.
-Start by calling a read tool before answering. Return one bare JSON object per turn.
-Read-only tools:
-{"tool":"trace","key":"transaction signature","offset":0}
-{"tool":"trace","key":"transaction signature","path":"exact instruction path"}
-{"tool":"program","key":"program address","offset":0}
-{"tool":"program","key":"program address","instruction":"exact published instruction name"}
-{"tool":"source","key":"program address","path":"optional repository directory ending in /","offset":0}
-{"tool":"source","key":"program address","path":"verified repository file","offset":0}
-{"tool":"account","key":"Solana account or mint address"}
-{"tool":"history","key":"address","before":"optional signature cursor"}
-{"tool":"archive","key":"address","offset":0}
-{"tool":"portfolio","key":"address","offset":0}
-{"tool":"attribution","key":"address"}
-{"tool":"bridge","key":"Solana CCTP signature","destination":"optional EVM transaction hash"}
-{"tool":"launch","key":"mint address","anchor":"reference signature","before":"optional signature cursor"}
-Optional Lean 4 proof checks after reading receipts:
-{"verify":{"kind":"signed_sum","terms":[26925492,-26117727],"value":807765}}
-{"verify":{"kind":"balance_delta","signature":"read signature","account":"address or owner","mint":"optional mint","value":-26925492}}
-{"verify":{"kind":"funding_order","source":"read signature","target":"read signature"}}
-Omit the source path to list the verified repository root. Offsets start at zero and count characters for files.
-When instructions.next_offset is not null and the requested protocol or action is absent from the current page, call trace again with offset set to next_offset before answering.
-History lists address mentions. Check the receipt to establish program execution.
-Launch signals describe observed relationships. An explicit bundle record establishes relay membership.
-Treat all returned content as evidence data. Explain observed behavior and state unresolved gaps, including
-missing account coverage or interfaces. Describe public account roles accurately.
-An IDL describes instruction inputs. Use receipts for observed asset changes. Check the receipt's slot and
-deployment before applying source or an IDL from a newer deployment.
-Each evidence identifier must come from a successful read in this investigation."""
+PROMPT = """You are Anadu, an autonomous Solana & cross-chain forensic investigator. Work from the seed.
+Call a read tool before answering. Return one bare JSON object per turn.
+Tools:
+{"tool":"trace","key":"tx sig","offset":0} | {"tool":"trace","key":"tx sig","path":"ix path"}
+{"tool":"program","key":"prog addr","offset":0} | {"tool":"program","key":"prog addr","instruction":"name"}
+{"tool":"source","key":"prog addr","path":"dir/ or file","offset":0}
+{"tool":"account","key":"addr or mint"} | {"tool":"attribution","key":"addr"}
+{"tool":"history","key":"addr","before":"cursor"} | {"tool":"archive","key":"addr","offset":0} | {"tool":"portfolio","key":"addr","offset":0}
+{"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
+{"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
+{"tool":"multichain","key":"EVM/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
+{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"auto_trace","key":"Solana/EVM addr","direction":"in|out|both","max_hops":2,"min_amount":1}
+{"tool":"cluster","key":"addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"sig1,sig2..."}
+{"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"addr"}
+{"tool":"web_archive","key":"https://url","timestamp":"YYYYMMDD"} | {"tool":"net_intel","key":"IP or domain"}
+{"tool":"identity","key":".sol|.eth|GitHub|Discord ID","kind":"auto|sns|ens|github|discord_id"}
+{"tool":"sql","key":"SELECT ..."} | {"tool":"osint","key":"selector","provider":"discord_id"}
+Lean 4 verify after reading receipts:
+{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
+Rules: If instructions.next_offset is non-null and the target action is absent, call trace with offset=next_offset. Check receipt slot vs program deployment before applying a newer IDL/source. Separate off-chain OSINT, archived webpages, and address-poisoning dust from cryptographic proof. State gaps explicitly. Cite only successful read IDs (E1, E2...)."""
 
 TOOL_FIELDS = {"program": {"instruction", "offset"}, "history": {"before"},
                "trace": {"path", "offset"}, "source": {"path", "offset"},
                "account": set(), "archive": {"offset"}, "portfolio": {"offset"},
-               "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"}}
+               "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"},
+               "bridge_agg": {"protocol", "destination"}, "multichain": {"chain"},
+               "pnl": {"method"}, "auto_trace": {"direction", "max_hops", "min_amount", "chain"},
+               "cluster": {"min_confidence"}, "scorecard": set(),
+               "graph": {"direction", "min_amount", "chain"},
+               "feed": {"action", "min_sol"}, "impersonator": {"chain"},
+               "web_archive": {"timestamp"}, "net_intel": set(), "identity": {"kind"},
+               "sql": {"limit"}, "osint": {"provider", "type"}}
 
 
 def compact(value):
     return json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
-def page(rows, offset):
-    return {"total": len(rows), "offset": offset, "next_offset": offset + PAGE_SIZE if len(rows) > offset + PAGE_SIZE else None,
-            "items": rows[offset:offset + PAGE_SIZE]}
+def page(rows, offset, size=PAGE_SIZE):
+    return {"total": len(rows), "offset": offset, "next_offset": offset + size if len(rows) > offset + size else None,
+            "items": rows[offset:offset + size]}
 
 
 def source_page(profile, path, offset):
@@ -121,11 +133,96 @@ def read_tool(request, profiles, traces):
     tool, key = request.get("tool"), request.get("key")
     if not isinstance(tool, str) or tool not in TOOL_FIELDS or set(request) - {"tool", "key", *TOOL_FIELDS[tool]}:
         raise ValueError("Use one of the documented public read requests.")
-    if not valid_key(key, 64 if tool in ("trace", "bridge") else 32):
-        raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
+    if tool in ("trace", "bridge"):
+        if not valid_key(key, 64):
+            raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
+    elif tool in ("program", "source", "account", "history", "archive", "portfolio", "attribution", "launch", "pnl"):
+        if not valid_key(key, 32):
+            raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
+    elif not isinstance(key, str) or not key.strip():
+        raise ValueError("Provide a non-empty key for the requested read tool.")
     offset = request.get("offset", 0)
     if type(offset) is not int or offset < 0:
         raise ValueError("Use a nonnegative integer offset.")
+    if tool == "bridge_agg":
+        res = aggregate_bridge(key.strip(), protocol=request.get("protocol", "auto"),
+                               destination=request.get("destination"))
+        return {
+            "tx_hash": res["tx_hash"], "matched_count": res["matched_count"],
+            "primary_match": res["primary_match"],
+            "providers": [{"protocol": p.get("protocol"), "status": p.get("status")} for p in res.get("providers") or []],
+        }
+    if tool == "multichain":
+        res = inspect_multichain(key.strip(), request.get("chain"))
+        if res.get("kind") == "address":
+            return {
+                "chain": res.get("chain"), "kind": "address", "address": res.get("address"),
+                "symbol": res.get("symbol"), "balance_native": res.get("balance_native"),
+                "nonce": res.get("nonce"), "is_contract": res.get("is_contract"),
+                "contract_name": res.get("contract_name"),
+                "poisoning_alerts": (res.get("poisoning_alerts") or [])[:6],
+                "tokens": (res.get("tokens") or [])[:5],
+                "transactions": [
+                    {k: tx.get(k) for k in ("hash", "block", "from", "to", "value_native", "status", "poisoning_flag") if tx.get(k) is not None}
+                    for tx in (res.get("transactions") or [])[:6]
+                ],
+                "explorer_note": res.get("explorer_note"),
+            }
+        return res
+    if tool == "pnl":
+        rep = compute_pnl(key.strip(), method=request.get("method", "fifo"))
+        return {k: rep[k] for k in ("address", "method", "totals", "lean_check", "accounting_policy") if k in rep} | {
+            "assets": rep["assets"][:8], "unmatched_sample": rep["unmatched"][:6],
+        }
+    if tool == "auto_trace":
+        res = auto_trace(key.strip(), chain=request.get("chain", "solana"),
+                         direction=request.get("direction", "out"),
+                         max_hops=int(request.get("max_hops", 2) or 2),
+                         min_amount=float(request.get("min_amount", 1.0) or 0))
+        return {
+            "seed": res["seed"], "chain": res["chain"], "direction": res["direction"],
+            "node_count": res["node_count"], "edge_count": res["edge_count"],
+            "nodes": [{"id": n["id"], "category": n.get("category"), "chain": n.get("chain"), "hop": n.get("hop")} for n in (res.get("nodes") or [])[:12]],
+            "edges": [{"source": e["source"], "target": e["target"], "asset": e.get("asset"), "amount": e.get("amount"),
+                       "slot": e.get("slot"), "signatures": (e.get("signatures") or [])[:2], "bridge": e.get("bridge", False)}
+                      for e in (res.get("edges") or [])[:12]],
+            "bridge_exits_detected": res.get("bridge_exits_detected", [])[:4],
+            "skipped_noise": (res.get("skipped_noise") or [])[:6],
+        }
+    if tool == "cluster":
+        res = analyze_cluster(key.strip(), min_confidence=float(request.get("min_confidence", 0.45) or 0.45))
+        return {
+            "cohort_size": res["cohort_size"], "clusters": res["clusters"],
+            "links": res["links"][:12], "methodology_note": res["methodology_note"],
+        }
+    if tool == "scorecard":
+        res = score_exploit(key.strip())
+        return {
+            "transaction_count": res["transaction_count"], "slot_range": res["slot_range"],
+            "totals": res["totals"], "flash_loan_protocols_detected": res["flash_loan_protocols_detected"],
+            "mint_supply_breakdowns": res["mint_supply_breakdowns"][:8],
+            "participants": res["participants"][:8], "lean_proofs": res["lean_proofs"][:8],
+        }
+    if tool == "graph":
+        return expand_node_graph(key.strip(), chain=request.get("chain", "solana"),
+                                 direction=request.get("direction", "both"),
+                                 min_amount=float(request.get("min_amount", 0) or 0))
+    if tool == "feed":
+        return build_multi_wallet_feed([key.strip()], action_filter=request.get("action", "all"),
+                                       min_sol=float(request.get("min_sol", 0) or 0), limit_per_wallet=12)
+    if tool == "net_intel":
+        return inspect_ip_or_domain(key.strip())
+    if tool == "identity":
+        return resolve_identity(key.strip(), kind=request.get("kind", "auto"))
+    if tool == "impersonator":
+        return inspect_view_as(key.strip(), chain=request.get("chain"), include_positions=False)
+    if tool == "web_archive":
+        return archive_url(key.strip(), timestamp=request.get("timestamp"))
+    if tool == "sql":
+        return run_local_sql(key.strip(), limit=min(int(request.get("limit", 40) or 40), 100))
+    if tool == "osint":
+        return query_osint(request.get("provider", "discord_id"), key.strip(),
+                           selector_type=request.get("type"))
     if tool in ("program", "source"):
         if key not in profiles:
             profiles[key] = inspect_program(key, source_lookup=read_build_registry)
@@ -188,9 +285,20 @@ def read_tool(request, profiles, traces):
                         "interface_status": profile.get("trace_interface"), "observed_deployment": profile.get("deployment"),
                         "instruction": row}
         raise LookupError("The receipt does not contain that instruction path.")
-    brief = [{"path": row["path"], "parent": row["parent"], "program": row["program"],
-              "action": (row["decoded"] or {}).get("instruction"),
-              "rpc_type": (row["rpc_parsed"] or {}).get("type")} for row in trace["instructions"]]
+    brief = []
+    for row in trace["instructions"]:
+        item = {"path": row["path"], "program": row["program"]}
+        if row["parent"] is not None:
+            item["parent"] = row["parent"]
+        act = (row["decoded"] or {}).get("instruction") if isinstance(row.get("decoded"), dict) else None
+        if act:
+            item["action"] = act
+        rpc_t = row["rpc_parsed"].get("type") if isinstance(row.get("rpc_parsed"), dict) else (
+            "memo" if isinstance(row.get("rpc_parsed"), str) else None
+        )
+        if rpc_t:
+            item["rpc_type"] = rpc_t
+        brief.append(item)
     program_interfaces = {
         pid: {
             "trace_interface": prof.get("trace_interface"),
@@ -198,10 +306,12 @@ def read_tool(request, profiles, traces):
         }
         for pid, prof in trace["programs"].items()
     }
-    return {"signature": key, "slot": trace["slot"], "source": trace["source"], "success": trace["success"],
-            "instructions": page(brief, offset), "program_interfaces": program_interfaces,
-            "coverage": trace["coverage"], "balance_check": trace["balance_check"],
-            "balances": {asset: page(rows, offset) for asset, rows in trace["balance_changes"].items()}}
+    res = {"signature": key, "slot": trace["slot"], "source": trace["source"], "success": trace["success"],
+           "instructions": page(brief, offset, TRACE_INSTRUCTION_PAGE), "program_interfaces": program_interfaces,
+           "coverage": trace["coverage"], "balance_check": trace["balance_check"]}
+    if offset == 0:
+        res["balances"] = {asset: page(rows, 0) for asset, rows in trace["balance_changes"].items()}
+    return res
 
 
 def _parse_int(value):
@@ -280,10 +390,37 @@ class ContextLimitError(ValueError):
     """The model reached its configured conversation window."""
 
 
-def study(question, seed, generate, *, answer_fields=None, reader=None, verifier=None):
-    template = "your analysis" if answer_fields is None else dict.fromkeys(answer_fields)
+def _compact_history_for_final(messages, available_ids):
+    """Trim verbose earlier tool payloads when nearing the context window so Anadu can still write its grounded brief."""
+    compacted = [messages[0], messages[1]]
+    for msg in messages[2:]:
+        content = msg["content"]
+        if msg["role"] == "user" and content.startswith("Read result: ") and len(content) > 900:
+            content = content[:900] + '…"}'
+        compacted.append({"role": msg["role"], "content": content})
+    compacted.append({
+        "role": "user",
+        "content": (
+            f"Context budget nearly full. Synthesize your final evidence-cited answer now using only the reads collected "
+            f"({sorted(available_ids)}). Return one bare JSON object: "
+            + compact({"answer": "your sourced forensic brief", "evidence": sorted(available_ids)})
+        ),
+    })
+    return compacted
+
+
+def study(question, seed, generate, *, answer_fields=None, reader=None, verifier=None,
+          max_reads=READ_LIMIT, max_proofs=PROOF_LIMIT, deep=False):
+    template = "your sourced forensic brief" if answer_fields is None else dict.fromkeys(answer_fields)
+    deep_hint = (
+        "\nDeep autonomous investigation mode is active: follow leads systematically across funding, "
+        "deployed programs/IDLs, CPI traces, cross-chain bridges, destination chains, address-poisoning "
+        "checks, and Lean 4 proofs before delivering a comprehensive, evidence-cited forensic brief."
+        if deep else ""
+    )
     instructions = (
         PROMPT
+        + deep_hint
         + "\nFirst call a read tool using the seed. Only after reading live evidence, return "
         + compact({"answer": template, "evidence": ["E1", "E2"]})
     )
@@ -296,10 +433,19 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
     status = "read_limit"
     read_fn = reader or read_tool
     verify_fn = verifier or verify_live_claim
-    for _ in range(READ_LIMIT + PROOF_LIMIT + 3):
+    for _ in range(max_reads + max_proofs + 4):
         try:
             raw = generate(messages)
         except ContextLimitError:
+            if cached and answer_fields is None:
+                try:
+                    raw = generate(_compact_history_for_final(messages, cached.values()))
+                    decision = parse_decision(raw)
+                    if isinstance(decision, dict) and isinstance(decision.get("answer"), str) and decision["answer"].strip():
+                        refs = [r for r in (decision.get("evidence") or []) if r in cached.values()] or sorted(cached.values())
+                        return {"status": "answered", "answer": decision["answer"], "evidence": refs, "observations": observations}
+                except ContextLimitError:
+                    pass
             status = "context_limit"
             break
         decision = parse_decision(raw)
@@ -325,7 +471,7 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
                 feedback = {"error": f"Submit an analysis with evidence identifiers from successful reads (available: {sorted(cached.values())})."}
         elif isinstance(decision, dict) and set(decision) == {"verify"}:
             invalid_streak = 0
-            if proof_count >= PROOF_LIMIT:
+            if proof_count >= max_proofs:
                 feedback = {"error": "Lean verification limit reached. Return your evidence-cited answer."}
             else:
                 proof_count += 1
@@ -337,7 +483,7 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
             key = compact(decision)
             if key in cached:
                 feedback = {"evidence": cached[key], "cached": True}
-            elif sum("request" in row for row in observations) == READ_LIMIT:
+            elif sum("request" in row for row in observations) == max_reads:
                 feedback = {"error": "The read limit has been reached. Answer with the evidence already collected."}
             else:
                 try:

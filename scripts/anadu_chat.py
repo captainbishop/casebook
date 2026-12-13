@@ -5,32 +5,68 @@ import os
 import re
 from urllib.request import Request, urlopen
 
-from anadu_study import compact, read_tool, study, verify_live_claim
+from anadu_study import ContextLimitError, compact, read_tool, study, verify_live_claim
 from evidence import valid_key
+from graph_engine import assemble_graph_from_observations
+from native_osint import resolve_identity
 
 
 CCTP_TRANSMITTER = "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC"
+RELAY_DEPOSITORY = "99vQwtBwYtrqqD9YSXbdum3KBdxPAVxYTaQ3cfnJSrN2"
+MAYAN_SWIFT = "mayan34VedncxdK2XobtvWFDXQASUTBXhUVzt2kKgny"
 B58_TOKEN = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,88}\b")
 EVM_HASH = re.compile(r"\b0x[0-9a-fA-F]{64}\b")
+EVM_ADDR = re.compile(r"\b0x[0-9a-fA-F]{40}\b")
+BTC_ADDR = re.compile(r"\b(?:bc1[a-z0-9]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
+TRON_ADDR = re.compile(r"\bT[1-9A-HJ-NP-Za-km-z]{33}\b")
+SNS_NAME = re.compile(r"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.sol\b", re.IGNORECASE)
+ENS_NAME = re.compile(r"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.eth\b", re.IGNORECASE)
+URL_RE = re.compile(r"https?://[^\s<>\"']+")
+DISCORD_ID_RE = re.compile(r"\b\d{17,20}\b")
 
 
 def extract_seed(question, explicit_seed=None):
     seed = dict(explicit_seed) if isinstance(explicit_seed, dict) else {}
+    text = question or ""
     sigs, addrs = [], []
-    for token in B58_TOKEN.findall(question or ""):
+    for token in B58_TOKEN.findall(text):
         if valid_key(token, 64) and token not in sigs:
             sigs.append(token)
         elif valid_key(token, 32) and token not in addrs:
             addrs.append(token)
-    evm = EVM_HASH.findall(question or "")
-    if sigs and "signature" not in seed:
+    evm_tx = EVM_HASH.findall(text)
+    evm_addr = EVM_ADDR.findall(text)
+    btc_addr = BTC_ADDR.findall(text)
+    tron_addr = TRON_ADDR.findall(text)
+    sns_names = SNS_NAME.findall(text)
+    ens_names = ENS_NAME.findall(text)
+    urls = URL_RE.findall(text)
+    snowflakes = DISCORD_ID_RE.findall(text)
+    if sigs and not any(k.endswith("signature") for k in seed):
         seed["signature"] = sigs[0]
         if len(sigs) >= 2 and "target_signature" not in seed:
             seed["target_signature"] = sigs[1]
     if addrs and not ({"address", "program", "mint"} & seed.keys()):
         seed["address"] = addrs[0]
-    if evm and "destination" not in seed:
-        seed["destination"] = evm[0]
+    if evm_tx and "destination" not in seed:
+        if "signature" in seed:
+            seed["destination"] = evm_tx[0]
+        else:
+            seed["evm_tx"] = evm_tx[0]
+    if evm_addr and "evm_address" not in seed:
+        seed["evm_address"] = evm_addr[0]
+    if btc_addr and "btc_address" not in seed:
+        seed["btc_address"] = btc_addr[0]
+    if tron_addr and "tron_address" not in seed:
+        seed["tron_address"] = tron_addr[0]
+    if sns_names and "sns_domain" not in seed:
+        seed["sns_domain"] = sns_names[0].lower()
+    if ens_names and "ens_domain" not in seed:
+        seed["ens_domain"] = ens_names[0].lower()
+    if urls and "url" not in seed:
+        seed["url"] = urls[0]
+    if snowflakes and "discord_id" not in seed and "discord" in text.lower():
+        seed["discord_id"] = snowflakes[0]
     return seed
 
 
@@ -42,6 +78,14 @@ def backend_status():
 
 
 def remote_generator(api_url, api_key, model_name):
+    from urllib.error import HTTPError
+    from urllib.request import HTTPRedirectHandler, build_opener
+
+    class _NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    opener = build_opener(_NoRedirect)
     endpoint = api_url.rstrip("/")
     if not endpoint.endswith("/chat/completions"):
         endpoint = endpoint + "/v1/chat/completions"
@@ -49,15 +93,34 @@ def remote_generator(api_url, api_key, model_name):
     def generate(messages):
         payload = json.dumps({
             "model": model_name, "messages": messages,
-            "temperature": 0, "max_tokens": 512,
+            "temperature": 0, "max_tokens": 896,
         }).encode("utf-8")
         headers = {"Content-Type": "application/json", "User-Agent": "Casebook/0.1"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
-        request = Request(endpoint, data=payload, headers=headers)
-        with urlopen(request, timeout=90) as response:
-            body = json.load(response)
-        return body["choices"][0]["message"]["content"]
+        url = endpoint
+        data = payload
+        # Follow HTTP 303 long-poll redirects cleanly (up to 6 hops during remote inference warmup)
+        for _ in range(6):
+            req = Request(url, data=data, headers=headers if data is not None else {"User-Agent": "Casebook/0.1"})
+            try:
+                with opener.open(req, timeout=180) as response:
+                    body = json.load(response)
+                return body["choices"][0]["message"]["content"]
+            except HTTPError as err:
+                if err.code in (302, 303, 307) and err.headers.get("Location"):
+                    loc = err.headers["Location"]
+                    url = loc if loc.startswith("http") else (api_url.rstrip("/") + loc)
+                    if err.code == 303:
+                        data = None
+                    continue
+                if err.code == 400:
+                    detail = err.read().decode("utf-8", errors="replace")
+                    if "Context window" in detail:
+                        raise ContextLimitError(detail) from None
+                    raise RuntimeError(f"Remote Anadu API 400: {detail}") from None
+                raise
+        raise RuntimeError("Remote model endpoint exceeded redirect limit while warming up.")
 
     return generate
 
@@ -89,6 +152,28 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
     sig = seed.get("signature")
     target_sig = seed.get("target_signature")
     addr = seed.get("program") or seed.get("address") or seed.get("mint")
+
+    # Auto-resolve .sol (SNS) and .eth (ENS) naming services FIRST so downstream wallet/multichain reads run seamlessly!
+    if seed.get("sns_domain"):
+        esns, sns_res = do_read({"tool": "identity", "key": seed["sns_domain"], "kind": "sns"})
+        if sns_res and sns_res.get("solana_owner"):
+            owner = sns_res["solana_owner"]
+            lines.append(f"Resolved on-chain SNS `{seed['sns_domain']}` → Solana owner `{owner}` (slot {sns_res.get('observed_slot')}) [{esns}].")
+            if not addr:
+                addr = owner
+                seed["address"] = owner
+        elif sns_res:
+            lines.append(f"SNS lookup for `{seed['sns_domain']}` returned status `{sns_res.get('status')}` [{esns}].")
+
+    if seed.get("ens_domain"):
+        eens, ens_res = do_read({"tool": "identity", "key": seed["ens_domain"], "kind": "ens"})
+        if ens_res and ens_res.get("ethereum_address"):
+            eth_addr = ens_res["ethereum_address"]
+            lines.append(f"Resolved ENS `{seed['ens_domain']}` → Ethereum address `{eth_addr}` [{eens}].")
+            if not seed.get("evm_address"):
+                seed["evm_address"] = eth_addr
+        elif ens_res:
+            lines.append(f"ENS lookup for `{seed['ens_domain']}` returned status `{ens_res.get('status')}` [{eens}].")
 
     if sig:
         e1, tr = do_read({"tool": "trace", "key": sig, "offset": 0})
@@ -133,12 +218,23 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
                 except (KeyError, TypeError, ValueError):
                     pass
 
-            if CCTP_TRANSMITTER in pifs or "cctp" in lower or "bridge" in lower:
+            if CCTP_TRANSMITTER in pifs or "cctp" in lower:
                 eb, br = do_read({"tool": "bridge", "key": sig, **({"destination": seed["destination"]} if seed.get("destination") else {})})
                 if br:
                     msgs = br.get("messages") or []
                     detail = f"domain {msgs[0].get('destination_domain')}, attestation {msgs[0].get('attestation_status')}" if msgs else br.get("status")
                     lines.append(f"Circle CCTP V2 bridge check: paths {br.get('transmitter_paths')}, {detail} [{eb}].")
+            elif RELAY_DEPOSITORY in pifs or MAYAN_SWIFT in pifs or any(k in lower for k in ("bridge", "relay", "mayan", "debridge", "socket")):
+                eb, br = do_read({"tool": "bridge_agg", "key": sig, "protocol": "auto"})
+                if br and br.get("primary_match"):
+                    pm = br["primary_match"]
+                    lines.append(
+                        f"Bridge aggregator matched {pm.get('protocol')} ({pm.get('status')}): "
+                        + (f"{pm.get('from_amount')} {pm.get('from_token')} → {pm.get('to_amount')} {pm.get('to_token')} "
+                           f"dest {pm.get('dest_address')} fulfill {pm.get('fulfill_tx')} " if pm.get("order_id") else
+                           f"request_id {pm.get('request_id')} deposit {pm.get('deposit')} ")
+                        + f"[{eb}]."
+                    )
 
         if target_sig:
             e2, tr2 = do_read({"tool": "trace", "key": target_sig, "offset": 0})
@@ -213,14 +309,68 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
                     )
         elif acct and not acct.get("exists"):
             lines.append(f"Account {addr} does not exist at finalized slot {acct.get('slot')} [{ea}].")
+        if any(k in lower for k in ("pnl", "tax", "fifo", "lifo", "cost basis")):
+            method = "lifo" if "lifo" in lower else ("avg" if "avg" in lower else "fifo")
+            epnl, pr = do_read({"tool": "pnl", "key": addr, "method": method})
+            if pr:
+                tots = pr.get("totals") or {}
+                lines.append(
+                    f"Wallet PnL ({pr.get('method')}): realized ${tots.get('realized_pnl_usd')}, "
+                    f"unrealized ${tots.get('unrealized_pnl_usd')}, unmatched warnings {tots.get('unmatched_warnings')} [{epnl}]."
+                )
+        if any(k in lower for k in ("impersonat", "delegate", "approval", "close authority")):
+            eimp, imp = do_read({"tool": "impersonator", "key": addr})
+            if imp:
+                lines.append(
+                    f"Read-only View-As (Impersonator): {imp.get('token_accounts_scanned', 0)} token accounts scanned, "
+                    f"{len(imp.get('active_delegates') or [])} active delegate(s), "
+                    f"{len(imp.get('external_close_authorities') or [])} external close authority(ies) [{eimp}]."
+                )
+
+    for mc_key, mc_chain in (("evm_address", "ethereum"), ("evm_tx", "ethereum"),
+                             ("btc_address", "bitcoin"), ("tron_address", "tron")):
+        if seed.get(mc_key):
+            em, mc = do_read({"tool": "multichain", "key": seed[mc_key], "chain": mc_chain})
+            if mc:
+                if mc.get("kind") == "tx":
+                    lines.append(
+                        f"{mc['chain'].upper()} tx {mc['hash'][:14]}… (block {mc.get('block')}, status {mc.get('status')}): "
+                        f"{mc.get('from')} → {mc.get('to')}, value {mc.get('value_native')} [{em}]."
+                    )
+                else:
+                    poison_cnt = len(mc.get("poisoning_alerts") or [])
+                    lines.append(
+                        f"{mc['chain'].upper()} address {mc['address']}: balance {mc.get('balance_native')} {mc.get('symbol')} "
+                        f"({len(mc.get('transactions') or [])} recent txs"
+                        + (f", {poison_cnt} address-poisoning lookalike alert(s) flagged" if poison_cnt else "")
+                        + f") [{em}]."
+                    )
+
+    if seed.get("url"):
+        ew, wa = do_read({"tool": "web_archive", "key": seed["url"]})
+        if wa:
+            wb = wa.get("wayback") or {}
+            lines.append(
+                f"Web Archive ({seed['url']}): Wayback status={wb.get('status')} "
+                f"({len(wb.get('captures') or [])} distinct CDX snapshots), archive.today link ready [{ew}]."
+            )
+
+    if seed.get("discord_id"):
+        ed, dc = do_read({"tool": "osint", "provider": "discord_id", "key": seed["discord_id"]})
+        if dc:
+            lines.append(
+                f"Discord.ID Snowflake {dc.get('snowflake')}: created {dc.get('created_at_utc')} "
+                f"(age {dc.get('account_age_days')}d, worker {dc.get('internal_worker_id')}, process {dc.get('internal_process_id')}) [{ed}]."
+            )
 
     if not lines:
         lines.append(
-            "Include a 32-byte Solana wallet, program, mint, or PDA address or a 64-byte transaction signature "
-            "so Anadu can read finalized mainnet evidence and run Lean 4 checks."
+            "Include a Solana, EVM (0x), Bitcoin, or Tron address/tx, a .sol or .eth name, a URL, or a Discord ID "
+            "so Anadu can read live evidence and assemble a Case Graph."
         )
 
     cited = [row["evidence"] for row in observations if "evidence" in row]
+    assembled = assemble_graph_from_observations(question, seed, observations)
     return {
         "mode": "live_evidence_engine",
         "model": "Casebook Deterministic + Lean 4",
@@ -231,22 +381,127 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
         "evidence": cited,
         "observations": observations,
         "proofs": proofs,
+        "assembled_case": assembled,
     }
 
 
-def investigate(question, seed=None, *, reader=None, verifier=None):
+def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
+    """Multi-phase autonomous deep fallback (up to 16 reads): funding/outflow auto-trace, bridges, EVM hops & Lean 4."""
+    base = deterministic_investigate(question, seed, reader=reader, verifier=verifier)
+    read_fn = reader or read_tool
+    profiles, traces = {}, {}
+    observations = list(base["observations"])
+    proofs = list(base["proofs"])
+    lines = [base["answer"]]
+
+    def do_read(req):
+        if sum("request" in r for r in observations) >= 16:
+            return None, None
+        try:
+            res = read_fn(req, profiles, traces)
+        except Exception as err:
+            observations.append({"request": req, "error": str(err)})
+            return None, None
+        eid = f"E{sum('evidence' in r for r in observations) + 1}"
+        observations.append({"evidence": eid, "request": req, "result": res})
+        return eid, res
+
+    addr = seed.get("address") or seed.get("program")
+    if addr and valid_key(addr, 32):
+        e_out, out_tr = do_read({"tool": "auto_trace", "key": addr, "direction": "out", "max_hops": 2, "min_amount": 1.0})
+        if out_tr:
+            lines.append(
+                f"Deep Auto-Trace (outflows): mapped {out_tr.get('node_count', 0)} nodes & {out_tr.get('edge_count', 0)} chronological edges "
+                f"(filtered {len(out_tr.get('skipped_noise') or [])} Jito tip/noise nodes) [{e_out}]."
+            )
+            # Follow top bridge exit signatures automatically!
+            for edge in (out_tr.get("edges") or [])[:2]:
+                sig = (edge.get("signatures") or [None])[0]
+                if sig and valid_key(sig, 64):
+                    eb, br = do_read({"tool": "bridge_agg", "key": sig, "protocol": "auto"})
+                    pm = (br or {}).get("primary_match") if br else None
+                    if pm:
+                        lines.append(f"Auto-followed bridge exit {sig[:10]}… -> {pm.get('protocol')} ({pm.get('status')}) [{eb}].")
+                        if pm.get("dest_address") and str(pm["dest_address"]).startswith("0x"):
+                            em, mc = do_read({"tool": "multichain", "key": pm["dest_address"], "chain": pm.get("dest_chain", "ethereum")})
+                            if mc:
+                                lines.append(
+                                    f"Auto-followed destination {mc.get('chain')} {pm['dest_address']}: "
+                                    f"{mc.get('balance_native')} {mc.get('symbol')} ({len(mc.get('poisoning_alerts') or [])} poisoning alerts) [{em}]."
+                                )
+        e_feed, fd = do_read({"tool": "feed", "key": addr, "action": "all"})
+        if fd and fd.get("events"):
+            classes = {}
+            for ev in fd["events"]:
+                classes[ev["action_type"]] = classes.get(ev["action_type"], 0) + 1
+            lines.append(f"Classified recent activity across {len(fd['events'])} events: {classes} [{e_feed}].")
+        e_imp, imp = do_read({"tool": "impersonator", "key": addr})
+        if imp:
+            lines.append(
+                f"Read-only delegate scan: {len(imp.get('active_delegates') or [])} delegate(s), "
+                f"{len(imp.get('external_close_authorities') or [])} external close authority(ies) [{e_imp}]."
+            )
+
+    evm_addr = seed.get("evm_address")
+    if evm_addr:
+        e_et, et = do_read({"tool": "auto_trace", "key": evm_addr, "chain": "ethereum", "direction": "both", "max_hops": 2, "min_amount": 0.1})
+        if et:
+            lines.append(
+                f"Deep EVM Auto-Trace: {et.get('node_count', 0)} nodes & {et.get('edge_count', 0)} edges "
+                f"(filtered {len(et.get('skipped_noise') or [])} poisoning dust nodes) [{e_et}]."
+            )
+
+    cited = [row["evidence"] for row in observations if "evidence" in row]
+    assembled = assemble_graph_from_observations(question, seed, observations)
+    return {
+        "mode": "deep_autonomous_engine",
+        "model": "Casebook Deep Autonomous + Lean 4",
+        "deep": True,
+        "question": question,
+        "seed": seed,
+        "status": "answered",
+        "answer": "\n".join(lines),
+        "evidence": cited,
+        "observations": observations,
+        "proofs": proofs,
+        "assembled_case": assembled,
+    }
+
+
+def investigate(question, seed=None, *, reader=None, verifier=None, deep=False):
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Enter a question for Anadu.")
     resolved_seed = extract_seed(question, seed)
+    # Pre-resolve .eth / .sol naming services into resolved addresses so the LLM seed immediately carries both name & address
+    if resolved_seed.get("ens_domain") and not resolved_seed.get("evm_address") and reader is None:
+        try:
+            ens_info = resolve_identity(resolved_seed["ens_domain"], kind="ens")
+            if ens_info.get("ethereum_address"):
+                resolved_seed["evm_address"] = ens_info["ethereum_address"]
+        except Exception:
+            pass
+    if resolved_seed.get("sns_domain") and not resolved_seed.get("address") and reader is None:
+        try:
+            sns_info = resolve_identity(resolved_seed["sns_domain"], kind="sns")
+            if sns_info.get("solana_owner"):
+                resolved_seed["address"] = sns_info["solana_owner"]
+        except Exception:
+            pass
+
     api_url = (os.environ.get("ANADU_API_URL") or "").strip()
     if api_url and resolved_seed:
         model_name = os.environ.get("ANADU_MODEL") or "anadu-qwen4"
         gen = remote_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
-        result = study(question.strip(), resolved_seed, gen, reader=reader, verifier=verifier)
+        result = study(
+            question.strip(), resolved_seed, gen, reader=reader, verifier=verifier,
+            max_reads=16 if deep else 8, max_proofs=4 if deep else 3, deep=bool(deep),
+        )
         proofs = [row["proof"] for row in result["observations"] if "proof" in row]
+        assembled = assemble_graph_from_observations(question.strip(), resolved_seed, result["observations"])
         return {
             "mode": "remote_model",
             "model": model_name,
+            "deep": bool(deep),
             "question": question.strip(),
             "seed": resolved_seed,
             "status": result["status"],
@@ -254,5 +509,8 @@ def investigate(question, seed=None, *, reader=None, verifier=None):
             "evidence": result["evidence"],
             "observations": result["observations"],
             "proofs": proofs,
+            "assembled_case": assembled,
         }
+    if deep:
+        return deep_deterministic_investigate(question.strip(), resolved_seed, reader=reader, verifier=verifier)
     return deterministic_investigate(question.strip(), resolved_seed, reader=reader, verifier=verifier)

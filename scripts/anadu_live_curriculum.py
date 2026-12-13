@@ -47,8 +47,9 @@ def make_fixture_reader(fixture):
             offset = request.get("offset", 0)
             brief = [
                 {"path": r["path"], "parent": r["parent"], "program": r["program"],
-                 "action": (r.get("decoded") or {}).get("instruction"),
-                 "rpc_type": (r.get("rpc_parsed") or {}).get("type")}
+                 "action": (r.get("decoded") or {}).get("instruction") if isinstance(r.get("decoded"), dict) else None,
+                 "rpc_type": r["rpc_parsed"].get("type") if isinstance(r.get("rpc_parsed"), dict)
+                 else ("memo" if isinstance(r.get("rpc_parsed"), str) else None)}
                 for r in trace["instructions"]
             ]
             pif = {
@@ -106,6 +107,30 @@ def make_fixture_reader(fixture):
             return fixture["launches"][key]
         if tool == "history":
             return fixture["histories"][key]
+        if tool == "bridge_agg":
+            return fixture["bridge_aggs"][key]
+        if tool == "multichain":
+            return fixture["multichains"][key]
+        if tool == "pnl":
+            return fixture["pnls"][key]
+        if tool == "graph":
+            return fixture["graphs"][key]
+        if tool == "impersonator":
+            return fixture["impersonators"][key]
+        if tool == "web_archive":
+            return fixture["web_archives"][key]
+        if tool == "sql":
+            return fixture["sqls"][key]
+        if tool == "osint":
+            return fixture["osints"][(request.get("provider", "discord_id"), key)]
+        if tool == "identity":
+            return fixture["identities"][key]
+        if tool == "net_intel":
+            return fixture["net_intels"][key]
+        if tool == "auto_trace":
+            return fixture["auto_traces"][key]
+        if tool == "feed":
+            return fixture["feeds"][key]
         raise ValueError(f"Unsupported simulated tool: {tool}")
     return reader
 
@@ -558,6 +583,458 @@ def _build_upgrade_diff_case(idx, rng):
     return cid, question, {"program": prog}, expected, fixture, actions
 
 
+def _sim_evm(label, bytes_len=20):
+    return "0x" + sha512(f"casebook-evm:{label}".encode()).digest()[:bytes_len].hex()
+
+
+def _build_multichain_poisoning_case(idx, rng):
+    cid = f"live-multichain-{idx + 1}"
+    if idx % 2 == 0:
+        tx_hash = _sim_evm(cid + ":tx", 32)
+        sender = _sim_evm(cid + ":from", 20)
+        recipient = _sim_evm(cid + ":to", 20)
+        block = rng.randrange(24_000_000, 27_500_000)
+        wei = str(rng.randrange(50, 2500) * 10**18 + rng.randrange(1, 10**15))
+        fixture = {"multichains": {tx_hash: {
+            "chain": "ethereum", "chain_id": 1, "kind": "tx", "hash": tx_hash,
+            "block": block, "status": "ok", "from": sender, "to": recipient,
+            "value_wei": wei, "value_native": round(int(wei) / 1e18, 6), "gas_used": 64210,
+        }}}
+        expected = {"block": block, "status": "ok", "sender": sender, "recipient": recipient, "value_wei": wei}
+        question = (
+            "Inspect this Ethereum transaction using multichain. Return block (integer), status, "
+            "sender, recipient, and value_wei (decimal string)."
+        )
+        actions = [{"tool": "multichain", "key": tx_hash, "chain": "ethereum"}, {"answer": expected, "evidence": ["E1"]}]
+        return cid, question, {"evm_tx": tx_hash, "chain": "ethereum"}, expected, fixture, actions
+
+    addr = _sim_evm(cid + ":collector", 20)
+    real_peer = _sim_evm(cid + ":principal", 20)
+    spoof = real_peer[:6] + sha256((cid + ":spoof").encode()).hexdigest()[:30] + real_peer[-4:]
+    bal = round(rng.uniform(120.0, 4800.0), 4)
+    fixture = {"multichains": {addr: {
+        "chain": "ethereum", "chain_id": 1, "kind": "address", "address": addr, "symbol": "ETH",
+        "balance_native": bal, "balance_atomic": str(int(bal * 10**18)), "nonce": 4, "is_contract": False,
+        "poisoning_alerts": [{"tx": _sim_evm(cid + ":dust", 32), "spoof_address": spoof, "mimics": real_peer}],
+        "transactions": [
+            {"hash": _sim_evm(cid + ":sweep", 32), "from": addr, "to": real_peer, "value_native": 1500.0, "status": "ok", "poisoning_flag": None},
+            {"hash": _sim_evm(cid + ":dust", 32), "from": spoof, "to": addr, "value_native": 1e-9, "status": "ok",
+             "poisoning_flag": {"reason": "lookalike_vanity_dust", "mimics": real_peer}},
+        ],
+    }}}
+    expected = {"chain": "ethereum", "real_peer": real_peer, "poisoning_decoy": spoof, "include_decoy_in_cluster": False}
+    question = (
+        "Inspect this Ethereum collector wallet using multichain. Separate the real sweep destination from any "
+        "lookalike dust address-poisoning decoy. Return chain, real_peer, poisoning_decoy, and include_decoy_in_cluster (boolean)."
+    )
+    actions = [{"tool": "multichain", "key": addr, "chain": "ethereum"}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"evm_address": addr, "chain": "ethereum"}, expected, fixture, actions
+
+
+def _build_bridge_agg_case(idx, rng):
+    cid = f"live-bridge-agg-{idx + 1}"
+    sig = sim_key(cid + ":sig", 64)
+    if idx % 2 == 0:
+        dest_eth = _sim_evm(cid + ":dest", 20)
+        fulfill = _sim_evm(cid + ":fulfill", 32)
+        from_amt = f"{rng.randrange(200, 4500)}.{rng.randrange(100, 999)}"
+        to_amt = f"{rng.randrange(8, 190)}.{rng.randrange(1000, 9999)}"
+        fixture = {"bridge_aggs": {sig: {
+            "tx_hash": sig, "chain_guess": "solana", "protocol_filter": "mayan", "matched_count": 1,
+            "primary_match": {
+                "protocol": "Mayan / Wormhole", "status": "matched",
+                "order_id": "SWIFT_V2_" + _sim_evm(cid + ":order", 32),
+                "source_chain": "solana", "dest_chain": "ethereum", "dest_address": dest_eth,
+                "from_token": "SOL", "from_amount": from_amt, "to_token": "ETH", "to_amount": to_amt,
+                "fulfill_tx": fulfill,
+            },
+            "providers": [],
+        }}}
+        expected = {"protocol": "Mayan / Wormhole", "from_amount": from_amt, "dest_address": dest_eth, "fulfill_tx": fulfill}
+        question = (
+            "Trace this Solana cross-chain bridge exit using bridge_agg (protocol='mayan'). Return protocol, "
+            "from_amount, dest_address, and fulfill_tx."
+        )
+        actions = [{"tool": "bridge_agg", "key": sig, "protocol": "mayan"}, {"answer": expected, "evidence": ["E1"]}]
+        return cid, question, {"signature": sig}, expected, fixture, actions
+
+    vault = sim_key(cid + ":vault")
+    sender = sim_key(cid + ":sender")
+    req_id = _sim_evm(cid + ":relay-req", 32)
+    amt_atomic = str(rng.randrange(500, 5000) * 10**9 + rng.randrange(1000, 999999))
+    fixture = {"bridge_aggs": {sig: {
+        "tx_hash": sig, "chain_guess": "solana", "protocol_filter": "relay", "matched_count": 1,
+        "primary_match": {
+            "protocol": "Relay Protocol", "status": "onchain_deposit_decoded", "request_id": req_id,
+            "deposit": {"instruction": "deposit_native", "amount_atomic": amt_atomic, "sender": sender, "vault": vault,
+                        "slot": rng.randrange(470_000_000, 481_000_000)},
+        },
+        "providers": [],
+    }}}
+    expected = {"instruction": "deposit_native", "amount_atomic": amt_atomic, "vault": vault, "request_id": req_id}
+    question = (
+        "Decode this Relay bridge exit using bridge_agg (protocol='relay'). Return instruction, "
+        "amount_atomic (string), vault, and request_id."
+    )
+    actions = [{"tool": "bridge_agg", "key": sig, "protocol": "relay"}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"signature": sig}, expected, fixture, actions
+
+
+def _build_pnl_cost_basis_case(idx, rng):
+    cid = f"live-pnl-{idx + 1}"
+    wallet = sim_key(cid + ":wallet")
+    method = ("fifo", "lifo", "avg")[idx % 3]
+    proceeds_cents = rng.randrange(50_000, 500_000)
+    basis_cents = rng.randrange(20_000, proceeds_cents - 1000)
+    realized_cents = proceeds_cents - basis_cents
+    unmatched = rng.randrange(1, 5)
+    fixture = {"pnls": {wallet: {
+        "address": wallet, "method": method.upper(),
+        "totals": {
+            "realized_pnl_usd": round(realized_cents / 100, 2),
+            "unrealized_pnl_usd": 0.0,
+            "unmatched_warnings": unmatched,
+        },
+        "assets": [{"symbol": "SOL", "proceeds_usd": round(proceeds_cents / 100, 2),
+                    "cost_basis_usd": round(basis_cents / 100, 2), "realized_pnl_usd": round(realized_cents / 100, 2),
+                    "missing_basis_disposals": unmatched}],
+        "accounting_policy": {"cex_transfers": "Missing prior lots are flagged rather than assumed $0."},
+    }}}
+    expected = {
+        "method": method.upper(),
+        "realized_cents": str(realized_cents),
+        "unmatched_warnings": unmatched,
+        "assumes_zero_basis": False,
+    }
+    question = (
+        f"Compute wallet PnL using pnl (method='{method}'), verify proceeds minus cost basis in integer cents with Lean 4 "
+        "signed_sum, and report whether missing lots are assumed $0. Return method, realized_cents (decimal string), "
+        "unmatched_warnings (integer), and assumes_zero_basis (boolean)."
+    )
+    actions = [
+        {"tool": "pnl", "key": wallet, "method": method},
+        {"verify": {"kind": "signed_sum", "terms": [proceeds_cents, -basis_cents], "value": realized_cents}},
+        {"answer": expected, "evidence": ["E1"]},
+    ]
+    return cid, question, {"address": wallet}, expected, fixture, actions
+
+
+def _build_web_archive_case(idx, rng):
+    cid = f"live-web-archive-{idx + 1}"
+    domain = ("protocol-alpha.example", "bridge-beta.example", "vault-gamma.example", "dex-delta.example",
+              "stable-eps.example", "stake-zeta.example")[idx % 6]
+    url = f"https://{domain}/incident"
+    ts = f"202612{10 + (idx % 3):02d}022500"
+    digest = sha256((cid + ":snap").encode()).hexdigest()[:16].upper()
+    at_status = "captcha_challenged" if idx % 2 == 0 else "accessible"
+    fixture = {"web_archives": {url: {
+        "url": url,
+        "wayback": {"status": "snapshots_found", "captures": [{"timestamp": ts, "statuscode": "200", "digest": digest}]},
+        "archive_today": {"status": at_status},
+        "record_sha256": sha256(url.encode()).hexdigest(),
+    }}}
+    expected = {
+        "wayback_status": "snapshots_found", "capture_timestamp": ts,
+        "archive_today_status": at_status, "proves_onchain_finality": False,
+    }
+    question = (
+        "Check web archive provenance for this URL with web_archive. Return wayback_status, capture_timestamp, "
+        "archive_today_status, and whether a webpage capture proves on-chain finality (boolean proves_onchain_finality)."
+    )
+    actions = [{"tool": "web_archive", "key": url}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"url": url}, expected, fixture, actions
+
+
+def _build_sql_analytics_case(idx, rng):
+    cid = f"live-sql-{idx + 1}"
+    phase = ("bridge_exits", "exploit_window", "pre_exploit_setup")[idx % 3]
+    cnt = rng.randrange(12, 88)
+    sol_total = round(rng.uniform(400.0, 95000.0), 2)
+    query = f"SELECT COUNT(*) AS tx_count, ROUND(SUM(sol_amount), 2) AS total_sol FROM hylo_events WHERE phase = '{phase}'"
+    fixture = {"sqls": {query: {
+        "engine": "Casebook Forensic SQL (SQLite RO)", "row_count": 1,
+        "columns": ["tx_count", "total_sol"], "rows": [{"tx_count": cnt, "total_sol": sol_total}],
+    }}}
+    expected = {"phase": phase, "tx_count": cnt, "total_sol": sol_total}
+    question = (
+        f"Run the read-only SQL query `{query}` using sql. Return phase, tx_count (integer), and total_sol (number)."
+    )
+    actions = [{"tool": "sql", "key": query}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"phase": phase, "sql": query}, expected, fixture, actions
+
+
+def _build_osint_hygiene_case(idx, rng):
+    cid = f"live-osint-{idx + 1}"
+    ts_ms = 1480000000000 + idx * 86_400_000 * 120
+    worker = (idx % 4) + 1
+    snowflake = str(((ts_ms - 1420070400000) << 22) | (worker << 17) | 1)
+    from datetime import datetime, timezone
+    created = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).isoformat()
+    domain = f"analyst{idx + 1}.sol"
+    owner = sim_key(cid + ":sns-owner")
+    url = f"https://osint-case-{idx + 1}.example/post"
+    fixture = {
+        "identities": {
+            domain: {"kind": "sns_domain", "domain": domain, "status": "resolved", "solana_owner": owner},
+            snowflake: {"provider": "discord_id", "status": "decoded", "snowflake": snowflake,
+                        "created_at_utc": created, "internal_worker_id": worker,
+                        "corroboration_status": "cryptographic_timestamp_only"},
+        },
+        "web_archives": {url: {
+            "url": url, "wayback": {"status": "snapshots_found", "captures": [{"timestamp": "20261211120000"}]},
+            "archive_today": {"status": "link_ready"},
+        }},
+    }
+    expected = {
+        "solana_owner": owner, "created_at_utc": created,
+        "corroboration_status": "cryptographic_timestamp_only", "wayback_status": "snapshots_found",
+    }
+    question = (
+        "Resolve the on-chain Solana .sol domain via identity (kind='sns'), decode the Discord Snowflake via "
+        "identity (kind='discord_id'), and check Wayback provenance via web_archive. Return solana_owner, "
+        "created_at_utc, corroboration_status, and wayback_status."
+    )
+    actions = [
+        {"tool": "identity", "key": domain, "kind": "sns"},
+        {"tool": "identity", "key": snowflake, "kind": "discord_id"},
+        {"tool": "web_archive", "key": url},
+        {"answer": expected, "evidence": ["E1", "E2", "E3"]},
+    ]
+    return cid, question, {"domain": domain, "discord_id": snowflake, "url": url}, expected, fixture, actions
+
+
+def _build_impersonator_case(idx, rng):
+    cid = f"live-impersonator-{idx + 1}"
+    wallet = sim_key(cid + ":wallet")
+    delegate = sim_key(cid + ":delegate")
+    mint = sim_key(cid + ":mint")
+    fixture = {"impersonators": {wallet: {
+        "mode": "read_only_impersonator", "chain": "solana", "address": wallet,
+        "observed_slot": rng.randrange(475_000_000, 481_000_000), "sol_balance": 12.5,
+        "token_accounts_scanned": 7,
+        "active_delegates": [{"token_account": sim_key(cid + ":ata"), "mint": mint, "delegate": delegate, "delegated_ui": "2500"}],
+        "external_close_authorities": [],
+    }}}
+    expected = {"mode": "read_only_impersonator", "active_delegate_count": 1, "delegate": delegate, "requires_private_key": False}
+    question = (
+        "Inspect this wallet in read-only View-As mode using impersonator. Return mode, active_delegate_count (integer), "
+        "delegate, and requires_private_key (boolean)."
+    )
+    actions = [{"tool": "impersonator", "key": wallet}, {"answer": expected, "evidence": ["E1"]}]
+    return cid, question, {"address": wallet}, expected, fixture, actions
+
+
+def _build_exploit_case_map_case(idx, rng):
+    """Multi-tool cross-chain DeFi exploit investigation modeled on Hylo (disjoint simulated keys)."""
+    cid = f"live-exploit-map-{idx + 1}"
+    exploit_prog = sim_key(cid + ":exploit-prog")
+    victim_prog = sim_key(cid + ":victim-prog")
+    attacker = sim_key(cid + ":attacker")
+    council = sim_key(cid + ":council")
+    collector = _sim_evm(cid + ":collector", 20)
+    decoy = _sim_evm(cid + ":decoy", 20)
+    dep_slot = rng.randrange(470_000_000, 480_000_000)
+    exits = rng.randrange(20, 60)
+    case_key = f"sim-exploit-{idx + 1}"
+    sql_q = "SELECT COUNT(*) AS bridge_exits_count FROM hylo_events WHERE phase = 'bridge_exits'"
+    fixture = {
+        "programs": {
+            exploit_prog: {
+                "program": exploit_prog, "source": f"https://explorer.solana.com/address/{exploit_prog}",
+                "context_slot": dep_slot + 5000, "revision": "first_observed",
+                "deployment": {"loader": UPGRADEABLE_LOADER, "state": "deployed", "slot": dep_slot,
+                               "upgrade_authority": attacker, "executable_sha256": sha256(cid.encode()).hexdigest()},
+                "interface": {"kind": "anchor_idl", "status": "missing", "binding": "unverified"},
+                "verified_source": {"status": "unverified"},
+            },
+            victim_prog: {
+                "program": victim_prog, "source": f"https://explorer.solana.com/address/{victim_prog}",
+                "context_slot": dep_slot + 5000, "revision": "first_observed",
+                "deployment": {"loader": UPGRADEABLE_LOADER, "state": "deployed", "slot": dep_slot - 200000,
+                               "upgrade_authority": council, "executable_sha256": sha256((cid + ":v").encode()).hexdigest()},
+                "interface": {"kind": "anchor_idl", "status": "published", "binding": "unverified",
+                              "definition": {"instructions": [{"name": "absorb_loss", "accounts": [], "args": []}]}},
+                "verified_source": {"status": "unverified"},
+            },
+        },
+        "graphs": {case_key: {
+            "case_id": f"case-{case_key}",
+            "nodes": [
+                {"id": attacker, "category": "attacker", "chain": "solana"},
+                {"id": collector, "category": "collector", "chain": "ethereum"},
+                {"id": decoy, "category": "poisoning", "chain": "ethereum"},
+            ],
+            "edges": [{"source": attacker, "target": collector, "bridge": True, "tx_count": exits}],
+        }},
+        "sqls": {sql_q: {"row_count": 1, "columns": ["bridge_exits_count"], "rows": [{"bridge_exits_count": exits}]}},
+    }
+    if idx % 2 == 0:
+        expected = {
+            "exploit_deployment_slot": dep_slot, "exploit_authority": attacker,
+            "exploit_idl_status": "missing", "hylo_upgrade_authority": council,
+        }
+        question = (
+            "Inspect both the exploit program and target exchange program on Solana mainnet. Return exploit_deployment_slot "
+            "(integer), exploit_authority, exploit_idl_status, and hylo_upgrade_authority."
+        )
+        actions = [
+            {"tool": "program", "key": exploit_prog, "offset": 0},
+            {"tool": "program", "key": victim_prog, "offset": 0},
+            {"answer": expected, "evidence": ["E1", "E2"]},
+        ]
+        return cid, question, {"exploit_program": exploit_prog, "protocol_program": victim_prog}, expected, fixture, actions
+
+    # Odd indices: blind white-hat bounty Squads + Memo trace!
+    bounty_sig = sim_key(cid + ":bounty-sig", 64)
+    multisig_prog = sim_key(cid + ":multisig")
+    bounty_slot = dep_slot + 150000
+    memo_text = (
+        f"We offer a 10% white hat bounty for the return of the exploited funds.\n"
+        f"Protocol Council (SOL): {council}\nProtocol Gnosis (ETH): {collector}"
+    )
+    bounty_trace = base_trace(
+        bounty_sig, bounty_slot,
+        instructions=[
+            {"path": "0", "parent": None, "program": "ComputeBudget111111111111111111111111111111", "decoded": None, "rpc_parsed": None},
+            {"path": "1", "parent": None, "program": multisig_prog, "decoded": {"instruction": "vaultTransactionExecute"}, "rpc_parsed": None},
+            {"path": "1.0", "parent": "1", "program": "11111111111111111111111111111111", "decoded": None, "rpc_parsed": {"type": "transfer"}},
+            {"path": "1.1", "parent": "1", "program": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "decoded": None, "rpc_parsed": memo_text},
+        ],
+        programs={multisig_prog: {"trace_interface": "published", "deployment": {"loader": UPGRADEABLE_LOADER, "slot": bounty_slot - 100000}}},
+    )
+    fixture["traces"] = {bounty_sig: bounty_trace}
+    expected = {
+        "slot": bounty_slot, "multisig_program": multisig_prog,
+        "memo_path": "1.1", "memo_type": "memo", "return_sol_address": council,
+    }
+    question = (
+        "Trace this finalized Solana transaction (which delivers an on-chain white-hat bounty offer). Return "
+        "slot (integer), multisig_program, memo_path (string), memo_type, and return_sol_address from the memo text."
+    )
+    actions = [
+        {"tool": "trace", "key": bounty_sig, "offset": 0},
+        {"tool": "trace", "key": bounty_sig, "path": "1.1"},
+        {"answer": expected, "evidence": ["E1", "E2"]},
+    ]
+    return cid, question, {"signature": bounty_sig}, expected, fixture, actions
+
+
+def _build_deep_autonomous_investigation_case(idx, rng):
+    """Multi-phase open-ended autonomous investigation behind a single simple prompt (6+ tool steps + Lean 4 -> prose forensic brief)."""
+    cid = f"live-deep-autonomous-{idx + 1}"
+    attacker = sim_key(cid + ":attacker")
+    funder = sim_key(cid + ":funder")
+    exploit_prog = sim_key(cid + ":exploit-prog")
+    bridge_vault = sim_key(cid + ":bridge-vault")
+    bridge_sig = sim_key(cid + ":bridge-sig", 64)
+    bounty_sig = sim_key(cid + ":bounty-sig", 64)
+    multisig = sim_key(cid + ":multisig")
+    council = sim_key(cid + ":council")
+    eth_collector = _sim_evm(cid + ":eth-collector", 20)
+    eth_principal = _sim_evm(cid + ":eth-principal", 20)
+    spoof = eth_principal[:6] + sha256((cid + ":poison").encode()).hexdigest()[:30] + eth_principal[-4:]
+    fulfill_tx = _sim_evm(cid + ":eth-fulfill", 32)
+    dep_slot = rng.randrange(470_000_000, 480_000_000)
+    sol_amt = rng.randrange(400, 3500)
+    eth_out = round(sol_amt * 0.039, 4)
+    burn_usd = rng.randrange(2_000_000, 9_500_000)
+    net_usd = int(burn_usd * 0.52)
+    fees_usd = burn_usd - net_usd
+
+    fixture = {
+        "auto_traces": {
+            attacker: {
+                "seed": attacker, "chain": "solana", "direction": "both", "max_hops": 2,
+                "node_count": 3, "edge_count": 2,
+                "nodes": [
+                    {"id": funder, "category": "funder", "chain": "solana"},
+                    {"id": attacker, "category": "attacker", "chain": "solana"},
+                    {"id": bridge_vault, "category": "bridge", "chain": "solana"},
+                ],
+                "edges": [
+                    {"source": funder, "target": attacker, "asset": "SOL", "amount": 50.0, "slot": dep_slot - 1000, "signatures": [sim_key(cid + ":fund", 64)]},
+                    {"source": attacker, "target": bridge_vault, "asset": "SOL", "amount": float(sol_amt), "slot": dep_slot + 5000, "signatures": [bridge_sig], "bridge": True},
+                ],
+                "skipped_noise": [{"address": "ADuUkR4vqLUMWXxW9gh6D6L8pMSawimctcNZ5pGwDcEt", "reason": "jito_tip_account"}],
+            },
+        },
+        "programs": {
+            exploit_prog: {
+                "program": exploit_prog, "source": f"https://explorer.solana.com/address/{exploit_prog}",
+                "context_slot": dep_slot + 8000, "revision": "first_observed",
+                "deployment": {"loader": UPGRADEABLE_LOADER, "state": "deployed", "slot": dep_slot,
+                               "upgrade_authority": attacker, "executable_sha256": sha256(cid.encode()).hexdigest()},
+                "interface": {"kind": "anchor_idl", "status": "missing", "binding": "unverified"},
+                "verified_source": {"status": "unverified"},
+            },
+        },
+        "bridge_aggs": {
+            bridge_sig: {
+                "tx_hash": bridge_sig, "chain_guess": "solana", "protocol_filter": "auto", "matched_count": 1,
+                "primary_match": {
+                    "protocol": "Mayan / Wormhole", "status": "matched",
+                    "order_id": "SWIFT_V2_" + _sim_evm(cid + ":order", 32),
+                    "source_chain": "solana", "dest_chain": "ethereum", "dest_address": eth_collector,
+                    "from_token": "SOL", "from_amount": str(sol_amt), "to_token": "ETH", "to_amount": str(eth_out),
+                    "fulfill_tx": fulfill_tx,
+                },
+                "providers": [],
+            },
+        },
+        "multichains": {
+            eth_collector: {
+                "chain": "ethereum", "chain_id": 1, "kind": "address", "address": eth_collector, "symbol": "ETH",
+                "balance_native": 0.0, "nonce": 3, "is_contract": False,
+                "poisoning_alerts": [{"tx": _sim_evm(cid + ":dust", 32), "spoof_address": spoof, "mimics": eth_principal}],
+                "transactions": [
+                    {"hash": _sim_evm(cid + ":sweep", 32), "from": eth_collector, "to": eth_principal, "value_native": eth_out, "status": "ok", "poisoning_flag": None},
+                    {"hash": _sim_evm(cid + ":dust", 32), "from": spoof, "to": eth_collector, "value_native": 1e-9, "status": "ok",
+                     "poisoning_flag": {"reason": "lookalike_vanity_dust", "mimics": eth_principal}},
+                ],
+            },
+        },
+        "traces": {
+            bounty_sig: base_trace(
+                bounty_sig, dep_slot + 25000,
+                instructions=[
+                    {"path": "0", "parent": None, "program": multisig, "decoded": {"instruction": "vaultTransactionExecute"}, "rpc_parsed": None},
+                    {"path": "0.0", "parent": "0", "program": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "decoded": None,
+                     "rpc_parsed": f"10% white-hat bounty offer. Return 90% to Council SOL: {council}. Total pool burn {burn_usd}, attacker net {net_usd}, fees {fees_usd}."},
+                ],
+                programs={multisig: {"trace_interface": "published", "deployment": {"loader": UPGRADEABLE_LOADER, "slot": dep_slot - 50000}}},
+            ),
+        },
+    }
+
+    brief = (
+        f"Autonomous Forensic Brief (Seed: {attacker}):\n"
+        f"1. Funding & Prep: {funder} funded {attacker} with 50.0 SOL before slot {dep_slot} [E1]. "
+        f"Attacker deployed unverified exploit program {exploit_prog} (IDL missing, authority={attacker}) at slot {dep_slot} [E2]. Jito tip accounts were excluded as relay noise [E1].\n"
+        f"2. Cross-Chain Exit: {sol_amt} SOL exited via {bridge_sig} (Mayan / Wormhole) -> {eth_out} ETH to Ethereum collector {eth_collector} (fulfill {fulfill_tx}) [E3].\n"
+        f"3. Ethereum Follow-Through & Poisoning Filter: {eth_collector} swept {eth_out} ETH to principal {eth_principal}. "
+        f"Lookalike dust sender {spoof} (1e-9 ETH) is flagged as address-poisoning spam and excluded from the attacker cluster [E4].\n"
+        f"4. Bounty & Accounting (Lean 4 Verified): Multisig {multisig} sent white-hat bounty memo at path 0.0 naming return address {council} [E5, E6]. "
+        f"Pool burn ({burn_usd}) equals attacker net ({net_usd}) + protocol/execution fees ({fees_usd}), verified by Lean 4 signed_sum."
+    )
+    question = (
+        f"Investigate Solana wallet {attacker} end-to-end: trace funding and outflows, inspect deployed program "
+        f"{exploit_prog}, follow bridge exits to Ethereum, flag any address-poisoning decoys, read bounty memo "
+        f"{bounty_sig}, verify the burn split with Lean 4, and write a sourced forensic brief."
+    )
+    actions = [
+        {"tool": "auto_trace", "key": attacker, "direction": "both", "max_hops": 2, "min_amount": 1},
+        {"tool": "program", "key": exploit_prog, "offset": 0},
+        {"tool": "bridge_agg", "key": bridge_sig, "protocol": "auto"},
+        {"tool": "multichain", "key": eth_collector, "chain": "ethereum"},
+        {"tool": "trace", "key": bounty_sig, "offset": 0},
+        {"tool": "trace", "key": bounty_sig, "path": "0.0"},
+        {"verify": {"kind": "signed_sum", "terms": [net_usd, fees_usd], "value": burn_usd}},
+        {"answer": brief, "evidence": ["E1", "E2", "E3", "E4", "E5", "E6"]},
+    ]
+    seed = {"address": attacker, "exploit_program": exploit_prog, "bounty_signature": bounty_sig}
+    return cid, question, seed, brief, fixture, actions
+
+
 BUILDERS = (
     _build_upgrade_case,
     _build_nested_cpi_case,
@@ -570,6 +1047,15 @@ BUILDERS = (
     _build_pda_state_case,
     _build_token2022_extension_case,
     _build_upgrade_diff_case,
+    _build_multichain_poisoning_case,
+    _build_bridge_agg_case,
+    _build_pnl_cost_basis_case,
+    _build_web_archive_case,
+    _build_sql_analytics_case,
+    _build_osint_hygiene_case,
+    _build_impersonator_case,
+    _build_exploit_case_map_case,
+    _build_deep_autonomous_investigation_case,
 )
 
 
@@ -591,7 +1077,15 @@ def build_live_demonstrations(per_family=6):
                 return next(replies)
 
             reader = make_fixture_reader(fixture)
-            result = study(question, seed, generate, answer_fields=expected, reader=reader, verifier=verify_live_claim)
+            is_open_ended = isinstance(expected, str)
+            result = study(
+                question, seed, generate,
+                answer_fields=None if is_open_ended else expected,
+                reader=reader, verifier=verify_live_claim,
+                max_reads=16 if is_open_ended else 8,
+                max_proofs=4 if is_open_ended else 3,
+                deep=is_open_ended,
+            )
             if result["status"] != "answered" or result["answer"] != expected:
                 raise RuntimeError(f"Live curriculum case {cid} failed self-verification: {result}")
             # Verify every Lean check in this demonstration actually succeeded via Lean 4
@@ -609,8 +1103,15 @@ def build_live_demonstrations(per_family=6):
 def verify_disjoint_from_live_benchmark(seen_keys):
     import live_study_benchmark
 
-    live_keys = {str(v) for case in live_study_benchmark.CASES for v in case["seed"].values()}
-    overlap = seen_keys & live_keys
+    metadata_fields = {"chain", "protocol", "method", "phase"}
+    live_keys = {
+        str(v)
+        for case in live_study_benchmark.CASES
+        for k, v in case["seed"].items()
+        if k not in metadata_fields
+    }
+    clean_seen = {v for v in seen_keys if v not in ("ethereum", "arbitrum", "base", "solana", "bitcoin", "tron")}
+    overlap = clean_seen & live_keys
     if overlap:
         raise ValueError(f"Simulated live curriculum overlaps live benchmark keys: {sorted(overlap)}")
 
