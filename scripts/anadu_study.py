@@ -466,7 +466,7 @@ def converse(question, generate, *, seed=None, history=None, reader=None, verifi
     verify_fn = verifier or verify_live_claim
 
     for step_idx in range(1, max_reads + max_proofs + 4):
-        emit({"type": "thinking", "step": step_idx, "message": f"Step {step_idx} · Thinking…"})
+        emit({"type": "thinking", "step": step_idx, "message": "Thinking…" if step_idx == 1 else "Analyzing new evidence…"})
         step_thought_chunks = []
 
         def _on_chunk(kind, delta):

@@ -513,9 +513,11 @@ async function checkEngineStatus() {
     const backendLbl = find("#anadu-backend-label");
     const railModel = find("#rail-model-badge");
     if (st.anadu) {
-      const lbl = `${st.anadu.model} · ${st.anadu.mode === "remote_model" ? "Autonomous LLM" : "Deterministic + Lean 4"}`;
+      const lbl = st.anadu.mode === "remote_model"
+        ? "Autonomous investigator · Live tools & Lean 4"
+        : "Live evidence engine · Lean 4 verified";
       if (backendLbl) backendLbl.textContent = lbl;
-      if (railModel) railModel.textContent = st.anadu.model;
+      if (railModel) railModel.textContent = "Anadu";
     }
   } catch {
     pill.classList.add("warn");

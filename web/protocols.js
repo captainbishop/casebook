@@ -665,7 +665,7 @@
           observations: msg.observations || [],
           assembled_case: msg.assembled_case || null,
           proofs: msg.proofs || [],
-          model: msg.model || "Anadu",
+          model: "Anadu",
         }),
       });
       const rep = await resp.json();
@@ -712,7 +712,9 @@
       const head = element("div", undefined, "chat-msg-head");
       head.append(element("strong", msg.role === "user" ? "Investigator" : "Anadu", "small"));
       const right = element("div", undefined, "head-actions");
-      if (msg.model) right.append(badge(msg.model, msg.mode === "remote_model" ? "ok" : "info"));
+      if (msg.role === "assistant") {
+        right.append(badge(msg.mode === "remote_model" ? "Anadu" : "Anadu · Direct", msg.mode === "remote_model" ? "ok" : "info"));
+      }
       for (const proof of msg.proofs || []) {
         right.append(badge(`Lean 4 · ${proof.status}`, proof.status === "verified" ? "ok" : proof.status === "contradicted" ? "bad" : "warn"));
       }
@@ -721,8 +723,8 @@
 
       if (msg.role === "assistant" && msg.thoughts?.length) {
         const td = element("details", undefined, "thought-details");
-        td.append(element("summary", `Thought process (${msg.thoughts.length} step${msg.thoughts.length === 1 ? "" : "s"})`));
-        const joined = msg.thoughts.map(t => (msg.thoughts.length > 1 ? `[Step ${t.step}]\n${t.text}` : t.text)).join("\n\n");
+        td.append(element("summary", "Thought process"));
+        const joined = msg.thoughts.map(t => t.text).filter(Boolean).join("\n\n---\n\n");
         td.append(element("pre", joined));
         box.append(td);
       }
@@ -836,10 +838,10 @@
 
     const thoughtPanel = element("div", undefined, "thought-panel");
     const thoughtHead = element("div", undefined, "thought-panel-head");
-    const thoughtTag = element("span", "Live Thought Process");
-    const thoughtStepBadge = element("span", "Streaming");
+    const thoughtTag = element("span", "Thought Process");
+    const thoughtStepBadge = element("span", "Live");
     thoughtHead.append(thoughtTag, thoughtStepBadge);
-    const thoughtBox = element("div", "Waiting for reasoning tokens…", "thought-stream-box");
+    const thoughtBox = element("div", "Preparing investigation context…", "thought-stream-box");
     thoughtPanel.append(thoughtHead, thoughtBox);
 
     const stepLog = element("div", undefined, "live-activity-log");
@@ -906,10 +908,10 @@
         hasThoughtText = true;
       }
       if (step && lastThoughtStep !== null && step !== lastThoughtStep) {
-        tc.thoughtBox.textContent += `\n\n── Step ${step} ──\n`;
+        tc.thoughtBox.textContent += "\n\n---\n\n";
       }
       lastThoughtStep = step || lastThoughtStep || 1;
-      tc.thoughtStepBadge.textContent = `Step ${lastThoughtStep}`;
+      tc.thoughtStepBadge.textContent = "Reasoning";
       tc.thoughtBox.textContent += delta;
       tc.thoughtBox.scrollTop = tc.thoughtBox.scrollHeight;
       if (logEl) logEl.scrollTop = logEl.scrollHeight;
@@ -954,18 +956,20 @@
           let ev;
           try { ev = JSON.parse(line.slice(6)); } catch { continue; }
           if (ev.type === "thinking") {
-            tc.labelSpan.textContent = ev.message || "Anadu is thinking…";
+            tc.labelSpan.textContent = ev.message || "Thinking…";
             if (!hasThoughtText && ev.message) tc.thoughtBox.textContent = ev.message;
           } else if (ev.type === "thought") {
-            tc.labelSpan.textContent = `Reasoning${ev.step ? ` · Step ${ev.step}` : ""}…`;
+            tc.labelSpan.textContent = "Thinking…";
             appendThought(ev.step, ev.delta);
           } else if (ev.type === "answer_delta") {
             tc.labelSpan.textContent = "Writing response…";
+            tc.thoughtStepBadge.textContent = "Done";
             tc.liveAnswer.hidden = false;
             tc.liveAnswer.textContent += ev.delta || "";
             if (logEl) logEl.scrollTop = logEl.scrollHeight;
           } else if (ev.type === "tool_start") {
             tc.labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
+            tc.thoughtStepBadge.textContent = "Live tool";
             addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
           } else if (ev.type === "tool_done") {
             addStepRow(`✓ ${ev.evidence} · ${ev.request?.tool || "read"} completed`, "done");
@@ -1170,7 +1174,7 @@
     if (!sessionEvidence.length && !chatHistory.length) { window.Casebook.toast("Run an Anadu investigation first"); return; }
     const lines = ["# Casebook Anadu Investigation Dossier", "", `Generated: ${new Date().toISOString()}`, ""];
     for (const msg of chatHistory) {
-      lines.push(`### ${msg.role === "user" ? "Question" : "Anadu (" + (msg.model || "investigator") + ")"}`, "", msg.text, "");
+      lines.push(`### ${msg.role === "user" ? "Question" : "Anadu"}`, "", msg.text, "");
     }
     for (const item of sessionEvidence) {
       lines.push(`## ${item.id} · ${item.tool} (${item.key})`, "", `Verdict: **${item.verdict || "observed"}**`, "", "```json", JSON.stringify(item.summary, null, 2), "```", "");
