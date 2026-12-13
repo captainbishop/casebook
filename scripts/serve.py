@@ -1,12 +1,15 @@
 """Run the Casebook prototype and its read-only APIs on localhost."""
 
 import argparse
+from collections import defaultdict
 import gzip
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import shutil
 from sqlite3 import Error as SQLiteError
+import threading
+import time
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
@@ -67,10 +70,50 @@ def load_local_dotenv():
 
 load_local_dotenv()
 
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS = defaultdict(list)
+
+
+def _allow_anadu_request(client_ip, *, is_public):
+    """Per-IP sliding-window rate limit for public hosted deployments (prevents bots burning remote GPU credits)."""
+    if not is_public:
+        return True
+    limit = max(1, int(os.environ.get("CASEBOOK_ANADU_RPM") or 8))
+    now = time.monotonic()
+    with _RATE_LOCK:
+        bucket = [t for t in _RATE_BUCKETS[client_ip] if now - t < 60.0]
+        if len(bucket) >= limit:
+            _RATE_BUCKETS[client_ip] = bucket
+            return False
+        bucket.append(now)
+        _RATE_BUCKETS[client_ip] = bucket
+        return True
+
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
+
+    def _is_public_bind(self):
+        return self.server.server_address[0] not in ("127.0.0.1", "localhost", "::1")
+
+    def _host_allowed(self):
+        host = (self.headers.get("Host") or "").strip()
+        if not host:
+            return False
+        if not self._is_public_bind():
+            port = self.server.server_port
+            return host in {f"127.0.0.1:{port}", f"localhost:{port}"}
+        allowed = (os.environ.get("CASEBOOK_ALLOWED_HOSTS") or "").strip()
+        if allowed:
+            hostname = host.split(":", 1)[0].lower()
+            allowed_set = {h.strip().lower() for h in allowed.split(",") if h.strip()}
+            return host.lower() in allowed_set or hostname in allowed_set
+        return True
+
+    def _client_ip(self):
+        fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return fwd or (self.client_address[0] if self.client_address else "unknown")
 
     def json_response(self, data, status=200):
         body = json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode()
@@ -83,10 +126,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        port = self.server.server_port
-        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
-            return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
         path = urlsplit(self.path)
+        if path.path == "/healthz":
+            return self.json_response({"ok": True})
+        if not self._host_allowed():
+            return self.json_response({"error": "Open Casebook through its configured host URL."}, 400)
         if not path.path.startswith("/api/"):
             return super().do_GET()
         try:
@@ -251,10 +295,13 @@ class Handler(SimpleHTTPRequestHandler):
         return body
 
     def do_POST(self):
-        port = self.server.server_port
-        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
-            return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
+        if not self._host_allowed():
+            return self.json_response({"error": "Open Casebook through its configured host URL."}, 400)
         path = urlsplit(self.path)
+        if path.path in ("/api/anadu-stream", "/api/anadu-chat") and not _allow_anadu_request(
+            self._client_ip(), is_public=self._is_public_bind()
+        ):
+            return self.json_response({"error": "Rate limit reached for Anadu requests. Wait a minute and try again."}, 429)
         try:
             body = self._read_json_body()
             if path.path == "/api/anadu-stream":
@@ -373,9 +420,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.json_response(data)
 
     def do_DELETE(self):
-        port = self.server.server_port
-        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
-            return self.json_response({"error": "Open Casebook through its localhost URL."}, 400)
+        if not self._host_allowed():
+            return self.json_response({"error": "Open Casebook through its configured host URL."}, 400)
         path = urlsplit(self.path)
         query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=4).items()}
         try:
@@ -400,9 +446,10 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--host", default=os.environ.get("CASEBOOK_BIND_HOST") or "127.0.0.1")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8787))
     args = parser.parse_args()
     warm_network_pulse_async()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        print(f"Casebook listening on http://127.0.0.1:{server.server_port}", flush=True)
+    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
+        print(f"Casebook listening on http://{args.host}:{server.server_port}", flush=True)
         server.serve_forever()
