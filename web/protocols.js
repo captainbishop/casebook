@@ -819,23 +819,48 @@
   let activeRunController = null;
   let activeCaseSeed = null;
 
-  function makeCasebookLogoAnim() {
-    const wrap = element("span", undefined, "cb-think-logo");
-    wrap.setAttribute("aria-hidden", "true");
-    wrap.innerHTML = `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path class="cb-bar cb-bar-1" d="M5 10.5l22-4.8v4L5 14.5z" fill="currentColor" style="color:var(--accent)"/>
-      <path class="cb-bar cb-bar-2" d="M5 17.2l17-3.7v4L5 21.2z" fill="currentColor" style="color:var(--accent)"/>
-      <path class="cb-bar cb-bar-3" d="M5 23.8l12-2.6v4L5 27.8z" fill="currentColor" style="color:var(--accent)"/>
-    </svg>`;
-    return wrap;
+  function makeAnaduAnimStage() {
+    const stage = element("div", undefined, "anadu-anim-stage");
+    stage.setAttribute("aria-hidden", "true");
+    const pulse = element("span", undefined, "anadu-anim-pulse");
+    const orbit = element("span", undefined, "anadu-anim-orbit");
+    const corners = element("span", undefined, "anadu-anim-corners");
+    const img = document.createElement("img");
+    img.src = "anadu-avatar.png";
+    img.alt = "Anadu";
+    img.className = "anadu-anim-avatar";
+    const scan = element("span", undefined, "anadu-anim-scan");
+    stage.append(pulse, orbit, corners, img, scan);
+    return stage;
+  }
+
+  function phaseForTool(tool) {
+    const t = String(tool || "").toLowerCase();
+    if (t === "lean4") return { phase: "verifying", pill: "Proving · Lean 4" };
+    if (["auto_trace", "graph", "multichain", "bridge", "bridge_agg", "history", "archive", "feed"].includes(t)) {
+      return { phase: "tracking", pill: "Tracking" };
+    }
+    if (["trace", "program", "source", "account", "cluster", "scorecard", "launch", "pnl", "impersonator", "portfolio"].includes(t)) {
+      return { phase: "unbundling", pill: "Unbundling" };
+    }
+    if (["identity", "net_intel", "web_archive", "osint", "attribution", "sql"].includes(t)) {
+      return { phase: "tracking", pill: "Scanning" };
+    }
+    return { phase: "thinking", pill: "Thinking" };
   }
 
   function makeThinkingCard(onStop) {
     const card = element("article", undefined, "thinking-card");
+    card.dataset.phase = "thinking";
     const head = element("div", undefined, "thinking-head");
     const status = element("div", undefined, "thinking-status");
-    const labelSpan = element("span", "Connecting to Anadu…");
-    status.append(makeCasebookLogoAnim(), labelSpan);
+    const copyWrap = element("div", undefined, "thinking-status-copy");
+    const phaseRow = element("div", undefined, "thinking-phase-row");
+    const phasePill = element("span", "Thinking", "thinking-phase-pill");
+    phaseRow.append(phasePill);
+    const labelSpan = element("span", "Connecting to Anadu…", "thinking-label-text");
+    copyWrap.append(phaseRow, labelSpan);
+    status.append(makeAnaduAnimStage(), copyWrap);
 
     const meta = element("div", undefined, "thinking-meta");
     const timerSpan = element("span", "0.0s", "thinking-timer");
@@ -871,6 +896,10 @@
       thoughtStepBadge,
       stepLog,
       liveAnswer,
+      setPhase: (phase, pillText) => {
+        card.dataset.phase = phase || "thinking";
+        if (pillText) phasePill.textContent = pillText;
+      },
       stopTimer: () => clearInterval(timerId),
     };
   }
@@ -965,20 +994,25 @@
           let ev;
           try { ev = JSON.parse(line.slice(6)); } catch { continue; }
           if (ev.type === "thinking") {
+            tc.setPhase("thinking", "Thinking");
             tc.labelSpan.textContent = ev.message || "Thinking…";
             if (!hasThoughtText && ev.message) tc.thoughtBox.textContent = ev.message;
           } else if (ev.type === "thought") {
-            tc.labelSpan.textContent = "Thinking…";
+            tc.setPhase("thinking", "Thinking");
+            tc.labelSpan.textContent = "Reasoning over evidence…";
             appendThought(ev.step, ev.delta);
           } else if (ev.type === "answer_delta") {
-            tc.labelSpan.textContent = "Writing response…";
+            tc.setPhase("writing", "Writing");
+            tc.labelSpan.textContent = "Writing forensic brief…";
             tc.thoughtStepBadge.textContent = "Done";
             tc.liveAnswer.hidden = false;
             tc.liveAnswer.textContent += ev.delta || "";
             if (logEl) logEl.scrollTop = logEl.scrollHeight;
           } else if (ev.type === "tool_start") {
+            const p = phaseForTool(ev.tool);
+            tc.setPhase(p.phase, p.pill);
             tc.labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
-            tc.thoughtStepBadge.textContent = "Live tool";
+            tc.thoughtStepBadge.textContent = p.pill;
             tc.liveAnswer.textContent = "";
             tc.liveAnswer.hidden = true;
             addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
@@ -988,6 +1022,7 @@
               window.CasebookGraph?.loadCaseObject(ev.assembled_case);
             }
           } else if (ev.type === "proof") {
+            tc.setPhase("verifying", "Lean 4 Verified");
             addStepRow(`✓ Lean 4 (${ev.proof?.kind || "check"}): ${ev.proof?.status}`, "proof");
           } else if (ev.type === "tool_error") {
             addStepRow(`✗ ${ev.tool}: ${ev.error}`);
