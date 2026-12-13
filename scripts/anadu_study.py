@@ -163,8 +163,8 @@ def read_tool(request, profiles, traces):
                 "poisoning_alerts": (res.get("poisoning_alerts") or [])[:6],
                 "tokens": (res.get("tokens") or [])[:5],
                 "transactions": [
-                    {k: tx.get(k) for k in ("hash", "block", "from", "to", "value_native", "status", "poisoning_flag") if tx.get(k) is not None}
-                    for tx in (res.get("transactions") or [])[:6]
+                    {k: tx.get(k) for k in ("hash", "block", "from", "to", "to_name", "method", "value_native", "amount", "token", "status", "poisoning_flag") if tx.get(k) is not None}
+                    for tx in (res.get("transactions") or [])[:8]
                 ],
                 "explorer_note": res.get("explorer_note"),
             }
