@@ -27,13 +27,13 @@
 
 # Casebook
 
-When an exploit or wallet drain hits Solana, investigators jump across block explorers, Anchor IDLs, bridge dashboards, EVM logs, and spreadsheets just to reconstruct what moved and where it landed. Along the way, vanity address-poisoning dust, spoofed ERC-20 contracts, pre-upgrade interface mismatches, and manual rounding errors slow down every trace.
+Solana sees relentless daily volume across token launches, DEXs, and DeFi protocols, yet the ecosystem has almost no dedicated onchain investigators. High-profile independent sleuths in crypto have openly declined to take on Solana cases, leaving traders in the trenches and smaller protocol teams with nowhere to turn when a wallet gets drained, a launch is bundled by insiders, or a pool is exploited.
 
-Casebook brings autonomous cross-chain forensics into one local terminal. Its investigator agent, **Anadu**, combines a fine-tuned Qwen4-35B-A3B adapter with 20 live read-only tools covering Solana CPI trees, EVM token drains, five bridge protocols, multi-hop fund graphs, clustering, cost-basis PnL, local SQL, and off-chain identity checks. Every observation hashes into a local SHA-256 evidence locker and renders directly onto a navigable flow canvas.
+Casebook exists to put forensic capability into every trader's hands. Its autonomous agent, **Anadu**, pairs a fine-tuned Qwen4-35B-A3B model with 20 live read-only tools across Solana CPI trees, EVM token drains, five cross-chain bridges, multi-hop flow graphs, clustering, cost-basis PnL, local SQL, and off-chain identity checks. You do not need to decode Anchor discriminators by hand or spot spoofed ERC-20 poisoning contracts yourself to follow stolen funds or check a wallet before trading.
 
-Arithmetic and slot ordering never rely on model estimation. **Lean 4** (`proofs/Casebook.lean`) checks native lamport conservation, multi-transaction exploit sums, cost-basis cent totals, and funding slot chronology against finalized receipts before Anadu delivers its brief or writes a numbered forensic report. [Formal math checks in Lean 4](#formal-math-checks-in-lean-4)
+Every calculation and timeline check runs through **Lean 4** (`proofs/Casebook.lean`), verifying native lamport conservation, multi-transaction exploit sums, cost-basis totals, and funding slot order directly against finalized receipts. Every run builds a SHA-256 evidence locker, a navigable flow graph, and a numbered report structured for protocol war rooms and white-hat recovery claims. [Formal math checks in Lean 4](#formal-math-checks-in-lean-4)
 
-**Casebook runs locally against live Solana, Ethereum, Arbitrum, Base, Bitcoin, and Tron mainnets.** It works out of the box with zero API keys via public RPCs and explorers, and automatically loads dedicated RPCs, Etherscan V2, CoinGecko Pro or Demo, and remote Anadu inference from a gitignored `.env` file when provided.
+Bringing real investigative tools to everyday users opens up a healthier meta for Solana: turning routine due diligence and post-incident tracing into verifiable work that protocols and communities can reward through recovery bounties and contributor payouts, making trenching on Solana safer over time. Casebook reads live Solana, Ethereum, Arbitrum, Base, Bitcoin, and Tron mainnets directly from your machine. [Product design](docs/product.md#community-incentives-and-bounty-proofs)
 
 ## Try locally
 

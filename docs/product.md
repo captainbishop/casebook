@@ -46,3 +46,13 @@ Saved cases store graph geometry, SHA-256-hashed observations, Lean 4 verdicts, 
 | Formal check | Lean 4 theorem name, exact integer inputs, verdict (`verified`, `reconciled`, `contradicted`, or `unresolved`). |
 | Market observation | Provider (`CoinGecko Pro`, `CoinGecko Demo`, `CoinGecko Public`, `GeckoTerminal`, or `DexScreener`), retrieval time, source URL, quote currency. |
 | Case artifact | SHA-256 digest, source URL or tool request, observation timestamp, and distinction between confirmed receipt and lead. |
+
+## Community incentives and bounty proofs
+
+Solana has far more active wallets and launches than full-time onchain sleuths, and several well-known independent investigators have declined to cover Solana incidents. Lowering the technical barrier with Anadu lets regular traders, researchers, and protocol contributors investigate rugs, snipes, and drains themselves.
+
+To sustain that behavior beyond volunteer effort, Casebook packages every investigation as a verifiable proof bundle (SHA-256 receipt locker, Lean 4 accounting verdicts, flow canvas, and numbered report). That format maps directly onto three incentive paths planned on top of the local terminal:
+
+1. **Protocol recovery bounties:** Exploited teams publish bounty terms (such as a percentage of recovered funds) and verify contributor submissions against SHA-256 receipts and Lean 4 loss scorecards instead of unverified social threads.
+2. **Pre-trade warning pools:** Community analysts who flag fresh drainer contracts, active SPL delegate traps, or bundled cabal launches with reproducible evidence build verifiable investigator reputation and earn pooled tip splits.
+3. **Verifiable case publishing:** Shared reports keep confirmed receipts separated from leads so contributors are credited for accurate traces while reducing false accusations.
