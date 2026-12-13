@@ -306,6 +306,139 @@ def flag_evm_poisoning(target_address, tx_rows):
     return flagged
 
 
+def fetch_evm_erc20_transfers(address, chain="ethereum", *, limit=20, rpc_fn=None, fetch_fn=None):
+    """Fetch decoded ERC-20 transfers for an EVM address via Etherscan V2 or direct RPC eth_getLogs."""
+    if chain not in EVM_CHAINS or not EVM_ADDR_RE.fullmatch(address):
+        return []
+    cfg = EVM_CHAINS[chain]
+    es_key = (os.environ.get("ETHERSCAN_API_KEY") or "").strip()
+    if es_key:
+        try:
+            qs = urlencode({
+                "chainid": cfg["chain_id"], "module": "account", "action": "tokentx",
+                "address": address, "page": 1, "offset": limit, "sort": "desc", "apikey": es_key,
+            })
+            resp = (fetch_fn or _get_json)(f"https://api.etherscan.io/v2/api?{qs}")
+            items = resp.get("result") if isinstance(resp.get("result"), list) else []
+            out = []
+            for it in items[:limit]:
+                dec = int(it.get("tokenDecimal") or 0) if str(it.get("tokenDecimal") or "").isdigit() else 18
+                raw_s = str(it.get("value") or "0")
+                human = round(int(raw_s) / (10 ** dec), min(dec, 8)) if raw_s.isdigit() and dec <= 18 else 0.0
+                out.append({
+                    "hash": it.get("hash"),
+                    "block": int(it.get("blockNumber") or 0),
+                    "timestamp": datetime.fromtimestamp(int(it.get("timeStamp") or 0), tz=timezone.utc).isoformat() if it.get("timeStamp") else None,
+                    "from": it.get("from"),
+                    "to": it.get("to"),
+                    "token": it.get("tokenSymbol") or "ERC20",
+                    "token_name": it.get("tokenName"),
+                    "token_address": it.get("contractAddress"),
+                    "decimals": dec,
+                    "amount_atomic": raw_s,
+                    "amount": human,
+                    "source": cfg["explorer_tx"] + str(it.get("hash") or ""),
+                })
+            if out:
+                return out
+        except Exception:
+            pass
+
+    # 2. Blockscout v2 /token-transfers (keyless, fast 4.5s timeout, flags Unicode homoglyph spoof tokens!)
+    try:
+        bs_url = f"{cfg['blockscout']}/addresses/{address}/token-transfers"
+        bs_resp = fetch_fn(bs_url) if fetch_fn else _get_json(bs_url, timeout=4.5)
+        items = bs_resp.get("items") if isinstance(bs_resp, dict) else []
+        out = []
+        for it in (items or [])[:limit]:
+            tk = it.get("token") or {}
+            tot = it.get("total") or {}
+            sym = str(tk.get("symbol") or "ERC20")
+            tok_addr = tk.get("address_hash") or tk.get("address") or ""
+            dec = int(tot.get("decimals") or tk.get("decimals") or 0) if str(tot.get("decimals") or tk.get("decimals") or "").isdigit() else 18
+            raw_s = str(tot.get("value") or "0")
+            human = round(int(raw_s) / (10 ** dec), min(dec, 8)) if raw_s.isdigit() and dec <= 18 else 0.0
+            # Detect Unicode homoglyph spoofed tokens (e.g. "ẆBTC" mimicking "WBTC")!
+            spoofed_token = not sym.isascii()
+            frm = (it.get("from") or {}).get("hash")
+            dst = (it.get("to") or {}).get("hash")
+            txh = it.get("transaction_hash") or ""
+            out.append({
+                "hash": txh,
+                "block": it.get("block_number"),
+                "timestamp": it.get("timestamp"),
+                "from": frm,
+                "to": dst,
+                "token": sym,
+                "token_name": tk.get("name"),
+                "token_address": tok_addr,
+                "decimals": dec,
+                "amount_atomic": raw_s,
+                "amount": human,
+                "spoofed_token": spoofed_token,
+                "source": cfg["explorer_tx"] + txh,
+            })
+        if out:
+            return out
+    except Exception:
+        pass
+
+    if rpc_fn is not None:
+        return []
+    try:
+        head_hex = _evm_rpc(chain, "eth_blockNumber", [])
+        head_block = int(head_hex, 16)
+        from_blk = hex(max(0, head_block - 25000))
+        padded = "0x" + address.lower().removeprefix("0x").rjust(64, "0")
+        raw_logs = []
+        for topics in ([TOPIC_TRANSFER, padded, None], [TOPIC_TRANSFER, None, padded]):
+            try:
+                logs = _evm_rpc(chain, "eth_getLogs", [{"fromBlock": from_blk, "toBlock": "latest", "topics": topics}])
+                if isinstance(logs, list):
+                    raw_logs.extend(logs[-limit:])
+            except Exception:
+                continue
+        raw_logs.sort(key=lambda g: int(g.get("blockNumber") or "0x0", 16), reverse=True)
+        seen = set()
+        out = []
+        for lg in raw_logs:
+            topics = lg.get("topics") or []
+            if len(topics) < 3:
+                continue
+            key = (lg.get("transactionHash"), lg.get("logIndex"))
+            if key in seen:
+                continue
+            seen.add(key)
+            src = "0x" + str(topics[1])[-40:]
+            dst = "0x" + str(topics[2])[-40:]
+            tok_addr = lg.get("address") or ""
+            meta = _evm_token_meta(chain, tok_addr)
+            data_hex = lg.get("data") or "0x"
+            raw_amt = int(data_hex, 16) if data_hex and data_hex != "0x" else 0
+            dec = int(meta.get("decimals") or 0)
+            human = round(raw_amt / (10 ** dec), min(dec, 8)) if dec <= 18 else raw_amt
+            txh = lg.get("transactionHash") or ""
+            out.append({
+                "hash": txh,
+                "block": int(lg.get("blockNumber") or "0x0", 16),
+                "timestamp": None,
+                "from": src,
+                "to": dst,
+                "token": meta["symbol"],
+                "token_name": meta.get("name"),
+                "token_address": tok_addr,
+                "decimals": dec,
+                "amount_atomic": str(raw_amt),
+                "amount": human,
+                "source": cfg["explorer_tx"] + txh,
+            })
+            if len(out) >= limit:
+                break
+        return out
+    except Exception:
+        return []
+
+
 def inspect_evm_address(address, chain="ethereum", *, rpc_fn=None, fetch_fn=None, limit=15):
     if chain not in EVM_CHAINS:
         raise ValueError(f"Unsupported EVM chain: {chain}")
@@ -374,50 +507,23 @@ def inspect_evm_address(address, chain="ethereum", *, rpc_fn=None, fetch_fn=None
             except Exception as es_err:
                 explorer_note = f"{explorer_note} Etherscan fallback: {es_err}"
 
-    # Direct RPC eth_getLogs recent ERC-20 transfer fallback when Blockscout & Etherscan are unavailable
-    if not txs and rpc_fn is None:
-        try:
-            head_block = int(block_hex, 16)
-            from_blk = hex(max(0, head_block - 15000))
-            padded = "0x" + address.lower().removeprefix("0x").rjust(64, "0")
-            seen_logs = []
-            for topic_filter in ([TOPIC_TRANSFER, padded, None], [TOPIC_TRANSFER, None, padded]):
-                try:
-                    logs = _evm_rpc(chain, "eth_getLogs", [{"fromBlock": from_blk, "toBlock": "latest", "topics": topic_filter}])
-                    if isinstance(logs, list):
-                        seen_logs.extend(logs[-limit:])
-                except Exception:
-                    continue
-            seen_logs.sort(key=lambda g: int(g.get("blockNumber") or "0x0", 16), reverse=True)
-            for lg in seen_logs[:limit]:
-                topics = lg.get("topics") or []
-                if len(topics) < 3:
-                    continue
-                src = "0x" + str(topics[1])[-40:]
-                dst = "0x" + str(topics[2])[-40:]
-                tok_addr = lg.get("address") or ""
-                meta = _evm_token_meta(chain, tok_addr)
-                raw_amt = int(lg.get("data") or "0x0", 16) if (lg.get("data") and lg.get("data") != "0x") else 0
-                dec = int(meta.get("decimals") or 0)
-                human = round(raw_amt / (10 ** dec), min(dec, 8)) if dec <= 18 else raw_amt
-                txh = lg.get("transactionHash") or ""
-                blk = int(lg.get("blockNumber") or "0x0", 16)
-                txs.append({
-                    "hash": txh, "block": blk, "timestamp": None, "status": "ok",
-                    "method": f"ERC20 Transfer ({meta['symbol']})",
-                    "from": src, "to": dst, "to_name": meta.get("name"),
-                    "value_wei": "0", "value_native": None,
-                    "amount": human, "token": meta["symbol"], "token_address": tok_addr,
-                    "source": cfg["explorer_tx"] + txh,
-                })
-            if txs:
-                explorer_note = f"Showing {len(txs)} recent ERC-20 transfer(s) decoded directly via RPC eth_getLogs (last 15,000 blocks). Add ETHERSCAN_API_KEY in .env for full historical native txlists."
-        except Exception:
-            pass
+    # Always decode recent ERC-20 transfers via Etherscan tokentx or direct RPC eth_getLogs so token drains are NEVER invisible!
+    erc20_transfers = fetch_evm_erc20_transfers(address, chain, limit=limit, rpc_fn=rpc_fn, fetch_fn=fetch_fn)
+    if not txs and erc20_transfers:
+        for tr in erc20_transfers:
+            txs.append({
+                "hash": tr["hash"], "block": tr["block"], "timestamp": tr.get("timestamp"),
+                "status": "ok", "method": f"ERC20 Transfer ({tr['token']})",
+                "from": tr["from"], "to": tr["to"], "to_name": tr.get("token_name"),
+                "value_wei": "0", "value_native": None,
+                "amount": tr["amount"], "token": tr["token"], "token_address": tr.get("token_address"),
+                "source": tr["source"],
+            })
+        explorer_note = f"Decoded {len(erc20_transfers)} ERC-20 transfer(s) directly via RPC / explorer feeds."
 
     if bs_ok:
         try:
-            tok_resp = fetch(f"{cfg['blockscout']}/addresses/{address}/token-balances") if fetch_fn else _get_json(f"{cfg['blockscout']}/addresses/{address}/token-balances", timeout=5)
+            tok_resp = fetch(f"{cfg['blockscout']}/addresses/{address}/token-balances") if fetch_fn else _get_json(f"{cfg['blockscout']}/addresses/{address}/token-balances", timeout=3.5)
             if isinstance(tok_resp, list):
                 for tb in tok_resp[:20]:
                     tk = tb.get("token") or {}
@@ -441,7 +547,8 @@ def inspect_evm_address(address, chain="ethereum", *, rpc_fn=None, fetch_fn=None
         "symbol": cfg["symbol"], "finalized_block": int(block_hex, 16),
         "balance_atomic": str(bal_wei), "balance_native": round(bal_wei / 1e18, 8),
         "nonce": int(nonce_hex, 16), "is_contract": is_contract, "contract_name": contract_name,
-        "tokens": tokens, "transactions": txs, "poisoning_alerts": poisoning_alerts,
+        "tokens": tokens, "transactions": txs, "erc20_transfers": erc20_transfers,
+        "poisoning_alerts": poisoning_alerts,
         "explorer_note": explorer_note,
         "sources": {
             "explorer": cfg["explorer_addr"] + address,

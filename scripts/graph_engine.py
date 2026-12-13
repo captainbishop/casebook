@@ -95,28 +95,54 @@ def expand_node_graph(address, *, chain="solana", direction="both", min_amount=0
 
     if EVM_ADDR_RE.fullmatch(addr) or chain in ("ethereum", "arbitrum", "base"):
         evm_chain = chain if chain in ("ethereum", "arbitrum", "base") else "ethereum"
-        data = (evm_fn or inspect_evm_address)(addr, evm_chain, limit=limit)
-        nodes_map[addr] = {
-            "id": addr, "label": data.get("contract_name") or (addr[:8] + "…" + addr[-4:]),
+        addr_norm = addr.lower()
+        data = (evm_fn or inspect_evm_address)(addr_norm, evm_chain, limit=limit)
+        nodes_map[addr_norm] = {
+            "id": addr_norm, "label": data.get("contract_name") or (addr_norm[:8] + "…" + addr_norm[-4:]),
             "chain": evm_chain, "category": "protocol" if data.get("is_contract") else "wallet",
             "x": 360, "y": 220, "note": f"{data['balance_native']} {data['symbol']} · nonce {data['nonce']}",
         }
         in_idx, out_idx = 0, 0
+        # Combine native ETH transactions AND decoded ERC-20 token transfers so token drains trace across hops!
+        combined_flows = []
         for tx in data.get("transactions") or []:
-            amt = float(tx.get("value_native") or 0.0)
+            v_nat = float(tx.get("value_native") or 0.0)
+            if v_nat > 0:
+                combined_flows.append({
+                    "from": tx.get("from"), "to": tx.get("to"), "amount": v_nat,
+                    "asset": data["symbol"], "hash": tx.get("hash"), "block": tx.get("block"),
+                    "to_name": tx.get("to_name"), "poisoning_flag": tx.get("poisoning_flag"),
+                })
+        for tr in data.get("erc20_transfers") or []:
+            t_amt = float(tr.get("amount") or 0.0)
+            if t_amt > 0:
+                is_spoof = bool(tr.get("spoofed_token"))
+                combined_flows.append({
+                    "from": tr.get("from"), "to": tr.get("to"), "amount": t_amt,
+                    "asset": tr.get("token") or "ERC20", "hash": tr.get("hash"), "block": tr.get("block"),
+                    "to_name": tr.get("token_name"),
+                    "poisoning_flag": {"reason": "lookalike_vanity_dust"} if is_spoof else None,
+                })
+
+        for flow in combined_flows:
+            amt = float(flow.get("amount") or 0.0)
             if amt < threshold:
                 continue
-            frm, to = tx.get("from"), tx.get("to")
-            if not (frm and to):
+            flow_asset = flow.get("asset") or data["symbol"]
+            if asset and flow_asset.lower() != str(asset).lower():
                 continue
-            is_in = to.lower() == addr.lower()
-            is_out = frm.lower() == addr.lower()
+            frm = (flow.get("from") or "").lower()
+            to = (flow.get("to") or "").lower()
+            if not (frm and to) or frm == to:
+                continue
+            is_in = to == addr_norm
+            is_out = frm == addr_norm
             if clean_dir == "in" and not is_in:
                 continue
             if clean_dir == "out" and not is_out:
                 continue
             peer = frm if is_in else to
-            poisoned = bool((tx.get("poisoning_flag") or {}).get("reason") == "lookalike_vanity_dust")
+            poisoned = bool((flow.get("poisoning_flag") or {}).get("reason") == "lookalike_vanity_dust")
             if peer not in nodes_map:
                 if is_in:
                     in_idx += 1
@@ -125,23 +151,23 @@ def expand_node_graph(address, *, chain="solana", direction="both", min_amount=0
                     out_idx += 1
                     x, y = 660, 80 + out_idx * 105
                 nodes_map[peer] = {
-                    "id": peer, "label": (tx.get("to_name") if is_out else None) or (peer[:8] + "…" + peer[-4:]),
+                    "id": peer, "label": (flow.get("to_name") if is_out and flow_asset == data["symbol"] else None) or (peer[:8] + "…" + peer[-4:]),
                     "chain": evm_chain, "category": "poisoning" if poisoned else "wallet",
                     "x": x, "y": y, "note": "Flagged address-poisoning lookalike dust" if poisoned else "",
                 }
-            ekey = (frm, to, data["symbol"])
+            ekey = (frm, to, flow_asset)
             if ekey not in edges_map:
                 edges_map[ekey] = {
                     "id": f"e-{sha256(str(ekey).encode()).hexdigest()[:10]}",
-                    "source": frm, "target": to, "asset": data["symbol"], "chain": evm_chain,
-                    "amount": 0.0, "tx_count": 0, "signatures": [], "slot": tx.get("block"),
+                    "source": frm, "target": to, "asset": flow_asset, "chain": evm_chain,
+                    "amount": 0.0, "tx_count": 0, "signatures": [], "slot": flow.get("block"),
                     "label": "", "poisoning": poisoned,
                 }
             e = edges_map[ekey]
             e["amount"] = round(e["amount"] + amt, 6)
             e["tx_count"] += 1
-            if tx.get("hash") and len(e["signatures"]) < 8:
-                e["signatures"].append(tx["hash"])
+            if flow.get("hash") and flow["hash"] not in e["signatures"] and len(e["signatures"]) < 8:
+                e["signatures"].append(flow["hash"])
             e["label"] = f"{e['amount']:,.4f} {e['asset']} ({e['tx_count']} tx)"
     else:
         if not valid_key(addr, 32):

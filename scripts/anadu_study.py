@@ -162,6 +162,10 @@ def read_tool(request, profiles, traces):
                 "contract_name": res.get("contract_name"),
                 "poisoning_alerts": (res.get("poisoning_alerts") or [])[:6],
                 "tokens": (res.get("tokens") or [])[:5],
+                "erc20_transfers": [
+                    {k: tr.get(k) for k in ("hash", "block", "from", "to", "token", "amount") if tr.get(k) is not None}
+                    for tr in (res.get("erc20_transfers") or [])[:10]
+                ],
                 "transactions": [
                     {k: tx.get(k) for k in ("hash", "block", "from", "to", "to_name", "method", "value_native", "amount", "token", "status", "poisoning_flag") if tx.get(k) is not None}
                     for tx in (res.get("transactions") or [])[:8]

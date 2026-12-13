@@ -58,9 +58,19 @@
         const askBtn = element("button", "Ask Anadu", "btn primary xs");
         askBtn.type = "button";
         askBtn.addEventListener("click", () => {
-          window.Casebook.askAnadu(`Investigate this ${data.chain} transaction, trace all drained/moved tokens, check sender and recipient histories, and map the flow: ${data.hash}`);
+          window.Casebook.askAnadu(`Investigate this ${data.chain} transaction, trace all drained/moved tokens across downstream hops, check sender and recipient histories, and map the flow: ${data.hash}`);
         });
         links.append(askBtn);
+        const firstRecipient = (data.token_transfers?.[0]?.to) || data.to;
+        if (firstRecipient && data.chain !== "bitcoin" && data.chain !== "tron") {
+          const traceBtn = element("button", "Trace Drain Path on Graph", "btn secondary xs");
+          traceBtn.type = "button";
+          traceBtn.addEventListener("click", () => {
+            window.Casebook.openGraph();
+            window.CasebookGraph?.smartExpand(firstRecipient, data.chain, "both", 0.01);
+          });
+          links.append(traceBtn);
+        }
       }
       head.append(left, links);
       out.append(head);
