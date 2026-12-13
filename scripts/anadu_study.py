@@ -582,10 +582,34 @@ def converse(question, generate, *, seed=None, history=None, reader=None, verifi
             return {"status": "answered", "answer": ans_text, "evidence": refs,
                     "observations": observations, "thoughts": thoughts}
 
-        # 4. Model replied naturally in plain language — return its genuine intelligence directly!
+        # 4. Model replied naturally in plain language — guard against truncated/malformed tool JSON!
         if cleaned_raw:
+            stripped = cleaned_raw.lstrip()
+            if stripped.startswith('{"tool"') or stripped.startswith('{"verify"') or stripped.startswith('{ "tool"'):
+                messages.append({"role": "user", "content": (
+                    f"Stop calling tools. Write your complete, clear forensic report in plain English now "
+                    f"using the evidence already collected ({sorted(cached.values())})."
+                )})
+                continue
             return {"status": "answered", "answer": cleaned_raw, "evidence": sorted(cached.values()),
                     "observations": observations, "thoughts": thoughts}
+
+    # Final synthesis pass if read budget expired after collecting live evidence
+    if cached:
+        emit({"type": "thinking", "step": max_reads + 1, "message": "Writing final forensic brief from collected evidence…"})
+        synth_msgs = messages + [{"role": "user", "content": (
+            f"All tool reads are complete ({sorted(cached.values())}). Write a concise, thorough forensic brief "
+            "in clear plain English summarizing every confirmed transfer, address, amount, spoof/poisoning trap filtered, "
+            "and next investigative leads. Cite [E1], [E2], etc. Do NOT output JSON."
+        )}]
+        try:
+            final_raw = generate(synth_msgs)
+            final_clean = final_raw.rsplit("</think>", 1)[-1].strip()
+            if final_clean and not final_clean.lstrip().startswith('{"tool"'):
+                return {"status": "answered", "answer": final_clean, "evidence": sorted(cached.values()),
+                        "observations": observations, "thoughts": thoughts}
+        except Exception:
+            pass
 
     return {"status": "read_limit", "answer": None, "evidence": sorted(cached.values()),
             "observations": observations, "thoughts": thoughts}

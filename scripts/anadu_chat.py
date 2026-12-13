@@ -671,7 +671,7 @@ def investigate(question, seed=None, *, history=None, reader=None, verifier=None
             gen = remote_stream_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
             result = converse(
                 q, gen, seed=resolved_seed or None, history=history, reader=reader, verifier=verifier,
-                max_reads=16 if deep else 8, max_proofs=4 if deep else 3, deep=bool(deep),
+                max_reads=10 if deep else 6, max_proofs=3 if deep else 2, deep=bool(deep),
                 on_event=_wrapped_event,
             )
             proofs = [row["proof"] for row in result["observations"] if "proof" in row]
