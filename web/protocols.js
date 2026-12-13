@@ -710,7 +710,16 @@
     for (const msg of chatHistory) {
       const box = element("article", undefined, "chat-msg " + msg.role);
       const head = element("div", undefined, "chat-msg-head");
-      head.append(element("strong", msg.role === "user" ? "Investigator" : "Anadu", "small"));
+      const author = element("div", undefined, "chat-author");
+      if (msg.role === "assistant") {
+        const av = document.createElement("img");
+        av.src = "anadu-avatar.svg";
+        av.alt = "Anadu";
+        av.className = "anadu-msg-avatar";
+        author.append(av);
+      }
+      author.append(element("strong", msg.role === "user" ? "Investigator" : "Anadu", "small"));
+      head.append(author);
       const right = element("div", undefined, "head-actions");
       if (msg.role === "assistant") {
         right.append(badge(msg.mode === "remote_model" ? "Anadu" : "Anadu · Direct", msg.mode === "remote_model" ? "ok" : "info"));
