@@ -106,7 +106,9 @@ def _solana_pulse():
 
 def _ethereum_pulse():
     last_err = None
-    for endpoint in EVM_RPCS:
+    custom_eth = (os.environ.get("CASEBOOK_ETHEREUM_RPC") or "").strip()
+    endpoints = ([custom_eth] if custom_eth else []) + list(EVM_RPCS)
+    for endpoint in endpoints:
         try:
             res = _http_json(
                 endpoint,
