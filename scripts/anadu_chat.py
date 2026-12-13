@@ -429,15 +429,34 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
             em, mc = do_read({"tool": "multichain", "key": seed[mc_key], "chain": mc_chain})
             if mc:
                 if mc.get("kind") == "tx":
+                    tts = mc.get("token_transfers") or []
+                    usd_str = f" (~${mc['usd_estimate_total']:,.2f})" if mc.get("usd_estimate_total") else ""
                     lines.append(
-                        f"{mc['chain'].upper()} tx {mc['hash'][:14]}… (block {mc.get('block')}, status {mc.get('status')}): "
-                        f"{mc.get('from')} → {mc.get('to')}, value {mc.get('value_native')} [{em}]."
+                        f"{mc['chain'].upper()} tx {mc['hash']} (block {mc.get('block')}, {mc.get('timestamp') or 'UTC'}, "
+                        f"status {mc.get('status')}, method {mc.get('method') or 'call'}): "
+                        f"caller {mc.get('from')} -> target {mc.get('to')}, native value {mc.get('value_native')} ETH"
+                        + (f", gas fee {mc.get('fee_eth')} ETH" if mc.get("fee_eth") is not None else "")
+                        + f" [{em}]."
                     )
+                    for tr in tts[:6]:
+                        t_usd = f" (~${tr['usd_estimate']:,.2f})" if tr.get("usd_estimate") else ""
+                        lines.append(
+                            f"  • Decoded {tr.get('kind', 'erc20').upper()} transfer: {tr.get('amount')} {tr.get('token')}{t_usd} "
+                            f"from {tr.get('from')} -> {tr.get('to')} (contract {tr.get('token_address')}) [{em}]."
+                        )
+                    for ap in (mc.get("approvals") or [])[:4]:
+                        lines.append(
+                            f"  • Decoded approval ({ap.get('kind')}): owner {ap.get('owner')} -> spender {ap.get('spender')} "
+                            f"on {ap.get('token')} (unlimited={ap.get('unlimited') or ap.get('approved')}) [{em}]."
+                        )
+                    for fl in (mc.get("forensic_flags") or [])[:4]:
+                        lines.append(f"  • Forensic flag: {fl}{usd_str} [{em}].")
                 else:
                     poison_cnt = len(mc.get("poisoning_alerts") or [])
+                    erc20_cnt = len(mc.get("erc20_transfers") or [])
                     lines.append(
                         f"{mc['chain'].upper()} address {mc['address']}: balance {mc.get('balance_native')} {mc.get('symbol')} "
-                        f"({len(mc.get('transactions') or [])} recent txs"
+                        f"({len(mc.get('transactions') or [])} recent txs, {erc20_cnt} ERC-20 transfers"
                         + (f", {poison_cnt} address-poisoning lookalike alert(s) flagged" if poison_cnt else "")
                         + f") [{em}]."
                     )
@@ -481,8 +500,10 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
     }
 
 
-def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
-    """Multi-phase autonomous deep fallback (up to 16 reads): funding/outflow auto-trace, bridges, EVM hops & Lean 4."""
+def deep_deterministic_investigate(question, seed, reader=None, verifier=None, on_event=None):
+    """Multi-phase autonomous deep engine (up to 16 reads): funding/outflow auto-trace, bridges, EVM ERC-20 drain hops & Lean 4."""
+    emit = on_event or (lambda _ev: None)
+    emit({"type": "thinking", "step": 1, "message": "Inspecting primary on-chain evidence…"})
     base = deterministic_investigate(question, seed, reader=reader, verifier=verifier)
     read_fn = reader or read_tool
     profiles, traces = {}, {}
@@ -490,16 +511,26 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
     proofs = list(base["proofs"])
     lines = [base["answer"]]
 
+    for obs in observations:
+        if obs.get("evidence") and obs.get("request"):
+            emit({"type": "tool_done", "step": 1, "evidence": obs["evidence"], "request": obs["request"],
+                  "assembled_case": assemble_graph_from_observations(question, seed, observations)})
+
     def do_read(req):
         if sum("request" in r for r in observations) >= 16:
             return None, None
+        emit({"type": "tool_start", "step": 2, "tool": req.get("tool"), "key": str(req.get("key") or ""),
+              "message": f"Running {req.get('tool')} on {str(req.get('key') or '')[:18]}…"})
         try:
             res = read_fn(req, profiles, traces)
         except Exception as err:
             observations.append({"request": req, "error": str(err)})
+            emit({"type": "tool_error", "step": 2, "tool": req.get("tool"), "error": str(err)})
             return None, None
         eid = f"E{sum('evidence' in r for r in observations) + 1}"
         observations.append({"evidence": eid, "request": req, "result": res})
+        emit({"type": "tool_done", "step": 2, "evidence": eid, "request": req,
+              "assembled_case": assemble_graph_from_observations(question, seed, observations)})
         return eid, res
 
     addr = seed.get("address") or seed.get("program")
@@ -538,20 +569,46 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
                 f"{len(imp.get('external_close_authorities') or [])} external close authority(ies) [{e_imp}]."
             )
 
-    evm_addr = seed.get("evm_address")
-    if evm_addr:
-        e_et, et = do_read({"tool": "auto_trace", "key": evm_addr, "chain": "ethereum", "direction": "both", "max_hops": 2, "min_amount": 0.1})
+    # Automatically follow downstream ERC-20 + ETH drain hops from either an EVM address OR an EVM tx's decoded recipient!
+    evm_target = seed.get("evm_address")
+    evm_chain = "ethereum"
+    if not evm_target:
+        for obs in list(observations):
+            res = obs.get("result") if isinstance(obs.get("result"), dict) else {}
+            if res.get("kind") == "tx" and res.get("chain") in ("ethereum", "arbitrum", "base"):
+                evm_chain = res["chain"]
+                tts = res.get("token_transfers") or []
+                if tts and tts[0].get("to"):
+                    evm_target = tts[0]["to"]
+                    break
+                if res.get("to"):
+                    evm_target = res["to"]
+                    break
+
+    if evm_target:
+        e_et, et = do_read({
+            "tool": "auto_trace", "key": evm_target, "chain": evm_chain,
+            "direction": "both", "max_hops": 2, "min_amount": 0.01,
+        })
         if et:
+            noise_cnt = len(et.get("skipped_noise") or [])
             lines.append(
-                f"Deep EVM Auto-Trace: {et.get('node_count', 0)} nodes & {et.get('edge_count', 0)} edges "
-                f"(filtered {len(et.get('skipped_noise') or [])} poisoning dust nodes) [{e_et}]."
+                f"Multi-hop {evm_chain.upper()} Fund-Flow Trace from {evm_target}: "
+                f"{et.get('node_count', 0)} nodes & {et.get('edge_count', 0)} edges"
+                + (f" (filtered {noise_cnt} spoofed/poisoning dust node(s))" if noise_cnt else "")
+                + f" [{e_et}]:"
             )
+            for edge in (et.get("edges") or [])[:8]:
+                lines.append(
+                    f"  • {edge.get('source')} -> {edge.get('target')}: {edge.get('amount')} {edge.get('asset')} "
+                    f"(block {edge.get('slot')}) [{e_et}]"
+                )
 
     cited = [row["evidence"] for row in observations if "evidence" in row]
     assembled = assemble_graph_from_observations(question, seed, observations)
     return {
         "mode": "deep_autonomous_engine",
-        "model": "Casebook Deep Autonomous + Lean 4",
+        "model": "Anadu",
         "deep": True,
         "question": question,
         "seed": seed,
@@ -559,6 +616,7 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None):
         "answer": "\n".join(lines),
         "evidence": cited,
         "observations": observations,
+        "thoughts": [],
         "proofs": proofs,
         "assembled_case": assembled,
     }
@@ -604,33 +662,42 @@ def investigate(question, seed=None, *, history=None, reader=None, verifier=None
             ev.pop("observations", None)
         emit(ev)
 
-    # Always let the real Anadu LLM handle conversation, crypto slang, steering, AND autonomous tool execution!
+    # Always let the real Anadu LLM handle conversation, crypto slang, steering, AND autonomous tool execution;
+    # if the remote GPU endpoint is offline, paused, or times out, seamlessly fall back to Casebook's live engine!
     if api_url:
-        gen = remote_stream_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
-        result = converse(
-            q, gen, seed=resolved_seed or None, history=history, reader=reader, verifier=verifier,
-            max_reads=16 if deep else 8, max_proofs=4 if deep else 3, deep=bool(deep),
-            on_event=_wrapped_event,
-        )
-        proofs = [row["proof"] for row in result["observations"] if "proof" in row]
-        assembled = assemble_graph_from_observations(q, resolved_seed, result["observations"]) if result["observations"] else None
-        return {
-            "mode": "remote_model",
-            "model": model_name,
-            "deep": bool(deep),
-            "question": q,
-            "seed": resolved_seed,
-            "status": result["status"],
-            "answer": result["answer"] or "I hit the step budget before finishing — steer me with which lead you want next.",
-            "evidence": result["evidence"],
-            "observations": result["observations"],
-            "thoughts": result.get("thoughts") or [],
-            "proofs": proofs,
-            "assembled_case": assembled,
-        }
+        try:
+            gen = remote_stream_generator(api_url, os.environ.get("ANADU_API_KEY") or "", model_name)
+            result = converse(
+                q, gen, seed=resolved_seed or None, history=history, reader=reader, verifier=verifier,
+                max_reads=16 if deep else 8, max_proofs=4 if deep else 3, deep=bool(deep),
+                on_event=_wrapped_event,
+            )
+            proofs = [row["proof"] for row in result["observations"] if "proof" in row]
+            assembled = assemble_graph_from_observations(q, resolved_seed, result["observations"]) if result["observations"] else None
+            return {
+                "mode": "remote_model",
+                "model": model_name,
+                "deep": bool(deep),
+                "question": q,
+                "seed": resolved_seed,
+                "status": result["status"],
+                "answer": result["answer"] or "I hit the step budget before finishing — steer me with which lead you want next.",
+                "evidence": result["evidence"],
+                "observations": result["observations"],
+                "thoughts": result.get("thoughts") or [],
+                "proofs": proofs,
+                "assembled_case": assembled,
+            }
+        except Exception as remote_err:
+            if not resolved_seed:
+                raise RuntimeError(
+                    f"Remote Anadu inference endpoint is currently unavailable ({remote_err}). "
+                    "Check ANADU_API_URL / GPU billing, or paste a Solana/EVM address, tx hash, .sol, or .eth name to run live direct forensics."
+                ) from None
+            emit({"type": "thinking", "step": 1, "message": "Remote model paused — executing live direct on-chain trace & Lean 4 checks…"})
 
-    # Offline fallback only when no remote model endpoint is configured
-    emit({"type": "thinking", "step": 1, "message": "Running live on-chain reads and Lean 4 checks…"})
+    # Direct live on-chain evidence & Lean 4 fallback (runs keyless in seconds!)
     if deep:
-        return deep_deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)
+        return deep_deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier, on_event=emit)
+    emit({"type": "thinking", "step": 1, "message": "Running live on-chain reads and Lean 4 checks…"})
     return deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)
