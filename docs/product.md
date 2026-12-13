@@ -1,65 +1,54 @@
-# Casebook product design
+# Casebook Product Design
 
-Casebook is a Solana research terminal for traders, analysts, protocol teams, and investigators. Its common starting point is a public address, mint, program, transaction, or market. Every question can be saved with its time window and sources so the next analyst can reproduce the work.
+Casebook is an autonomous Solana and cross-chain forensic terminal for security researchers, protocol war-rooms, market analysts, and on-chain investigators. Its starting point is any public identifier — a Solana or EVM address, transaction signature/hash, program ID, PDA, `.sol` / `.eth` name, URL, or natural-language investigative question. Every finding stays linked to immutable receipts, SHA-256 hashes, and Lean 4 formal checks so another analyst can independently reproduce the result.
 
-## Interface
+---
 
-The investigation workspace displays a subject, its observed activity and the selected receipt. The market workspace uses the same source-linked evidence to explain trading activity through a historical cutoff. The broader interface design covers the following workflows.
+## Workspaces & Core Experience
 
-| Screen | What an analyst can do |
-|---|---|
-| Explore | Open a public wallet, mint, program, market, or signature. Pivot to trades, holdings, liabilities, program roles, associated token accounts, and counterparties. Open any result at a historical cutoff. |
-| Markets | Inspect fills, open positions, liquidity, valuations, and protocol-specific events. Put spot, perp, prediction, and lending timelines on the same clock. |
-| Connections | Expand from any public key by inbound SOL, token transfer, signed role, authority, or shared venue. Set direction, dates, value, hops, programs, and supported account types. Keep every edge tied to a receipt or sourced label. |
-| Query and replay | Build an editable query from filters or a plain-language question. Freeze the cohort as of a selected event, compare its later behavior with a control group, and rerun the same query on a different seed. |
-| Cases and monitoring | Review findings, hypotheses, unresolved paths, and scope. Export query criteria and receipt pointers. Turn a dated query into a monitor for new public activity. |
+Casebook distills complex blockchain forensics into **3 focused workspaces** plus a **1-click Use Cases launcher** and global `/` command bar:
 
-The working terminal reviews three market replays, ranks participants through LangGraph, and exports briefs with source fills. An exact-address lookup searches all captured fills through the selected cutoff. A researcher can pivot from a receipt signer, transfer account, or funding source into that lookup. The spot replay also compares a token's return with holding SOL over the same hour. The wallet view paginates finalized address mentions and polls while a watch is active. Positions show current Kamino snapshots. Indexed historical search, historical position reconstruction, reviewed entity labels, and persistent monitors are planned work.
+| Workspace | Purpose | Key Capabilities |
+| --- | --- | --- |
+| **Investigate** | Autonomous AI investigation & live fund-flow mapping | Chat naturally with **Anadu** (plain English & crypto slang), observe real-time streamed reasoning thoughts and live tool execution, interrupt & steer mid-run, watch the isolated **Live Flow Canvas** assemble chronologically on the right (pan/zoom/drag, auto-layout, double-click expand, PNG/SVG/Mermaid/JSON Canvas export), and generate publication-style numbered forensic reports in 1 click. |
+| **Inspect** | Live network explorer & deep single-entity inspection | Opens onto a pre-warmed **Live Network Pulse** (Solana & Ethereum live blocks, TPS, base fees, clickable finalized txs, and SOL/ETH/BTC USD quotes). One smart bar auto-routes Solana wallets/txs/programs/PDAs, EVM `0x` wallets/txs (decoding ERC-20/721 transfers, approvals, selectors, USD estimates, and fake-contract spoofs), Bitcoin, Tron, `.sol` SNS, and `.eth` ENS — alongside Transaction & CPI Tracer, Multi-Tx Exploit Scorecard, Program Audit & Upgrade Diffs, 5-Protocol Bridge Tracker, and Wallet/Program Clustering. |
+| **Workspace** | Persistent operations & analytics | Local SQLite **Cases & Private Labels**, background multi-chain **Breakout & Upgrade Monitors** + classified multi-wallet feed, **SQL Query** studio over indexed tables, historical **Market Replays** (Spot / Perps / Prediction with LangGraph ranking & Lean 4 checks), **Archives & Net** (Wayback CDX, local SHA-256 webpage snapshots, `.sol`/`.eth`/GitHub/Discord/RDAP/DoH/ASN intel), and **Benchmarks**. |
 
-## What to evaluate in each market
+---
 
-| Market | Questions the terminal should support | Evidence the adapter needs |
-|---|---|---|
-| Launchpads and degen | Who authorized the launch or received early allocations? Which fresh participants received SOL before they traded? Did the same funding or authority recur across other launches? Did a group accumulate before a spike and sell during it? Did execution cluster in the same slot, and is there a verifiable bundle record? | Mint, metadata and authority instructions, buyer fills, transaction execution position, native SOL paths, pool creation and liquidity movements. |
-| Spot trading | Did a move coincide with concentrated buying, a liquidity change, or a repricing across venues? Did the same wallets rotate into another asset? How much did their trades realize? | Timestamped CoinGecko price and trading history, fill direction and realized proceeds, overlapping-pool coverage, and contemporaneous baseline. |
-| Perps | Was a move accompanied by new risk, positions closing, margin additions, or liquidations? Which funding and fees account for wallet returns? What overlaps with a wallet's spot, lending or event exposure? | Subaccount-to-authority history, order vs executed fill, position changes, collateral, oracle, funding, settlement, and program-specific liquidation records. |
-| Prediction | Did an odds jump involve executable depth and many filled participants? Which groups entered early, changed sides, hedged elsewhere, or claimed the payout? | Event and position IDs, quote/depth snapshots, YES/NO fills, position ownership, resolution terms, settlements, and payout receipts when available. |
-| LP and yield | Where did liquidity go after a withdrawal? Can an alternative venue absorb the same trade? Which costs and incentives explain LP returns? | Share ownership, deposits and withdrawals, fees, pool curve and state, and comparable route quotes at the scored size. |
-| Lending and staking | Which accounts cross a health threshold under the same market shock? How much usable liquidity is locked in staking or lenders, and where does collateral depend on the same asset? | Obligations and liabilities, oracle snapshots, protocol risk parameters, LST exchange rates, and redemption records. |
-| Stablecoins, bridges, and payments | Where did a new stablecoin inflow go? Which balances became collateral, trading inventory, payments, or assets bridged out? | Native/token transfers, mint and burn records, bridge receipts or protocol messages, known venue classifications, and position credits. |
-| RWAs and treasuries | How did a vote or treasury action change exposure? What price and liquidity were available around the change? | Mint and redemption terms, underlying reference market schedule, authenticated governance actions, onchain treasury holders, and market observations. |
-| NFTs and consumer programs | Which wallets enter, return, or become paying users after a launch or incentive round? Which other programs do they engage with? | Owner changes, purchases, program actions, explicit retention windows, deduplicated address roles, and comparable wallet cohorts. |
-| Incident investigations | Which prior reviewed case shares a verified signer, instruction authority, or visible funding path? Where is the last confirmed movement of assets? | Finalized receipt and exact instruction path, source attributions, case history, observed asset transitions, and public visibility boundaries. |
+## Forensic Design Principles
 
-## Investigations that span markets
+### 1. Evidence-First Attribution
+A wallet can act as a fee payer, transaction signer, program upgrade authority, token-account owner, spender, or venue subaccount. Casebook strictly separates **cryptographic proofs** (finalized signatures, upgrade authority matches, Lean 4 conservation checks) from **behavioral leads** (shared funders, same-slot fills, fee-payer overlaps) and **private analyst labels**.
 
-- **Did the wallets that bought a launch also finance its exit?** Start from a specific liquidity withdrawal, freeze the buyer list immediately before it, and follow actual transfers of proceeds. Compare with fee sponsors, routers and ordinary market makers that also appear on both sides. A shared service can explain the overlap. A verified transfer can establish a funding relationship. An instruction signed under the same authority supports a separate claim about control.
-- **Did a stablecoin inflow add buying power or repay debt?** Start from a bridge redemption, follow the credited token accounts, and join their owners to dated lending obligations, spot swaps and perp collateral deposits. A repayment and a new margin deposit can look identical in a transfer-only dashboard. The relevant evidence is which obligation or subaccount changed and by how much.
-- **Was a prediction position an isolated bet or part of a hedge?** Anchor on a contract's published resolution condition, then reconstruct the participant's fills and signed authority on any related perp account. Compare the two exposure changes at the same time and identify any missing venue history. Opposing exposures support a hedge hypothesis. The participant's intent remains unresolved.
+### 2. Anti-Noise & Spoof-Filtering by Default
+Real-world drain and exploit traces are heavily polluted by vanity address-poisoning dust, Jito MEV tip accounts, and scam ERC-20 contracts impersonating canonical symbols (`WBTC`, `USDC`, `USDT`, `WETH`) via both Unicode homoglyphs (`ẆBTC`) and non-canonical contract addresses. Casebook flags and isolates these decoys automatically during both single-tx inspection and multi-hop graph tracing.
 
-The current replays handle smaller questions that the capture can answer directly. The spot brief measures the gap between turnover and net buying. The perp brief repeats the flow calculation after removing the largest taker. The prediction brief measures owner concentration on one contract in the sampled histories. Each lets a reader inspect the underlying fills or take the Markdown brief elsewhere.
+### 3. Formal Math Over Mental Arithmetic
+LLMs and spreadsheets make silent precision errors on 9-decimal lamports, 8-decimal WBTC, and multi-round flash-loan loops. Casebook delegates lamport conservation, multi-tx net extraction sums, cost-basis PnL totals, and funding slot chronology directly to **Lean 4** (`proofs/Casebook.lean`).
 
-## How a finding earns its label
+### 4. Reproducible Artifacts
+Every case saves its graph layout, SHA-256-hashed tool receipts, Lean 4 proof verdicts, and local webpage snapshots into `~/.casebook/cases.sqlite3`, and exports cleanly as high-DPI PNG images, vector SVG diagrams, Mermaid flowcharts, JSON Canvas v1.0 files, CSV PnL ledgers, and numbered Markdown forensic reports.
 
-A wallet can be a fee payer, transaction signer, program authority, token-account owner, or venue subaccount. The displayed role comes from the specific instruction or source field. Native SOL funding is joined by actual transfer destination and source. A sponsor can pay fees for an otherwise unfunded signer. A later funding link stays outside an earlier replay cutoff.
+---
 
-Same-slot fills, tight execution order, and common funders are review leads with identifiable records. A confirmed bundle requires a source that lists the bundle members, such as a Jito status lookup with a known bundle ID. A prior incident link includes its reviewed public source and the exact address role. An onchain role supports a wallet-level finding. Real-world attribution requires independently verified evidence. For privacy protocols, the graph records the public events and treats shielded links as unresolved.
+## Market & Incident Investigation Coverage
 
-| Record | Minimum information |
-|---|---|
-| Onchain event | Slot, timestamp, transaction signature and instruction path, program, asset and amount, participants and roles, decoder version. |
-| Venue event | Venue, instrument, order or fill identifier, recorded timestamp, units, source endpoint and receipt if available. |
-| Market observation | Source, pool or instrument, observed metric, event time, retrieval time, and quote currency. |
-| Case finding | Exact query and time range, supporting records, alternatives considered, coverage, and review status. |
+| Domain | Core Investigative Questions Supported | Primary Evidence Sources |
+| --- | --- | --- |
+| **Exploits & Drains (Solana & EVM)** | Which contract or authority was abused? Which ERC-20/SPL tokens moved in a `0 ETH` drain tx? Were unlimited approvals or fake-token poisoning traps involved? Where did downstream splits land? | Finalized CPI trees, Anchor IDLs at historical deployment slots, EVM `Transfer`/`Approval`/`ApprovalForAll` logs, multi-tx Lean 4 Exploit Scorecards, multi-hop ERC-20/SOL `auto_trace`. |
+| **Cross-Chain Exits** | Which bridge protocol moved stolen funds off Solana onto Ethereum, Arbitrum, or Base, and which destination wallet received the fill? | Circle CCTP V2 attestations, Relay Depository Anchor `deposit_native` logs, Mayan Swift / Wormhole, deBridge DLN, and Socket V3. |
+| **Launchpads & Coordination** | Which fresh wallets accumulated in the anchor launch window, and do they share a slot, signer, fee payer, or earlier SOL funder? | Finalized launch-window receipts (`launch_cohorts.py`), backward SOL funding paths, and wallet/program clustering. |
+| **Spot, Perps & Prediction Replays** | Did a price move reflect two-sided wash turnover or concentrated buying? How much perp imbalance remains without the largest subaccount? Which sampled owners drove prediction turnover? | Historical GeckoTerminal & CoinGecko OHLCV/price benchmarks, Velocity taker fills, Jupiter Predict position histories, LangGraph candidate ranking, and Lean 4 replay proofs. |
+| **Off-Chain Provenance** | When was a Discord ID created? What did a project page or announcement show before deletion? Which ASN/DNS infrastructure hosts a phishing domain? | Direct `.sol` SNS PDAs, `.eth` ENS records, Discord Snowflake timestamps, Wayback CDX history, local SHA-256 webpage snapshots, and RDAP/DoH/ASN telemetry. |
 
-Use an indexed Solana provider for on-demand historical reach, a receipt store for reproducibility, and protocol adapters for precise semantics. The coverage page identifies which programs have raw transactions, decoded actions, fills, historical positions, or only a snapshot. CoinGecko drives market selection, price and liquidity evidence, and comparable historical valuation. Native SOL funding and authoritative instructions come from Solana. Perps, prediction, and collateral need venue-aware interpretation.
+---
 
-## Agent training and validation
+## Minimum Provenance Record
 
-The frozen replay fills supply the market portion of anadu's training set. The exercises teach the agent to interpret signed flow, account for a dominant taker, and distinguish what sampled activity establishes from claims that need more records. Public receipt exercises and case replays extend the same training set. [Agent training and data](../model/qwen4/README.md)
-
-LangGraph ranks local replay candidates by expected follow-up turnover and attaches the archived evidence. Market briefs calculate their findings directly from the source records. A planned investigation workflow resolves the seed, anchors the date, selects read-only queries, ranks leads, tests rival explanations, and prepares an analyst-reviewed case.
-
-Future exercises can cover signed-authority recurrence, early-accumulation exits, changes in derivatives exposure, and the concentration of filled prediction volume. Use records available by the cutoff for model inputs, hold out entire events and actors, and include controls such as fee-payer-only overlap or ordinary liquidity migration.
-
-[Jito bundle status documentation](https://docs.jito.wtf/lowlatencytxnsend/#getbundlestatuses) · [CoinGecko historical trades](https://docs.coingecko.com/reference/pool-trades-contract-address-range) · [Velocity data API](https://docs.velocity.exchange/developers/data-api) · [Jupiter prediction history](https://developers.jup.ag/docs/prediction/position-data) · [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview)
+| Record Type | Required Fields |
+| --- | --- |
+| **On-chain receipt** | Chain, slot/block, UTC timestamp, tx signature/hash, instruction path or log index, program/contract, asset & exact atomic amount, participants & roles. |
+| **Formal check** | Lean 4 theorem name, exact integer inputs, verdict (`verified` / `reconciled` / `contradicted` / `unresolved`). |
+| **Market quote** | Provider tier (`CoinGecko Pro` / `Demo` / `Public` / `GeckoTerminal` / `DexScreener`), retrieval time, source URL, quote currency. |
+| **Case artifact** | SHA-256 content hash, source URL or tool request, observation timestamp, review distinction (confirmed receipt vs lead). |

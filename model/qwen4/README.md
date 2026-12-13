@@ -54,6 +54,13 @@ For the proof-backed protocol exercises, also install the root `requirements.txt
 
 On the 77 held-out evidence cards, the extended adapter matched 53/77 in bare JSON (37/51 investigation, 12/16 market, 4/10 case replay) versus 23/77 for the base checkpoint (0 bare JSON). On the expanded 14-case blind live mainnet benchmark (`scripts/live_study_benchmark.py`), the Round 8 adapter (`4e0fe3d0...`) passed **14/14 (100%) grounded cases** in 21 total tool reads and 35 turns — passing all 8 original Solana cases (including `nested-swap`), all 5 blind Hylo exploit cases (exploit program & authority, Mayan Swift cross-chain fill, Relay `deposit_native` decoding, Ethereum breakout tx, and Squads white-hat bounty memo), plus direct on-chain `.sol` PDA + Discord Snowflake + Wayback provenance (versus Base 3/6 in 33 turns on the 6 new blind cases). On the five public protocol regressions at 4,096 context, Round 8 improved to **4/5** (recovering both `stake-pool-withdrawal` and `privacy-cash-balance-changes`).
 
+## Low-latency CUDA serving (`llama.cpp`)
+
+For interactive streaming inference inside Casebook, the verified Round 8 safetensors adapter (`4e0fe3d0...`) can be served on a single **NVIDIA L4 (24 GB VRAM)** or **NVIDIA L40S (48 GB VRAM)** GPU via native CUDA `llama-server` (`llama.cpp`) against the pinned `UD-IQ2_XXS` GGUF checkpoint:
+
+- **Exact block-diagonal LoRA conversion:** Because the `qwen4exp` GGUF fuses `linear_attn.in_proj_qkv` (`8192 × 2048`) and `linear_attn.in_proj_z` (`4096 × 2048`) into `blk.{bid}.attn_qkv_gate.weight` (`12288 × 2048`), the pair of rank-16 LoRAs is fused exactly as a block-diagonal rank-32 LoRA (`B_fused` scaled by `2.0` to preserve exact `alpha / rank = 1.0` scaling), while `ssm_out` and attention projections map 1-to-1 with strict shape verification.
+- **Measured serving performance (NVIDIA L4 24 GB, 16,384-token context, FlashAttention, `--reasoning-format deepseek --reasoning-budget 280`):** ~1.5s warm time-to-first-token and ~47–48 tokens/sec streaming thought + answer generation (~16×–30× faster than eager PyTorch GGUF dequantization).
+
 The pilot scores were recomputed from the saved replies using the same scorer for both models. An answer passes when its verdict, requested number or null, and citation set all match the key. The extended run's saved adapter has 14,254,080 parameters and a verified tensor fingerprint. The evidence-card scores measure reasoning over supplied records. The protocol benchmark separately checks evidence selection and reconstruction from a seed.
 
 The market pilot and original extended GPU runs preceded this repository. The standalone commands use their pinned inputs and fine-tuning settings. Their dataset fingerprint checks were verified locally.

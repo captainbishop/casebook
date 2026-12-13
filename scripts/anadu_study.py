@@ -252,12 +252,27 @@ def read_tool(request, profiles, traces):
                 "previous_deployment_observation": previous, "upgrade_diffs": profile.get("upgrade_diffs", []),
                 "verified_source": profile["verified_source"], "instructions": page(names, offset)}
     if tool == "history":
+        if key.strip().startswith("0x"):
+            return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
         result = wallet_history(key, request.get("before"))
         return {"address": key, "next": result["next"], "events": [
             {name: row[name] for name in ("signature", "slot", "state", "source")} for row in result["events"]
         ]}
     if tool == "attribution":
-        return attribute_address(key)
+        clean_k = key.strip()
+        if clean_k.startswith("0x") and len(clean_k) == 42:
+            from cases import list_labels
+            from multichain import KNOWN_EVM_TOKENS
+            private = [lb for lb in list_labels().get("labels", []) if (lb.get("address") or "").lower() == clean_k.lower()]
+            known = KNOWN_EVM_TOKENS.get(clean_k.lower())
+            return {
+                "address": clean_k, "chain": "ethereum",
+                "status": "matched" if (known or private) else "unlabeled",
+                "known_token_contract": {"symbol": known[0], "name": known[1], "decimals": known[2]} if known else None,
+                "private_labels": private,
+                "note": "Checked Casebook canonical EVM token registry and local private labels.",
+            }
+        return attribute_address(clean_k)
     if tool == "account":
         return inspect_account(key, read=rpc)
     if tool == "bridge":
@@ -431,23 +446,25 @@ CONVERSATIONAL_PROMPT = """You are Anadu, an autonomous on-chain investigator in
 Communicate naturally, clearly, and concisely like an expert human investigator. Understand everyday language and crypto/Solana slang (rug, drainer, freshies, cabal, snipe, bundle, wash trading, exit liquidity, CT, aping, etc.) without making the user use formal technical terms.
 
 You have live read-only on-chain & web tools you can call whenever real blockchain or web verification is needed. To call a tool, return ONLY one bare JSON object:
-{"tool":"trace","key":"tx sig","offset":0} | {"tool":"trace","key":"tx sig","path":"ix path"}
-{"tool":"program","key":"prog addr","offset":0} | {"tool":"program","key":"prog addr","instruction":"name"}
-{"tool":"source","key":"prog addr","path":"dir/ or file","offset":0}
-{"tool":"account","key":"addr or mint"} | {"tool":"attribution","key":"addr"}
-{"tool":"history","key":"addr","before":"cursor"} | {"tool":"archive","key":"addr","offset":0} | {"tool":"portfolio","key":"addr","offset":0}
-{"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
+Multi-chain & EVM (0x / Bitcoin / Tron / Cross-Chain):
+{"tool":"multichain","key":"0x/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
+{"tool":"auto_trace","key":"Solana or 0x addr","chain":"solana|ethereum|arbitrum|base","direction":"in|out|both","max_hops":2,"min_amount":0.01}
 {"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
-{"tool":"multichain","key":"EVM/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
-{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
-{"tool":"auto_trace","key":"Solana/EVM addr","direction":"in|out|both","max_hops":2,"min_amount":1}
-{"tool":"cluster","key":"addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"sig1,sig2..."}
-{"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"addr"}
-{"tool":"web_archive","key":"https://url","timestamp":"YYYYMMDD"} | {"tool":"net_intel","key":"IP or domain"}
 {"tool":"identity","key":".sol|.eth|GitHub|Discord ID","kind":"auto|sns|ens|github|discord_id"}
+{"tool":"web_archive","key":"https://url","timestamp":"YYYYMMDD"} | {"tool":"net_intel","key":"IP or domain"}
 {"tool":"sql","key":"SELECT ..."} | {"tool":"osint","key":"selector","provider":"discord_id"}
-Lean 4 verification after reading receipts:
-{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
+Solana-specific (base58 addresses, programs & signatures ONLY — do NOT pass 0x EVM hashes to these):
+{"tool":"trace","key":"Solana tx sig","offset":0} | {"tool":"trace","key":"Solana tx sig","path":"ix path"}
+{"tool":"program","key":"Solana prog addr","offset":0} | {"tool":"program","key":"Solana prog addr","instruction":"name"}
+{"tool":"source","key":"Solana prog addr","path":"dir/ or file","offset":0}
+{"tool":"account","key":"Solana addr or mint"} | {"tool":"attribution","key":"Solana or 0x addr"}
+{"tool":"history","key":"Solana or 0x addr","before":"cursor"} | {"tool":"archive","key":"Solana addr","offset":0} | {"tool":"portfolio","key":"Solana addr","offset":0}
+{"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
+{"tool":"launch","key":"Solana mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"cluster","key":"Solana addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"Solana sig1,sig2..."}
+{"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"Solana addr"}
+Lean 4 verification after reading Solana receipts:
+{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"Solana sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
 
 Rules:
 - If the user is greeting you, chatting, asking a conceptual question, or asking you to explain/reformat earlier findings, reply directly in natural plain text (do NOT wrap a normal conversational reply in JSON).
