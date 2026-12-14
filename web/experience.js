@@ -53,10 +53,13 @@
 
     function syncVideoPlayback() {
       if (!video) return;
-      const smallViewport = window.innerWidth < 640;
-      const active = !reducedMotion && !smallViewport && visible && !document.hidden && document.body.dataset.activeView === "home";
+      const active = !reducedMotion && visible && !document.hidden && document.body.dataset.activeView === "home";
       if (active) {
         video.muted = true;
+        video.defaultMuted = true;
+        video.playsInline = true;
+        video.setAttribute("playsinline", "");
+        video.setAttribute("webkit-playsinline", "");
         const p = video.play();
         if (p && typeof p.catch === "function") p.catch(() => {});
       } else {
@@ -194,6 +197,13 @@
       };
       video.addEventListener("loadeddata", onVideoReady, { passive: true });
       video.addEventListener("canplay", onVideoReady, { passive: true });
+      const unlockPlayback = () => {
+        syncVideoPlayback();
+        window.removeEventListener("touchstart", unlockPlayback);
+        window.removeEventListener("pointerdown", unlockPlayback);
+      };
+      window.addEventListener("touchstart", unlockPlayback, { passive: true, once: true });
+      window.addEventListener("pointerdown", unlockPlayback, { passive: true, once: true });
     }
 
     function loop(ts) {
