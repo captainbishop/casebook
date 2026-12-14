@@ -836,9 +836,13 @@ const USE_CASES = [
   const toolsPop = find("#tools-menu-pop");
   const positionToolsPop = () => {
     if (!toolsPop || toolsPop.hidden) return;
+    const viewW = document.documentElement.clientWidth || window.innerWidth;
+    if (viewW <= 680) {
+      toolsPop.style.left = "";
+      return;
+    }
     const btnRect = toolsBtn.getBoundingClientRect();
     const popW = toolsPop.offsetWidth || 580;
-    const viewW = document.documentElement.clientWidth || window.innerWidth;
     const pad = 14;
     let shift = 0;
     if (btnRect.left + popW > viewW - pad) {

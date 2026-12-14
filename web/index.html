@@ -11,18 +11,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c14'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261214c">
-  <link rel="stylesheet" href="investigate.css?v=20261214b">
+  <link rel="stylesheet" href="styles.css?v=20261214d">
+  <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
-  <script src="app.js?v=20261214b" defer></script>
+  <script src="app.js?v=20261214d" defer></script>
   <script src="investigate.js?v=20261214b" defer></script>
-  <script src="protocols.js?v=20261214b" defer></script>
+  <script src="protocols.js?v=20261214d" defer></script>
   <script src="cases-graph.js?v=20261214b" defer></script>
   <script src="intel-tools.js?v=20261214b" defer></script>
-  <script src="experience.js?v=20261214c" defer></script>
+  <script src="experience.js?v=20261214d" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main workspace</a>
@@ -129,7 +129,7 @@
                   <div class="hero-input-wrap">
                     <input id="hero-search-input" name="q" type="search" spellcheck="false" autocomplete="off"
                            placeholder="vitalik.eth" aria-label="Search any wallet, tx, program, .sol, .eth, or ask Anadu">
-                    <span id="hero-type-ghost" class="hero-type-ghost is-hidden" aria-hidden="true"><span class="hero-type-text"></span><span class="hero-type-caret"></span></span>
+                    <span id="hero-type-ghost" class="hero-type-ghost is-hidden" aria-hidden="true"><span class="hero-type-inner"><span class="hero-type-text"></span><span class="hero-type-caret"></span></span></span>
                   </div>
                   <button type="submit" class="btn primary compact">Ask Anadu</button>
                   <button type="button" id="hero-inspect-btn" class="btn ghost compact">Inspect</button>
@@ -342,10 +342,10 @@
             </div>
 
             <div class="showcase-tabs" role="tablist" aria-label="Demo stage selector">
-              <button type="button" role="tab" data-showcase-tab="auto" aria-selected="true"><span>Live walkthrough</span><i class="tab-progress" aria-hidden="true"></i></button>
-              <button type="button" role="tab" data-showcase-tab="spotlight" aria-selected="false"><span>1. Search</span></button>
-              <button type="button" role="tab" data-showcase-tab="terminal" aria-selected="false"><span>2. Anadu &amp; Graph</span></button>
-              <button type="button" role="tab" data-showcase-tab="lean" aria-selected="false"><span>3. Lean 4 Proofs</span></button>
+              <button type="button" role="tab" data-showcase-tab="auto" aria-selected="false" class="is-autoplay"><i class="walkthrough-dot" aria-hidden="true"></i><span>Live walkthrough</span></button>
+              <button type="button" role="tab" data-showcase-tab="spotlight" aria-selected="true"><span>1. Search</span><i class="tab-progress" aria-hidden="true"></i></button>
+              <button type="button" role="tab" data-showcase-tab="terminal" aria-selected="false"><span>2. Anadu &amp; Graph</span><i class="tab-progress" aria-hidden="true"></i></button>
+              <button type="button" role="tab" data-showcase-tab="lean" aria-selected="false"><span>3. Lean 4 Proofs</span><i class="tab-progress" aria-hidden="true"></i></button>
             </div>
 
             <div class="showcase-frame showcase-cinema" id="showcase-frame">
@@ -412,7 +412,7 @@
 
                   <div class="demo-term-grid">
                     <!-- Panel 1: Live Anadu Stream -->
-                    <div class="demo-mini-panel motion-stage" id="mg-anadu" data-phase="thinking">
+                    <div class="demo-mini-panel motion-stage" id="mg-anadu" data-term-panel="anadu" data-phase="thinking">
                       <div class="demo-mini-head">
                         <span>ANADU STREAM</span>
                         <span id="mg-anadu-pill" class="thinking-phase-pill">THINKING</span>
@@ -439,7 +439,7 @@
                     </div>
 
                     <!-- Panel 2: Live Flow Graph -->
-                    <div class="demo-mini-panel mg-canvas-stage">
+                    <div class="demo-mini-panel mg-canvas-stage" data-term-panel="graph">
                       <div class="demo-mini-head">
                         <span>LIVE FLOW GRAPH</span>
                         <span class="badge ok">2 hops · 1 spoof dropped</span>
@@ -477,7 +477,7 @@
                     </div>
 
                     <!-- Panel 3: Transfers & Lean 4 Verifier -->
-                    <div class="demo-mini-panel mg-lean-stage" style="gap:0">
+                    <div class="demo-mini-panel mg-lean-stage" data-term-panel="lean" style="gap:0">
                       <div class="demo-mini-head">
                         <span>LEAN 4 &amp; SHA-256</span>
                         <span id="mg-lean-badge" class="badge ok">VERIFIED</span>

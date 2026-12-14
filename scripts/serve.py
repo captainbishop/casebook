@@ -290,12 +290,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.json_response({"error": "Unknown endpoint."}, 404)
         except ValueError as error:
             return self.json_response({"error": str(error)}, 400)
+        except (KeyError, IndexError, TypeError):
+            return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         except LookupError as error:
             return self.json_response({"error": str(error)}, 404)
         except (RuntimeError, URLError, TimeoutError, SQLiteError) as error:
             return self.json_response({"error": str(error)}, 502)
-        except (KeyError, IndexError, TypeError) as error:
-            return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         self.json_response(data)
 
     def _read_json_body(self, limit=512 * 1024):
@@ -321,14 +321,29 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")
+                self.send_header("X-Accel-Buffering", "no")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
 
+                write_lock = threading.Lock()
+                stop_ping = threading.Event()
+
                 def _send_sse(ev_dict):
                     chunk = f"data: {json.dumps(ev_dict, ensure_ascii=True, allow_nan=False)}\n\n".encode("utf-8")
-                    self.wfile.write(chunk)
-                    self.wfile.flush()
+                    with write_lock:
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
 
+                def _keepalive():
+                    while not stop_ping.wait(12.0):
+                        try:
+                            with write_lock:
+                                self.wfile.write(b": ping\n\n")
+                                self.wfile.flush()
+                        except OSError:
+                            break
+
+                threading.Thread(target=_keepalive, daemon=True, name="sse-ping").start()
                 try:
                     final = anadu_investigate(
                         body.get("question", ""), body.get("seed"),
@@ -341,6 +356,8 @@ class Handler(SimpleHTTPRequestHandler):
                         _send_sse({"type": "error", "error": str(stream_err)})
                     except OSError:
                         pass
+                finally:
+                    stop_ping.set()
                 return
             if path.path == "/api/anadu-chat":
                 data = anadu_investigate(body.get("question", ""), body.get("seed"),
@@ -424,12 +441,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.json_response({"error": "Unknown endpoint."}, 404)
         except (ValueError, json.JSONDecodeError) as error:
             return self.json_response({"error": str(error)}, 400)
+        except (KeyError, IndexError, TypeError):
+            return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         except LookupError as error:
             return self.json_response({"error": str(error)}, 404)
         except (RuntimeError, URLError, TimeoutError, SQLiteError) as error:
             return self.json_response({"error": str(error)}, 502)
-        except (KeyError, IndexError, TypeError):
-            return self.json_response({"error": "An evidence provider returned an unexpected response."}, 502)
         self.json_response(data)
 
     def do_DELETE(self):

@@ -327,14 +327,14 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
         if tr:
             bc = tr.get("balance_check") or {}
             lines.append(
-                f"Finalized receipt {sig[:10]}… at slot {tr['slot']} ({'success' if tr.get('success') else 'failed'}). "
+                f"Finalized receipt {sig[:10]}… at slot {tr.get('slot', '?')} ({'success' if tr.get('success') else 'failed'}). "
                 f"Lean 4 native lamport check: {bc.get('status', 'unavailable')} [{e1}]."
             )
             pifs = tr.get("program_interfaces") or {}
-            predating = [p for p, info in pifs.items() if info.get("trace_interface") in ("receipt_predates_deployment", "receipt_shares_deployment_slot")]
+            predating = [p for p, info in pifs.items() if isinstance(info, dict) and info.get("trace_interface") in ("receipt_predates_deployment", "receipt_shares_deployment_slot")]
             if predating:
                 lines.append(
-                    f"Upgrade-slot warning: receipt slot {tr['slot']} predates or shares current deployment for "
+                    f"Upgrade-slot warning: receipt slot {tr.get('slot', '?')} predates or shares current deployment for "
                     + ", ".join(f"{p} (deployed slot {pifs[p].get('deployment_slot')})" for p in predating) + f" [{e1}]."
                 )
             ix_page = tr.get("instructions") or {}
@@ -346,8 +346,10 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
                     break
                 all_ix.extend((more.get("instructions") or {}).get("items") or [])
                 next_off = (more.get("instructions") or {}).get("next_offset")
-            decoded_actions = [f"#{r['path']} {r['action'] or r['rpc_type']} ({r['program'][:8]}…)"
-                               for r in all_ix if r.get("action") or r.get("rpc_type")]
+            decoded_actions = [
+                f"#{r.get('path', '?')} {r.get('action') or r.get('rpc_type')} ({str(r.get('program') or '')[:8]}…)"
+                for r in all_ix if isinstance(r, dict) and (r.get("action") or r.get("rpc_type"))
+            ]
             if decoded_actions:
                 lines.append("Decoded execution path: " + ", ".join(decoded_actions[:10]) + f" ({len(all_ix)} total instructions).")
 
@@ -388,16 +390,16 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
             if tr2:
                 v = do_verify({"kind": "funding_order", "source": sig, "target": target_sig})
                 lines.append(
-                    f"Lean 4 funding chronology ({sig[:8]}… slot {tr['slot'] if tr else '?'} → {target_sig[:8]}… slot {tr2['slot']}): "
+                    f"Lean 4 funding chronology ({sig[:8]}… slot {tr.get('slot', '?') if tr else '?'} → {target_sig[:8]}… slot {tr2.get('slot', '?')}): "
                     f"{v.get('status')} ({v.get('theorem', 'funding_order')}) [{e1}, {e2}]."
                 )
 
     if addr:
         ea, acct = do_read({"tool": "account", "key": addr})
         eattr, attr = do_read({"tool": "attribution", "key": addr})
-        if attr and attr.get("label"):
+        if attr and isinstance(attr.get("label"), dict):
             lbl = attr["label"]
-            lines.append(f"Attribution: {lbl['entity']} — {lbl['role']} ({attr['status']}) [{eattr}].")
+            lines.append(f"Attribution: {lbl.get('entity', 'unknown')} — {lbl.get('role', 'entity')} ({attr.get('status', 'labeled')}) [{eattr}].")
         if acct and acct.get("exists"):
             if acct.get("executable"):
                 ep, prog = do_read({"tool": "program", "key": addr, "offset": 0})
@@ -483,7 +485,7 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
                     tts = mc.get("token_transfers") or []
                     usd_str = f" (~${mc['usd_estimate_total']:,.2f})" if mc.get("usd_estimate_total") else ""
                     lines.append(
-                        f"{mc['chain'].upper()} tx {mc['hash']} (block {mc.get('block')}, {mc.get('timestamp') or 'UTC'}, "
+                        f"{str(mc.get('chain') or mc_chain).upper()} tx {mc.get('hash') or seed[mc_key]} (block {mc.get('block')}, {mc.get('timestamp') or 'UTC'}, "
                         f"status {mc.get('status')}, method {mc.get('method') or 'call'}): "
                         f"caller {mc.get('from')} -> target {mc.get('to')}, native value {mc.get('value_native')} ETH"
                         + (f", gas fee {mc.get('fee_eth')} ETH" if mc.get("fee_eth") is not None else "")
@@ -506,7 +508,7 @@ def deterministic_investigate(question, seed, reader=None, verifier=None):
                     poison_cnt = len(mc.get("poisoning_alerts") or [])
                     erc20_cnt = len(mc.get("erc20_transfers") or [])
                     lines.append(
-                        f"{mc['chain'].upper()} address {mc['address']}: balance {mc.get('balance_native')} {mc.get('symbol')} "
+                        f"{str(mc.get('chain') or mc_chain).upper()} address {mc.get('address') or seed[mc_key]}: balance {mc.get('balance_native')} {mc.get('symbol')} "
                         f"({len(mc.get('transactions') or [])} recent txs, {erc20_cnt} ERC-20 transfers"
                         + (f", {poison_cnt} address-poisoning lookalike alert(s) flagged" if poison_cnt else "")
                         + f") [{em}]."
@@ -611,7 +613,8 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None, o
         if fd and fd.get("events"):
             classes = {}
             for ev in fd["events"]:
-                classes[ev["action_type"]] = classes.get(ev["action_type"], 0) + 1
+                atype = ev.get("action_type", "other") if isinstance(ev, dict) else "other"
+                classes[atype] = classes.get(atype, 0) + 1
             lines.append(f"Classified recent activity across {len(fd['events'])} events: {classes} [{e_feed}].")
         e_imp, imp = do_read({"tool": "impersonator", "key": addr})
         if imp:

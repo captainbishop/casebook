@@ -948,21 +948,46 @@
 
     let hasThoughtText = false;
     let lastThoughtStep = null;
+    let pendingThought = "";
+    let pendingAnswer = "";
+    let streamFlushRaf = null;
+
+    const flushStream = () => {
+      streamFlushRaf = null;
+      let scrolled = false;
+      if (pendingThought) {
+        tc.thoughtBox.textContent += pendingThought;
+        pendingThought = "";
+        tc.thoughtBox.scrollTop = tc.thoughtBox.scrollHeight;
+        scrolled = true;
+      }
+      if (pendingAnswer) {
+        tc.liveAnswer.hidden = false;
+        tc.liveAnswer.textContent += pendingAnswer;
+        pendingAnswer = "";
+        scrolled = true;
+      }
+      if (scrolled && logEl) logEl.scrollTop = logEl.scrollHeight;
+    };
+
+    const scheduleFlush = () => {
+      if (!streamFlushRaf) streamFlushRaf = requestAnimationFrame(flushStream);
+    };
 
     const appendThought = (step, delta) => {
       if (!delta) return;
       if (!hasThoughtText) {
         tc.thoughtBox.textContent = "";
+        pendingThought = "";
         hasThoughtText = true;
       }
       if (step && lastThoughtStep !== null && step !== lastThoughtStep) {
-        tc.thoughtBox.textContent += "\n\n---\n\n";
+        pendingThought += "\n\n---\n\n";
       }
       lastThoughtStep = step || lastThoughtStep || 1;
       tc.thoughtStepBadge.textContent = "Reasoning";
-      tc.thoughtBox.textContent += delta;
-      tc.thoughtBox.scrollTop = tc.thoughtBox.scrollHeight;
-      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+      pendingThought += delta;
+      scheduleFlush();
     };
 
     const addStepRow = (text, cls = "") => {
@@ -1015,14 +1040,15 @@
             tc.setPhase("writing", "Writing");
             tc.labelSpan.textContent = "Writing forensic brief…";
             tc.thoughtStepBadge.textContent = "Done";
-            tc.liveAnswer.hidden = false;
-            tc.liveAnswer.textContent += ev.delta || "";
-            if (logEl) logEl.scrollTop = logEl.scrollHeight;
+            pendingAnswer += ev.delta || "";
+            scheduleFlush();
           } else if (ev.type === "tool_start") {
+            if (streamFlushRaf) { cancelAnimationFrame(streamFlushRaf); flushStream(); }
             const p = phaseForTool(ev.tool);
             tc.setPhase(p.phase, p.pill);
             tc.labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
             tc.thoughtStepBadge.textContent = p.pill;
+            pendingAnswer = "";
             tc.liveAnswer.textContent = "";
             tc.liveAnswer.hidden = true;
             addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
@@ -1086,6 +1112,7 @@
         showStatus("#anadu-status", err.message);
       }
     } finally {
+      if (streamFlushRaf) { cancelAnimationFrame(streamFlushRaf); streamFlushRaf = null; }
       activeRunController = null;
       submit.disabled = false;
     }

@@ -43,8 +43,10 @@
     let visible = true;
     let cachedVideoPixels = null;
     let lastVideoSample = -1000;
+    let lastRenderTs = -1000;
     const TWO_PI = Math.PI * 2;
     const ALPHA_BUCKETS = 6;
+    const FRAME_INTERVAL = 32; // ~30fps ambient canvas keeps CPU/GPU headroom free for UI & typing
 
     // Precompute fibonacci sphere points once for 60fps zero-alloc rendering
     const GLOBE_N = 860;
@@ -64,7 +66,8 @@
 
     function syncVideoPlayback() {
       if (!video) return;
-      const active = !reducedMotion && visible && document.body.dataset.activeView === "home";
+      const smallViewport = window.innerWidth < 640;
+      const active = !reducedMotion && !smallViewport && visible && !document.hidden && document.body.dataset.activeView === "home";
       if (active) {
         video.muted = true;
         const p = video.play();
@@ -75,7 +78,7 @@
     }
 
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = canvas.clientWidth || window.innerWidth;
       height = canvas.clientHeight || 760;
       canvas.width = Math.floor(width * dpr);
@@ -120,7 +123,7 @@
       }
       const videoPixels = cachedVideoPixels;
 
-      const step = width < 640 ? 13 : 12;
+      const step = width < 640 ? 18 : 15;
       const cols = Math.ceil(width / step);
       const rows = Math.ceil(height / step);
       const maxEdgeDist = Math.hypot(width * 0.52, height * 0.54);
@@ -196,13 +199,15 @@
         }
       }
 
-      // Layer 2: Rotating 3D Halftone Dotted Globe floating cleanly in front of the cinema montage
+      // Layer 2: Rotating 3D Halftone Dotted Globe (alpha-bucketed for minimal draw calls)
       const rotY = t * 1.15;
       const rotX = 0.24;
       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
       const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
 
       const projected = new Array(GLOBE_N);
+      const gBuckets = Array.from({ length: ALPHA_BUCKETS }, () => []);
+      const gPulse = [];
       for (let i = 0; i < GLOBE_N; i++) {
         const p = pts[i];
         const x1 = p.x * cosY - p.z * sinY;
@@ -220,11 +225,35 @@
         const pulse = Math.sin(t * 9 + p.phase) > 0.94;
         const alpha = Math.min(0.82, depth * depth * (0.44 + cluster * 0.36));
 
+        if (pulse) {
+          gPulse.push(sx, sy, dotR * 1.45);
+        } else {
+          const bi = Math.min(ALPHA_BUCKETS - 1, Math.floor((alpha / 0.82) * ALPHA_BUCKETS));
+          gBuckets[bi].push(sx, sy, dotR);
+        }
+      }
+
+      for (let bi = 0; bi < ALPHA_BUCKETS; bi++) {
+        const arr = gBuckets[bi];
+        if (!arr.length) continue;
+        const a = ((bi + 0.5) / ALPHA_BUCKETS) * 0.82;
+        ctx.fillStyle = `rgba(${baseRGB}, ${a.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, pulse ? dotR * 1.45 : dotR, 0, Math.PI * 2);
-        ctx.fillStyle = pulse
-          ? `rgba(${accentRGB}, ${Math.min(0.95, alpha + 0.28).toFixed(3)})`
-          : `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
+        for (let i = 0; i < arr.length; i += 3) {
+          const sx = arr[i], sy = arr[i + 1], dr = arr[i + 2];
+          ctx.moveTo(sx + dr, sy);
+          ctx.arc(sx, sy, dr, 0, TWO_PI);
+        }
+        ctx.fill();
+      }
+      if (gPulse.length) {
+        ctx.fillStyle = `rgba(${accentRGB}, 0.85)`;
+        ctx.beginPath();
+        for (let i = 0; i < gPulse.length; i += 3) {
+          const sx = gPulse[i], sy = gPulse[i + 1], dr = gPulse[i + 2];
+          ctx.moveTo(sx + dr, sy);
+          ctx.arc(sx, sy, dr, 0, TWO_PI);
+        }
         ctx.fill();
       }
 
@@ -248,18 +277,21 @@
         const px = inv * inv * a.sx + 2 * inv * u * mx + u * u * b.sx;
         const py = inv * inv * a.sy + 2 * inv * u * my + u * u * b.sy;
         ctx.beginPath();
-        ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+        ctx.arc(px, py, 2.3, 0, TWO_PI);
         ctx.fillStyle = `rgba(${accentRGB}, ${Math.min(0.95, arcAlpha * 2.4).toFixed(3)})`;
         ctx.fill();
       }
     }
 
     function loop(ts) {
-      if (!visible || document.body.dataset.activeView !== "home") {
+      if (!visible || document.hidden || document.body.dataset.activeView !== "home") {
         rafId = null;
         return;
       }
-      drawFrame(ts);
+      if (ts - lastRenderTs >= FRAME_INTERVAL) {
+        lastRenderTs = ts;
+        drawFrame(ts);
+      }
       rafId = requestAnimationFrame(loop);
     }
 
@@ -267,12 +299,17 @@
       resize();
       syncVideoPlayback();
       if (reducedMotion) { drawFrame(1200); return; }
-      if (!rafId && visible && document.body.dataset.activeView === "home") {
+      if (!rafId && visible && !document.hidden && document.body.dataset.activeView === "home") {
+        lastRenderTs = -1000;
         rafId = requestAnimationFrame(loop);
       }
     }
 
-    window.addEventListener("resize", () => { resize(); if (reducedMotion) drawFrame(1200); }, { passive: true });
+    window.addEventListener("resize", () => { resize(); syncVideoPlayback(); if (reducedMotion) drawFrame(1200); }, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      syncVideoPlayback();
+      if (!document.hidden && visible && document.body.dataset.activeView === "home") start();
+    });
     window.addEventListener("casebook:theme", () => { if (document.body.dataset.activeView === "home") drawFrame(performance.now()); });
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(entries => {
@@ -294,20 +331,21 @@
   function initHeroSearch() {
     const input = el("hero-search-input");
     const ghost = el("hero-type-ghost");
+    const ghostInner = ghost?.querySelector(".hero-type-inner");
     const ghostText = ghost?.querySelector(".hero-type-text");
 
     if (input && !reducedMotion) {
       const samples = [
         "vitalik.eth",
-        "0xbf01878d90c2…f3b478e0",
-        "3vbBHRPS4mib…3snhU7Gc",
-        "Trace a Solana drain across Ethereum…",
-        "ya1EoX4PYj6vh…qfbKaoVv",
+        "0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0",
+        "3vbBHRPS4mib1Y7DWCV5Y1mDxzSe47Vr7Cqu3snhU7Gc",
+        "Trace a Solana drain across Mayan & Ethereum…",
+        "ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv",
       ];
       const FOCUS_PLACEHOLDER = "Paste any Solana/EVM address, tx hash, .sol, .eth, or ask Anadu…";
-      const TYPE_MS = 38;
-      const DELETE_MS = 20;
-      const HOLD_MS = 1750;
+      const TYPE_MS = 34;
+      const DELETE_MS = 16;
+      const HOLD_MS = 1650;
       const GAP_MS = 280;
 
       let si = 0;
@@ -316,6 +354,8 @@
       let acc = 0;
       let lastTs = 0;
       let paused = false;
+      let visible = true;
+      let rafId = null;
 
       function setGhostVisible(show) {
         if (!ghost) return;
@@ -324,11 +364,34 @@
 
       function renderText(text, isMoving) {
         if (ghost && ghostText) {
-          if (ghostText.textContent !== text) ghostText.textContent = text;
+          if (ghostText.textContent !== text) {
+            ghostText.textContent = text;
+            if (ghostInner) {
+              ghost.classList.toggle("is-overflowing", ghostInner.scrollWidth > ghost.clientWidth);
+            }
+          }
           ghost.classList.toggle("is-typing", isMoving);
         } else {
           input.placeholder = text;
         }
+      }
+
+      function shouldRun() {
+        return visible && !paused && !input.value && !document.hidden && document.body.dataset.activeView === "home";
+      }
+
+      function startTyping() {
+        if (rafId || !shouldRun()) return;
+        lastTs = 0;
+        rafId = requestAnimationFrame(step);
+      }
+
+      function stopTyping() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastTs = 0;
       }
 
       if (document.activeElement === input || input.value) {
@@ -341,6 +404,7 @@
 
       input.addEventListener("focus", () => {
         paused = true;
+        stopTyping();
         setGhostVisible(false);
         input.placeholder = FOCUS_PLACEHOLDER;
       });
@@ -348,6 +412,7 @@
       input.addEventListener("input", () => {
         if (input.value) {
           paused = true;
+          stopTyping();
           setGhostVisible(false);
         }
       });
@@ -355,19 +420,18 @@
       input.addEventListener("blur", () => {
         if (!input.value) {
           paused = false;
-          lastTs = 0;
           if (ghost && ghostText) {
             input.placeholder = "";
             setGhostVisible(true);
           }
+          startTyping();
         }
       });
 
       function step(ts) {
-        const active = !paused && !input.value && document.body.dataset.activeView === "home";
-        if (!active) {
+        if (!shouldRun()) {
+          rafId = null;
           lastTs = 0;
-          requestAnimationFrame(step);
           return;
         }
 
@@ -416,10 +480,23 @@
           }
         }
 
-        requestAnimationFrame(step);
+        rafId = requestAnimationFrame(step);
       }
 
-      requestAnimationFrame(step);
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(entries => {
+          visible = Boolean(entries[0]?.isIntersecting);
+          if (visible) startTyping(); else stopTyping();
+        }, { threshold: 0.05 }).observe(input);
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) stopTyping(); else startTyping();
+      });
+      window.Casebook?.onRoute?.(route => {
+        if (route.view === "home") startTyping(); else stopTyping();
+      });
+
+      startTyping();
     }
 
     // Wire quick-start rows inside the floating Hero Command Card
@@ -483,8 +560,16 @@
     const wires = [...document.querySelectorAll("[data-wire-mod]")];
     const mosaicPixels = [...document.querySelectorAll("#arch-mosaic .mosaic-px")];
     const resCard = document.querySelector(".pipeline-resolved-card");
+    const stageEl = document.querySelector(".pipeline-stage");
     let idx = 0;
     let userPicked = false;
+    let pipelineVisible = true;
+
+    if ("IntersectionObserver" in window && stageEl) {
+      new IntersectionObserver(entries => {
+        pipelineVisible = Boolean(entries[0]?.isIntersecting);
+      }, { threshold: 0.05 }).observe(stageEl);
+    }
 
     function pulseMosaic() {
       if (!mosaicPixels.length) return;
@@ -498,9 +583,9 @@
     pulseMosaic();
     if (!reducedMotion && mosaicPixels.length) {
       setInterval(() => {
-        if (document.body.dataset.activeView !== "home") return;
+        if (!pipelineVisible || document.hidden || document.body.dataset.activeView !== "home") return;
         pulseMosaic();
-      }, 340);
+      }, 480);
     }
 
     function renderCase(i, withResolveMorph = false) {
@@ -545,7 +630,7 @@
     renderCase(0, false);
     if (!reducedMotion) {
       setInterval(() => {
-        if (userPicked || document.body.dataset.activeView !== "home") return;
+        if (userPicked || !pipelineVisible || document.hidden || document.body.dataset.activeView !== "home") return;
         idx = (idx + 1) % cases.length;
         renderCase(idx, true);
       }, 5400);
@@ -553,14 +638,18 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. FULL-WIDTH SCRIPTED LIVE TERMINAL DEMO
-     Scene A: Floating Spotlight auto-types 0xbf01…78e0 -> clicks match ->
-     Scene B: Expands smoothly into the 3-panel live Casebook terminal!
+     4. FULL-WIDTH SCRIPTED LIVE TERMINAL DEMO (rAF-driven smooth progression)
+     Visibly steps across: 1. Search -> 2. Anadu & Graph -> 3. Lean 4 Proofs
+     with silky char-by-char Spotlight typing & synced progress bar.
      ------------------------------------------------------------------------ */
   function initShowcaseStage() {
+    const frame = el("showcase-frame");
     const tabs = [...document.querySelectorAll("[data-showcase-tab]")];
+    const autoTab = tabs.find(t => t.dataset.showcaseTab === "auto");
+    const stepTabs = tabs.filter(t => t.dataset.showcaseTab !== "auto");
     const spotScene = el("demo-spotlight-scene");
     const termScene = el("demo-terminal-scene");
+    const spotRow = spotScene?.querySelector(".demo-spot-input-row");
     const spotTyped = el("demo-spot-typed");
     const spotHit = el("demo-spot-hit");
     const urlLabel = el("showcase-chrome-url");
@@ -600,117 +689,230 @@
       },
     ];
 
-    let anaduIdx = 0;
-    let leanIdx = 0;
-    let mode = "auto"; // "auto" | "spotlight" | "terminal" | "lean"
-    let demoPhase = "spotlight"; // inside auto loop
-    let autoTick = 0;
+    const STAGES = [
+      { id: "spotlight", duration: 3800 },
+      { id: "terminal", duration: 5200 },
+      { id: "lean", duration: 4500 },
+    ];
+    const FULL_QUERY = "0xbf01878d…78e0";
+    const SPOT_TYPE_MS = 1050; // smooth ~65ms/char across 16 chars
+
+    let stageIdx = 0;
+    let stageElapsed = 0;
+    let autoplay = !reducedMotion;
+    let visible = true;
+    let rafId = null;
+    let lastTs = 0;
+    let lastSpotChars = -1;
+    let lastAnaduIdx = -1;
+    let lastLeanIdx = -1;
 
     function paintAnadu(i) {
-      anaduIdx = i % ANADU_SEQ.length;
-      const s = ANADU_SEQ[anaduIdx];
+      const idx = Math.max(0, Math.min(ANADU_SEQ.length - 1, i));
+      if (idx === lastAnaduIdx) return;
+      lastAnaduIdx = idx;
+      const s = ANADU_SEQ[idx];
       if (anaduBox) anaduBox.dataset.phase = s.phase;
       if (anaduPill) anaduPill.textContent = s.pill;
       if (anaduTimer) anaduTimer.textContent = s.timer;
       if (anaduStatus) anaduStatus.textContent = s.status;
-      anaduSteps.forEach((row, idx) => {
+      anaduSteps.forEach((row, rIdx) => {
         const ico = row.querySelector(".mg-step-ico");
-        const completed = idx < s.done;
-        const active = idx === s.done;
-        row.classList.toggle("done", completed && idx < 2);
-        row.classList.toggle("proof", completed && idx >= 2);
+        const completed = rIdx < s.done;
+        const active = rIdx === s.done;
+        row.classList.toggle("done", completed && rIdx < 2);
+        row.classList.toggle("proof", completed && rIdx >= 2);
         row.classList.toggle("is-active", active);
-        row.classList.toggle("is-visible", idx <= s.done);
+        row.classList.toggle("is-visible", rIdx <= s.done);
         if (ico) ico.textContent = completed ? "✓" : active ? "◌" : "○";
       });
     }
 
     function paintLean(i) {
-      leanIdx = i % LEAN_SEQ.length;
-      const item = LEAN_SEQ[leanIdx];
+      const idx = ((i % LEAN_SEQ.length) + LEAN_SEQ.length) % LEAN_SEQ.length;
+      if (idx === lastLeanIdx) return;
+      lastLeanIdx = idx;
+      const item = LEAN_SEQ[idx];
       if (leanCode) leanCode.textContent = item.code;
       if (leanVerdict) leanVerdict.textContent = item.verdict;
       if (leanMs) leanMs.textContent = item.ms;
     }
 
-    function showScene(which) {
-      demoPhase = which;
-      const isSpot = which === "spotlight";
+    function syncTabsUI(progress = 0) {
+      const activeId = STAGES[stageIdx].id;
+      if (autoTab) {
+        autoTab.classList.toggle("is-autoplay", autoplay);
+        autoTab.setAttribute("aria-selected", "false");
+        autoTab.setAttribute("aria-pressed", String(autoplay));
+      }
+      stepTabs.forEach(t => {
+        const on = t.dataset.showcaseTab === activeId;
+        t.setAttribute("aria-selected", String(on));
+        t.classList.toggle("is-running", on && autoplay && !reducedMotion);
+        t.style.setProperty("--progress", on && autoplay ? progress.toFixed(4) : "0");
+      });
+    }
+
+    function enterStage(idx, resetAnim = true) {
+      stageIdx = ((idx % STAGES.length) + STAGES.length) % STAGES.length;
+      stageElapsed = 0;
+      const id = STAGES[stageIdx].id;
+      const isSpot = id === "spotlight";
+
       spotScene.hidden = !isSpot;
       termScene.hidden = isSpot;
+      if (!isSpot) {
+        termScene.dataset.focus = id === "lean" ? "lean" : "terminal";
+      }
+
       if (urlLabel) {
         urlLabel.textContent = isSpot
           ? "casebook.app / search · ⌘K"
-          : (mode === "lean" ? "casebook.app / proofs/Casebook.lean · Lean 4.36.0" : "casebook.app / anadu · 0xbf01…78e0");
+          : (id === "lean" ? "casebook.app / proofs/Casebook.lean · Lean 4.36.0" : "casebook.app / anadu · 0xbf01…78e0");
       }
-      if (!isSpot) paintAnadu(0);
-    }
 
-    function setMode(nextMode) {
-      mode = nextMode;
-      tabs.forEach(t => {
-        const on = t.dataset.showcaseTab === nextMode;
-        t.setAttribute("aria-selected", String(on));
-        t.classList.toggle("is-running", on && nextMode === "auto" && !reducedMotion);
-      });
-      if (nextMode === "spotlight") {
-        showScene("spotlight");
-        if (spotTyped) spotTyped.textContent = "0xbf01878d…78e0";
-      } else if (nextMode === "terminal") {
-        showScene("terminal");
+      if (isSpot) {
+        spotHit?.classList.remove("is-clicking");
+        if (resetAnim && !reducedMotion) {
+          lastSpotChars = -1;
+          if (spotTyped) spotTyped.textContent = "";
+          spotRow?.classList.add("is-typing");
+        } else {
+          lastSpotChars = FULL_QUERY.length;
+          if (spotTyped) spotTyped.textContent = FULL_QUERY;
+          spotRow?.classList.remove("is-typing");
+        }
+      } else if (id === "terminal") {
+        lastAnaduIdx = -1;
+        paintAnadu(resetAnim && !reducedMotion ? 0 : 4);
+      } else if (id === "lean") {
+        lastAnaduIdx = -1;
         paintAnadu(4);
-      } else if (nextMode === "lean") {
-        showScene("terminal");
-        paintAnadu(4);
+        lastLeanIdx = -1;
         paintLean(0);
-      } else {
-        autoTick = 0;
-        showScene("spotlight");
       }
+      syncTabsUI(0);
     }
 
-    tabs.forEach(t => t.addEventListener("click", () => setMode(t.dataset.showcaseTab)));
-    spotHit?.addEventListener("click", () => setMode("terminal"));
+    function shouldAnimate() {
+      return !reducedMotion && visible && !document.hidden && document.body.dataset.activeView === "home";
+    }
 
-    paintAnadu(4);
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      lastTs = 0;
+    }
+
+    function startLoop() {
+      if (rafId || !shouldAnimate()) return;
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(ts) {
+      if (!shouldAnimate()) {
+        rafId = null;
+        lastTs = 0;
+        return;
+      }
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(ts - lastTs, 100);
+      lastTs = ts;
+      stageElapsed += dt;
+
+      const stage = STAGES[stageIdx];
+      const p = Math.min(1, stageElapsed / stage.duration);
+
+      if (stage.id === "spotlight") {
+        const chars = Math.min(FULL_QUERY.length, Math.floor((stageElapsed / SPOT_TYPE_MS) * FULL_QUERY.length));
+        if (chars !== lastSpotChars) {
+          lastSpotChars = chars;
+          if (spotTyped) spotTyped.textContent = FULL_QUERY.slice(0, chars);
+        }
+        spotRow?.classList.toggle("is-typing", chars < FULL_QUERY.length);
+        const clicking = autoplay && stageElapsed >= 2750 && stageElapsed <= 3250;
+        spotHit?.classList.toggle("is-clicking", clicking);
+      } else if (stage.id === "terminal") {
+        const aIdx = Math.min(ANADU_SEQ.length - 1, Math.floor((stageElapsed / 4100) * ANADU_SEQ.length));
+        paintAnadu(aIdx);
+      } else if (stage.id === "lean") {
+        const lIdx = Math.floor(stageElapsed / 1500) % LEAN_SEQ.length;
+        paintLean(lIdx);
+      }
+
+      if (autoplay) {
+        const activeTab = stepTabs[stageIdx];
+        if (activeTab) activeTab.style.setProperty("--progress", p.toFixed(4));
+        if (stageElapsed >= stage.duration) {
+          enterStage(stageIdx + 1, true);
+        }
+      } else if (stage.id === "spotlight" && stageElapsed >= SPOT_TYPE_MS + 400) {
+        // Done replaying manual Spotlight preview; stop rAF until user interacts
+        spotRow?.classList.remove("is-typing");
+        rafId = null;
+        lastTs = 0;
+        return;
+      } else if (stage.id === "terminal" && stageElapsed >= 4400) {
+        // Done replaying manual Terminal preview; stop rAF until user interacts
+        rafId = null;
+        lastTs = 0;
+        return;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    tabs.forEach(t => {
+      t.addEventListener("click", () => {
+        const key = t.dataset.showcaseTab;
+        if (key === "auto") {
+          autoplay = !autoplay;
+          if (autoplay) {
+            enterStage(stageIdx, true);
+            startLoop();
+          } else {
+            syncTabsUI(0);
+          }
+          return;
+        }
+        const targetIdx = STAGES.findIndex(s => s.id === key);
+        if (targetIdx >= 0) {
+          autoplay = false;
+          enterStage(targetIdx, true);
+          startLoop();
+        }
+      });
+    });
+
+    spotHit?.addEventListener("click", () => {
+      autoplay = false;
+      enterStage(1, true);
+      startLoop();
+    });
+
+    if ("IntersectionObserver" in window && frame) {
+      new IntersectionObserver(entries => {
+        visible = Boolean(entries[0]?.isIntersecting);
+        if (visible) startLoop(); else stopLoop();
+      }, { threshold: 0.08 }).observe(frame);
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopLoop(); else startLoop();
+    });
+    window.Casebook?.onRoute?.(route => {
+      if (route.view === "home") startLoop(); else stopLoop();
+    });
+
     paintLean(0);
     if (reducedMotion) {
-      setMode("terminal");
-      return;
+      enterStage(1, false);
+    } else {
+      enterStage(0, true);
+      startLoop();
     }
-
-    setMode("auto");
-    const FULL_QUERY = "0xbf01878d…78e0";
-
-    // Drive smooth 10.5s full cinema loop (3s Spotlight auto-type & click -> 7.5s Live 3-Panel Terminal!)
-    setInterval(() => {
-      if (document.body.dataset.activeView !== "home") return;
-      if (mode === "auto") {
-        autoTick = (autoTick + 1) % 35; // 35 * 300ms = 10.5s cycle
-        if (autoTick === 0) {
-          showScene("spotlight");
-          if (spotTyped) spotTyped.textContent = "";
-          spotHit?.classList.remove("is-clicking");
-        } else if (autoTick <= 8) {
-          const chars = Math.min(FULL_QUERY.length, autoTick * 2);
-          if (spotTyped) spotTyped.textContent = FULL_QUERY.slice(0, chars);
-        } else if (autoTick === 9) {
-          spotHit?.classList.add("is-clicking");
-        } else if (autoTick === 10) {
-          spotHit?.classList.remove("is-clicking");
-          showScene("terminal");
-        } else if (autoTick > 10 && (autoTick - 10) % 4 === 0) {
-          paintAnadu(Math.min(4, Math.floor((autoTick - 10) / 4)));
-        }
-        if (autoTick === 22) paintLean(leanIdx + 1);
-      } else if (mode === "terminal") {
-        autoTick++;
-        if (autoTick % 4 === 0) paintAnadu(anaduIdx + 1);
-      } else if (mode === "lean") {
-        autoTick++;
-        if (autoTick % 10 === 0) paintLean(leanIdx + 1);
-      }
-    }, 300);
   }
 
   /* ------------------------------------------------------------------------
@@ -1253,7 +1455,25 @@
     });
   }
 
+  /* ------------------------------------------------------------------------
+     10. OFF-SCREEN ANIMATION PAUSING (keeps scrolling & typing at 60fps)
+     ------------------------------------------------------------------------ */
+  function initOffscreenObserver() {
+    if (!("IntersectionObserver" in window)) return;
+    const targets = document.querySelectorAll(
+      ".hero-stage, .pipeline-stage, #showcase-frame, .visual-carousel-viewport, .home-live-strip"
+    );
+    if (!targets.length) return;
+    const io = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.classList.toggle("is-offscreen", !entry.isIntersecting);
+      }
+    }, { rootMargin: "80px 0px", threshold: 0.01 });
+    targets.forEach(node => io.observe(node));
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    initOffscreenObserver();
     initHeroCanvas();
     initHeroSearch();
     initPipelineLoop();

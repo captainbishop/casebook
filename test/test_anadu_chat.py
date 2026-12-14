@@ -84,6 +84,29 @@ class AnaduChatTests(unittest.TestCase):
         self.assertEqual(res["proofs"][0]["value"], 807765)
         self.assertIn("807765", res["answer"])
 
+    def test_deterministic_investigator_handles_instructions_without_action_key(self):
+        def fake_reader(req, profiles, traces):
+            if req["tool"] == "trace":
+                return {
+                    "signature": SAMPLE_SIG, "slot": 480352444, "success": True,
+                    "instructions": {
+                        "items": [
+                            {"path": "0", "rpc_type": "transfer", "program": "11111111111111111111111111111111"},
+                            {"path": "1.0", "action": "swap", "program": SAMPLE_PROG},
+                        ],
+                        "next_offset": None,
+                    },
+                    "program_interfaces": {}, "balance_check": {"status": "reconciled"},
+                    "balances": {"tokens": {"items": []}},
+                }
+            raise AssertionError(req)
+
+        with patch.dict(os.environ, {"ANADU_API_URL": ""}):
+            res = investigate(f"Decode {SAMPLE_SIG}", reader=fake_reader)
+        self.assertEqual(res["status"], "answered")
+        self.assertIn("#0 transfer", res["answer"])
+        self.assertIn("#1.0 swap", res["answer"])
+
 
 if __name__ == "__main__":
     unittest.main()
