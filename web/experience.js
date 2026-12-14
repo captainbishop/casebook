@@ -16,12 +16,15 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = sel => document.querySelector(sel);
   const el = id => document.getElementById(id);
+  const TYPING_CHAR_MS = 34;
+  const TYPING_DELETE_MS = 16;
 
   /* ------------------------------------------------------------------------
-     1. REAL-TIME HALFTONE VIDEO CINEMA + 3D DOTTED GLOBE HERO CANVAS
+     1. REAL-TIME HALFTONE VIDEO CINEMA HERO CANVAS
      Samples live frames from #hero-bg-video into a monochrome dot-matrix
-     halftone grid, then layers our rotating 3D dotted globe + relay arcs
-     directly over it. Auto-pauses off-home, off-screen, or reduced-motion.
+     halftone grid directly over the background video without any static
+     center orb blocking playback. Auto-pauses off-home, off-screen, or
+     under reduced-motion.
      ------------------------------------------------------------------------ */
   function initHeroCanvas() {
     const canvas = el("hero-halftone-canvas");
@@ -30,7 +33,7 @@
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    // Tiny offscreen luminance sampler for zero-lag 60fps halftone dot conversion
+    // Tiny offscreen luminance sampler for zero-lag halftone dot conversion
     const sampleW = 92;
     const sampleH = 52;
     const sampleCanvas = document.createElement("canvas");
@@ -47,22 +50,6 @@
     const TWO_PI = Math.PI * 2;
     const ALPHA_BUCKETS = 6;
     const FRAME_INTERVAL = 32; // ~30fps ambient canvas keeps CPU/GPU headroom free for UI & typing
-
-    // Precompute fibonacci sphere points once for 60fps zero-alloc rendering
-    const GLOBE_N = 860;
-    const pts = [];
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < GLOBE_N; i++) {
-      const y = 1 - (i / (GLOBE_N - 1)) * 2;
-      const r = Math.sqrt(Math.max(0, 1 - y * y));
-      const theta = golden * i;
-      pts.push({ x: Math.cos(theta) * r, y, z: Math.sin(theta) * r, phase: (i * 0.37) % (Math.PI * 2) });
-    }
-
-    // Cross-chain relay arcs (pairs of indices on the globe)
-    const arcs = [
-      [110, 420], [180, 610], [260, 740], [340, 150], [520, 820], [640, 290],
-    ];
 
     function syncVideoPlayback() {
       if (!video) return;
@@ -96,9 +83,8 @@
 
       const cx = width * 0.5;
       const cy = height * 0.43;
-      const radius = Math.min(width, height) * 0.35;
 
-      // Layer 1: Live Video -> Real-Time Halftone Dot-Matrix Grid (throttled readback + bucketed paths)
+      // Live Video -> Real-Time Halftone Dot-Matrix Grid (throttled readback + bucketed paths)
       if (video && sampleCtx && video.readyState >= 2 && video.videoWidth > 0) {
         if (!cachedVideoPixels || (ts || 0) - lastVideoSample >= 33) {
           try {
@@ -183,14 +169,14 @@
       } else {
         // Fallback architectural halftone grid before video frame arrives
         const sweepY = ((t * 140) % (height + 240)) - 120;
+        const maxDist = Math.hypot(width * 0.52, height * 0.54);
         for (let r = 0; r < rows; r++) {
           const py = r * step;
           const bandBoost = Math.max(0, 1 - Math.abs(py - sweepY) / 140) * 0.09;
           for (let c = 0; c < cols; c++) {
             const px = c * step;
             const dist = Math.hypot(px - cx, py - cy);
-            if (dist > radius * 1.95) continue;
-            const fade = Math.max(0, 1 - dist / (radius * 1.95));
+            const fade = Math.max(0, 1 - dist / maxDist);
             const alpha = (0.045 + bandBoost) * fade;
             if (alpha < 0.012) continue;
             ctx.fillStyle = `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
@@ -198,89 +184,16 @@
           }
         }
       }
+    }
 
-      // Layer 2: Rotating 3D Halftone Dotted Globe (alpha-bucketed for minimal draw calls)
-      const rotY = t * 1.15;
-      const rotX = 0.24;
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-
-      const projected = new Array(GLOBE_N);
-      const gBuckets = Array.from({ length: ALPHA_BUCKETS }, () => []);
-      const gPulse = [];
-      for (let i = 0; i < GLOBE_N; i++) {
-        const p = pts[i];
-        const x1 = p.x * cosY - p.z * sinY;
-        const z1 = p.x * sinY + p.z * cosY;
-        const y2 = p.y * cosX - z1 * sinX;
-        const z2 = p.y * sinX + z1 * cosX;
-        const sx = cx + x1 * radius;
-        const sy = cy + y2 * radius;
-        projected[i] = { sx, sy, z: z2 };
-
-        if (z2 < -0.25) continue;
-        const depth = (z2 + 0.25) / 1.25;
-        const cluster = 0.55 + 0.45 * Math.sin(p.x * 4.2 + p.y * 3.1) * Math.cos(p.z * 3.8);
-        const dotR = (0.9 + depth * 2.2) * (0.65 + cluster * 0.55);
-        const pulse = Math.sin(t * 9 + p.phase) > 0.94;
-        const alpha = Math.min(0.82, depth * depth * (0.44 + cluster * 0.36));
-
-        if (pulse) {
-          gPulse.push(sx, sy, dotR * 1.45);
-        } else {
-          const bi = Math.min(ALPHA_BUCKETS - 1, Math.floor((alpha / 0.82) * ALPHA_BUCKETS));
-          gBuckets[bi].push(sx, sy, dotR);
-        }
-      }
-
-      for (let bi = 0; bi < ALPHA_BUCKETS; bi++) {
-        const arr = gBuckets[bi];
-        if (!arr.length) continue;
-        const a = ((bi + 0.5) / ALPHA_BUCKETS) * 0.82;
-        ctx.fillStyle = `rgba(${baseRGB}, ${a.toFixed(3)})`;
-        ctx.beginPath();
-        for (let i = 0; i < arr.length; i += 3) {
-          const sx = arr[i], sy = arr[i + 1], dr = arr[i + 2];
-          ctx.moveTo(sx + dr, sy);
-          ctx.arc(sx, sy, dr, 0, TWO_PI);
-        }
-        ctx.fill();
-      }
-      if (gPulse.length) {
-        ctx.fillStyle = `rgba(${accentRGB}, 0.85)`;
-        ctx.beginPath();
-        for (let i = 0; i < gPulse.length; i += 3) {
-          const sx = gPulse[i], sy = gPulse[i + 1], dr = gPulse[i + 2];
-          ctx.moveTo(sx + dr, sy);
-          ctx.arc(sx, sy, dr, 0, TWO_PI);
-        }
-        ctx.fill();
-      }
-
-      // Animated cross-chain signal arcs across front hemisphere
-      ctx.lineWidth = 1.2;
-      for (let k = 0; k < arcs.length; k++) {
-        const a = projected[arcs[k][0]];
-        const b = projected[arcs[k][1]];
-        if (!a || !b || a.z < 0 || b.z < 0) continue;
-        const mx = (a.sx + b.sx) * 0.5;
-        const my = (a.sy + b.sy) * 0.5 - 38;
-        const arcAlpha = Math.min(a.z, b.z) * 0.44;
-        ctx.beginPath();
-        ctx.moveTo(a.sx, a.sy);
-        ctx.quadraticCurveTo(mx, my, b.sx, b.sy);
-        ctx.strokeStyle = `rgba(${accentRGB}, ${arcAlpha.toFixed(3)})`;
-        ctx.stroke();
-
-        const u = (t * 2.2 + k * 0.27) % 1;
-        const inv = 1 - u;
-        const px = inv * inv * a.sx + 2 * inv * u * mx + u * u * b.sx;
-        const py = inv * inv * a.sy + 2 * inv * u * my + u * u * b.sy;
-        ctx.beginPath();
-        ctx.arc(px, py, 2.3, 0, TWO_PI);
-        ctx.fillStyle = `rgba(${accentRGB}, ${Math.min(0.95, arcAlpha * 2.4).toFixed(3)})`;
-        ctx.fill();
-      }
+    if (video) {
+      const onVideoReady = () => {
+        lastVideoSample = -1000;
+        syncVideoPlayback();
+        if (document.body.dataset.activeView === "home") drawFrame(performance.now());
+      };
+      video.addEventListener("loadeddata", onVideoReady, { passive: true });
+      video.addEventListener("canplay", onVideoReady, { passive: true });
     }
 
     function loop(ts) {
@@ -343,8 +256,8 @@
         "ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv",
       ];
       const FOCUS_PLACEHOLDER = "Paste any Solana/EVM address, tx hash, .sol, .eth, or ask Anadu…";
-      const TYPE_MS = 34;
-      const DELETE_MS = 16;
+      const TYPE_MS = TYPING_CHAR_MS;
+      const DELETE_MS = TYPING_DELETE_MS;
       const HOLD_MS = 1650;
       const GAP_MS = 280;
 
@@ -650,6 +563,8 @@
     const spotScene = el("demo-spotlight-scene");
     const termScene = el("demo-terminal-scene");
     const spotRow = spotScene?.querySelector(".demo-spot-input-row");
+    const spotTypeWrap = spotRow?.querySelector(".demo-spot-type-wrap");
+    const spotTypeInner = spotRow?.querySelector(".demo-spot-type-inner");
     const spotTyped = el("demo-spot-typed");
     const spotHit = el("demo-spot-hit");
     const urlLabel = el("showcase-chrome-url");
@@ -690,12 +605,13 @@
     ];
 
     const STAGES = [
-      { id: "spotlight", duration: 3800 },
+      { id: "spotlight", duration: 4400 },
       { id: "terminal", duration: 5200 },
       { id: "lean", duration: 4500 },
     ];
-    const FULL_QUERY = "0xbf01878d…78e0";
-    const SPOT_TYPE_MS = 1050; // smooth ~65ms/char across 16 chars
+    const FULL_QUERY = "0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0";
+    const SPOT_LEAD_MS = 180;
+    const SPOT_TYPE_MS = SPOT_LEAD_MS + FULL_QUERY.length * TYPING_CHAR_MS;
 
     let stageIdx = 0;
     let stageElapsed = 0;
@@ -703,9 +619,20 @@
     let visible = true;
     let rafId = null;
     let lastTs = 0;
-    let lastSpotChars = -1;
+    let spotChars = 0;
+    let spotAcc = 0;
     let lastAnaduIdx = -1;
     let lastLeanIdx = -1;
+
+    function renderSpotText(text, isMoving) {
+      if (spotTyped && spotTyped.textContent !== text) {
+        spotTyped.textContent = text;
+        if (spotTypeWrap && spotTypeInner) {
+          spotTypeWrap.classList.toggle("is-overflowing", spotTypeInner.scrollWidth > spotTypeWrap.clientWidth);
+        }
+      }
+      spotRow?.classList.toggle("is-typing", isMoving);
+    }
 
     function paintAnadu(i) {
       const idx = Math.max(0, Math.min(ANADU_SEQ.length - 1, i));
@@ -773,14 +700,13 @@
 
       if (isSpot) {
         spotHit?.classList.remove("is-clicking");
+        spotAcc = 0;
         if (resetAnim && !reducedMotion) {
-          lastSpotChars = -1;
-          if (spotTyped) spotTyped.textContent = "";
-          spotRow?.classList.add("is-typing");
+          spotChars = 0;
+          renderSpotText("", false);
         } else {
-          lastSpotChars = FULL_QUERY.length;
-          if (spotTyped) spotTyped.textContent = FULL_QUERY;
-          spotRow?.classList.remove("is-typing");
+          spotChars = FULL_QUERY.length;
+          renderSpotText(FULL_QUERY, false);
         }
       } else if (id === "terminal") {
         lastAnaduIdx = -1;
@@ -827,13 +753,20 @@
       const p = Math.min(1, stageElapsed / stage.duration);
 
       if (stage.id === "spotlight") {
-        const chars = Math.min(FULL_QUERY.length, Math.floor((stageElapsed / SPOT_TYPE_MS) * FULL_QUERY.length));
-        if (chars !== lastSpotChars) {
-          lastSpotChars = chars;
-          if (spotTyped) spotTyped.textContent = FULL_QUERY.slice(0, chars);
+        if (stageElapsed >= SPOT_LEAD_MS && spotChars < FULL_QUERY.length) {
+          spotAcc += dt;
+          let changed = false;
+          while (spotAcc >= TYPING_CHAR_MS && spotChars < FULL_QUERY.length) {
+            spotAcc -= TYPING_CHAR_MS;
+            spotChars++;
+            changed = true;
+          }
+          if (changed) renderSpotText(FULL_QUERY.slice(0, spotChars), spotChars < FULL_QUERY.length);
+          else spotRow?.classList.add("is-typing");
+        } else if (spotChars >= FULL_QUERY.length) {
+          spotRow?.classList.remove("is-typing");
         }
-        spotRow?.classList.toggle("is-typing", chars < FULL_QUERY.length);
-        const clicking = autoplay && stageElapsed >= 2750 && stageElapsed <= 3250;
+        const clicking = autoplay && stageElapsed >= 3250 && stageElapsed <= 3800;
         spotHit?.classList.toggle("is-clicking", clicking);
       } else if (stage.id === "terminal") {
         const aIdx = Math.min(ANADU_SEQ.length - 1, Math.floor((stageElapsed / 4100) * ANADU_SEQ.length));

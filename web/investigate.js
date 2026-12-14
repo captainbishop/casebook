@@ -864,15 +864,16 @@
     for (const [sym, label] of [["SOL", "Solana"], ["ETH", "Ethereum"], ["BTC", "Bitcoin"]]) {
       const p = prices[sym];
       const card = element("div", undefined, "pulse-price-card");
+      const top = element("div", undefined, "pulse-price-top");
       const left = element("div", undefined, "pulse-price-left");
-      const info = element("div", undefined, "pulse-price-meta");
-      info.append(element("span", `${label} (${sym})`, "kpi-label"), element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "kpi-value mono"));
-      left.append(makeCoinIcon(sym), info);
+      left.append(makeCoinIcon(sym), element("span", `${label} (${sym})`, "kpi-label"));
       const ch = p?.change_24h;
       const chBadge = ch != null
         ? badge(`${ch >= 0 ? "+" : ""}${Number(ch).toFixed(2)}%`, ch >= 0 ? "ok" : "bad")
         : badge("24h —", "neutral");
-      card.append(left, chBadge);
+      top.append(left, chBadge);
+      const val = element("strong", p?.usd != null ? fmtUsd(p.usd) : "—", "kpi-value mono pulse-price-val");
+      card.append(top, val);
       mktStrip.append(card);
     }
 

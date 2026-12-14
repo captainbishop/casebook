@@ -11,18 +11,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c14'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261214d">
+  <link rel="stylesheet" href="styles.css?v=20261214f">
   <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
   <script src="app.js?v=20261214d" defer></script>
-  <script src="investigate.js?v=20261214b" defer></script>
+  <script src="investigate.js?v=20261214f" defer></script>
   <script src="protocols.js?v=20261214d" defer></script>
   <script src="cases-graph.js?v=20261214b" defer></script>
   <script src="intel-tools.js?v=20261214b" defer></script>
-  <script src="experience.js?v=20261214d" defer></script>
+  <script src="experience.js?v=20261214f" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main workspace</a>
@@ -103,7 +103,7 @@
            ================================================================== -->
       <section id="home" data-view="home" aria-labelledby="landing-headline">
 
-        <!-- 0A. Full-Viewport Centered Hero with Halftone Video Cinema + 3D Globe -->
+        <!-- 0A. Full-Viewport Centered Hero with Halftone Video Cinema -->
         <div class="hero-stage">
           <video id="hero-bg-video" class="hero-bg-video" src="hero-bg.mp4" poster="hero-bg-poster.jpg"
                  muted loop playsinline autoplay preload="auto" aria-hidden="true"></video>
@@ -361,8 +361,7 @@
                   <div class="demo-spotlight-box">
                     <div class="demo-spot-input-row">
                       <svg class="ico omnibox-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                      <span id="demo-spot-typed" class="mono small">0xbf01878d…78e0</span>
-                      <span class="demo-caret" aria-hidden="true"></span>
+                      <span class="demo-spot-type-wrap"><span class="demo-spot-type-inner"><span id="demo-spot-typed" class="mono small">0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0</span><span class="demo-caret" aria-hidden="true"></span></span></span>
                     </div>
                     <div class="demo-spot-group">CASEBOOK MATCHES</div>
                     <div class="demo-spot-row is-selected" id="demo-spot-hit">
@@ -805,27 +804,57 @@
           <section id="network-pulse-board" class="stack">
             <div class="chain-selector-grid" aria-label="Supported chains">
               <button type="button" class="chain-card" data-chain-quick="Solana" data-chain-sample="ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv">
-                <div class="chain-card-left"><span class="hero-trending-icon">S</span><div><strong>Solana</strong><span>SOL · CPI / IDL</span></div></div>
+                <div class="chain-card-left">
+                  <span class="coin-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="cb-chain-sol" x1="2" y1="21" x2="22" y2="3" gradientUnits="userSpaceOnUse"><stop stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M5.2 16.3a.8.8 0 01.57-.24h13.8a.4.4 0 01.28.68l-2.75 2.75a.8.8 0 01-.57.24H2.73a.4.4 0 01-.28-.68l2.75-2.75zm0-11.8a.8.8 0 01.57-.24h13.8a.4.4 0 01.28.68L17.1 7.7a.8.8 0 01-.57.24H2.73a.4.4 0 01-.28-.68L5.2 4.5zm13.9 5.88a.8.8 0 00-.57-.24H4.73a.4.4 0 00-.28.68l2.75 2.75a.8.8 0 00.57.24h13.8a.4.4 0 00.28-.68l-2.75-2.75z" fill="url(#cb-chain-sol)"/></svg>
+                  </span>
+                  <div><strong>Solana</strong><span>SOL · CPI / IDL</span></div>
+                </div>
                 <span class="chain-card-arrow">↗</span>
               </button>
               <button type="button" class="chain-card" data-chain-quick="Ethereum" data-chain-sample="0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0">
-                <div class="chain-card-left"><span class="hero-trending-icon">Ξ</span><div><strong>Ethereum</strong><span>ETH · ERC-20</span></div></div>
+                <div class="chain-card-left">
+                  <span class="coin-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5L6.2 12.15 12 15.6l5.8-3.45L12 2.5z" fill="#8EA8FF"/><path d="M12 2.5v13.1l5.8-3.45L12 2.5z" fill="#627EEA"/><path d="M12 16.85L6.2 13.4 12 21.5l5.8-8.1-5.8 3.45z" fill="#8EA8FF"/><path d="M12 16.85V21.5l5.8-8.1-5.8 3.45z" fill="#627EEA"/></svg>
+                  </span>
+                  <div><strong>Ethereum</strong><span>ETH · ERC-20</span></div>
+                </div>
                 <span class="chain-card-arrow">↗</span>
               </button>
               <button type="button" class="chain-card" data-chain-quick="Arbitrum" data-chain-sample="vitalik.eth">
-                <div class="chain-card-left"><span class="hero-trending-icon">A</span><div><strong>Arbitrum</strong><span>ARB · L2</span></div></div>
+                <div class="chain-card-left">
+                  <span class="coin-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1L12 2.2z" fill="#213147" stroke="#96BEDC" stroke-width="1.3"/><path d="M11.1 7.6L6.9 16.5h2.2l2.9-6.2 1.2 2.6-1.7 3.6h2.2l1.6-3.4-.9-1.9-1.2-2.6c-.3-.7-.8-1-1.3-1h-.8z" fill="#FFFFFF"/><path d="M14.3 11.4l2.4 5.1h2.2l-3.5-7.4-1.1 2.3z" fill="#12AAFF"/><path d="M12.6 14.9l1.2 2.6h2.1l-2.2-4.8-1.1 2.2z" fill="#12AAFF"/></svg>
+                  </span>
+                  <div><strong>Arbitrum</strong><span>ARB · L2</span></div>
+                </div>
                 <span class="chain-card-arrow">↗</span>
               </button>
               <button type="button" class="chain-card" data-chain-quick="Base" data-chain-sample="vitalik.eth">
-                <div class="chain-card-left"><span class="hero-trending-icon">B</span><div><strong>Base</strong><span>ETH · L2</span></div></div>
+                <div class="chain-card-left">
+                  <span class="coin-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.2A9.8 9.8 0 1 1 2.25 13.15h9.75v-2.3H2.25A9.8 9.8 0 0 1 12 2.2z" fill="#0052FF"/></svg>
+                  </span>
+                  <div><strong>Base</strong><span>ETH · L2</span></div>
+                </div>
                 <span class="chain-card-arrow">↗</span>
               </button>
               <button type="button" class="chain-card" data-chain-quick="Bitcoin" data-chain-sample="bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh">
-                <div class="chain-card-left"><span class="hero-trending-icon">₿</span><div><strong>Bitcoin</strong><span>BTC · UTXO</span></div></div>
+                <div class="chain-card-left">
+                  <span class="coin-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10.5" fill="#F7931A"/><path d="M15.4 10.6c.24-1.6-1-2.46-2.66-3.04l.54-2.18-1.33-.33-.53 2.12c-.35-.09-.71-.17-1.06-.25l.53-2.13-1.33-.33-.54 2.18c-.29-.07-.57-.13-.85-.2l-1.84-.46-.35 1.42s.98.22.96.24c.54.13.63.49.62.77l-.62 2.48c.04.01.08.02.14.04l-.14-.03-.87 3.48c-.07.16-.23.41-.61.32.01.02-.96-.24-.96-.24l-.66 1.52 1.73.43c.32.08.64.17.95.25l-.55 2.2 1.33.33.54-2.18c.36.1.72.19 1.06.28l-.54 2.16 1.33.33.55-2.2c2.27.43 3.98.26 4.7-1.8.58-1.66-.03-2.61-1.22-3.23.87-.2 1.52-.77 1.7-1.95zm-3.04 4.26c-.41 1.66-3.2.76-4.1.54l.73-2.94c.9.22 3.8.67 3.37 2.4zm.41-4.29c-.38 1.51-2.7.74-3.45.55l.66-2.67c.75.19 3.18.54 2.79 2.12z" fill="#fff"/></svg>
+                  </span>
+                  <div><strong>Bitcoin</strong><span>BTC · UTXO</span></div>
+                </div>
                 <span class="chain-card-arrow">↗</span>
               </button>
               <button type="button" class="chain-card" data-chain-quick="Tron" data-chain-sample="TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL">
-                <div class="chain-card-left"><span class="hero-trending-icon">T</span><div><strong>Tron</strong><span>TRX · TRC-20</span></div></div>
+                <div class="chain-card-left">
+                  <span class="coin-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M3.4 4.5l16.9 3.1-9.6 12.9L3.4 4.5z" stroke="#FF060A" stroke-width="1.5" stroke-linejoin="round"/><path d="M3.4 4.5l8.8 6.4 8.1-3.3M12.2 10.9l-1.5 9.6M16.7 6.9l-4.5 4" stroke="#FF060A" stroke-width="1.3" stroke-linejoin="round"/></svg>
+                  </span>
+                  <div><strong>Tron</strong><span>TRX · TRC-20</span></div>
+                </div>
                 <span class="chain-card-arrow">↗</span>
               </button>
             </div>
