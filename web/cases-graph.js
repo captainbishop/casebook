@@ -685,6 +685,11 @@
     clearGraph,
     fitToView,
     autoLayout,
+    getSnapshot() {
+      return activeCase
+        ? { title: activeCase.title || "", graph: activeCase.graph || { nodes: [], edges: [], memos: [] } }
+        : { title: "", graph: { nodes: [], edges: [], memos: [] } };
+    },
     loadCaseObject(caseObj) {
       setActiveCase(caseObj, { shouldLayout: true });
       refreshCases();

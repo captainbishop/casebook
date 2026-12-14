@@ -628,6 +628,216 @@
      ======================================================================== */
   const sessionEvidence = [];
   const chatHistory = [];
+  let activeThreadId = null;
+  let savedThreads = [];
+  const DRAFT_KEY_PREFIX = "casebook-anadu-active-thread-v1:";
+
+  function currentOwnerKey() {
+    return window.CasebookAuth?.getWallet?.() || "local";
+  }
+
+  function draftStorageKey() {
+    return DRAFT_KEY_PREFIX + currentOwnerKey();
+  }
+
+  function serializeMessagesForStorage(list) {
+    return (list || []).slice(-60).map(m => ({
+      role: m.role,
+      question: m.question || "",
+      text: m.text || "",
+      model: m.model || "",
+      mode: m.mode || "",
+      observations: m.observations || [],
+      proofs: m.proofs || [],
+      thoughts: m.thoughts || [],
+      assembled_case: m.assembled_case || null,
+      report: m.report || null,
+    }));
+  }
+
+  function writeLocalDraft() {
+    try {
+      if (!chatHistory.length && !sessionEvidence.length) {
+        localStorage.removeItem(draftStorageKey());
+        return;
+      }
+      const snap = window.CasebookGraph?.getSnapshot?.() || { title: "", graph: { nodes: [], edges: [], memos: [] } };
+      localStorage.setItem(draftStorageKey(), JSON.stringify({
+        id: activeThreadId,
+        title: snap.title || "",
+        seed: activeCaseSeed || {},
+        messages: serializeMessagesForStorage(chatHistory),
+        evidence: sessionEvidence.slice(-120),
+        graph: snap.graph || { nodes: [], edges: [], memos: [] },
+        updated_at: new Date().toISOString(),
+      }));
+    } catch {}
+  }
+
+  async function saveActiveThread() {
+    writeLocalDraft();
+    if (!chatHistory.length && !sessionEvidence.length) return;
+    if (!localServer) return;
+    try {
+      const snap = window.CasebookGraph?.getSnapshot?.() || { title: "", graph: { nodes: [], edges: [], memos: [] } };
+      const resp = await fetch("/api/threads", {
+        method: "POST",
+        headers: (window.CasebookAuth?.authHeaders || (h => h))({ "Content-Type": "application/json", Accept: "application/json" }),
+        body: JSON.stringify({
+          id: activeThreadId,
+          title: snap.title || "",
+          seed: activeCaseSeed || {},
+          messages: serializeMessagesForStorage(chatHistory),
+          evidence: sessionEvidence.slice(-120),
+          graph: snap.graph || { nodes: [], edges: [], memos: [] },
+        }),
+      });
+      if (resp.ok) {
+        const saved = await resp.json();
+        if (saved?.id) {
+          activeThreadId = saved.id;
+          writeLocalDraft();
+        }
+        refreshThreadList();
+      }
+    } catch {}
+  }
+
+  function renderHistoryDrawer() {
+    const list = el("anadu-history-list");
+    const countEl = el("anadu-history-count");
+    const noteEl = el("anadu-history-sync-note");
+    const walletCta = el("anadu-history-wallet-cta");
+    const wallet = window.CasebookAuth?.getWallet?.();
+
+    if (countEl) countEl.textContent = savedThreads.length ? `(${savedThreads.length})` : "";
+    if (noteEl) {
+      noteEl.textContent = wallet
+        ? `Synced to Solana wallet ${wallet.slice(0, 4)}…${wallet.slice(-4)} · Persists across refresh`
+        : "Auto-saved locally · Connect Solana wallet to bind history to your address";
+    }
+    if (walletCta) walletCta.hidden = Boolean(wallet);
+    if (!list) return;
+
+    list.replaceChildren();
+    if (!savedThreads.length) {
+      list.append(element("div", "No saved investigations yet. Every Anadu prompt auto-saves here.", "muted xs anadu-history-empty"));
+      return;
+    }
+    for (const t of savedThreads) {
+      const row = element("div", undefined, "anadu-history-row" + (t.id === activeThreadId ? " is-active" : ""));
+      const mainBtn = element("button", undefined, "anadu-history-open");
+      mainBtn.type = "button";
+      const metaParts = [`${t.message_count || 0} msgs`];
+      if (t.node_count) metaParts.push(`${t.node_count} nodes`);
+      if (t.updated_at) metaParts.push(new Date(t.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      mainBtn.append(
+        element("strong", t.title || "Untitled investigation", "small"),
+        element("span", metaParts.join(" · "), "mono xs muted"),
+      );
+      mainBtn.addEventListener("click", () => loadThreadById(t.id));
+
+      const delBtn = element("button", "✕", "btn ghost xs anadu-history-del");
+      delBtn.type = "button";
+      delBtn.setAttribute("aria-label", "Delete thread");
+      delBtn.addEventListener("click", async e => {
+        e.stopPropagation();
+        try {
+          const resp = await fetch(`/api/threads/${encodeURIComponent(t.id)}`, {
+            method: "DELETE",
+            headers: (window.CasebookAuth?.authHeaders || (h => h))({ Accept: "application/json" }),
+          });
+          if (resp.ok) {
+            if (activeThreadId === t.id) {
+              activeThreadId = null;
+              writeLocalDraft();
+            }
+            await refreshThreadList();
+            window.Casebook.toast("Deleted investigation thread");
+          }
+        } catch {}
+      });
+
+      row.append(mainBtn, delBtn);
+      list.append(row);
+    }
+  }
+
+  async function refreshThreadList() {
+    if (!localServer) {
+      renderHistoryDrawer();
+      return;
+    }
+    try {
+      const resp = await fetch("/api/threads", {
+        headers: (window.CasebookAuth?.authHeaders || (h => h))({ Accept: "application/json" }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        savedThreads = data.threads || [];
+      }
+    } catch {}
+    renderHistoryDrawer();
+  }
+
+  function applyThreadPayload(t) {
+    if (!t || typeof t !== "object") return;
+    activeThreadId = t.id || null;
+    activeCaseSeed = t.seed && Object.keys(t.seed).length ? t.seed : null;
+    chatHistory.length = 0;
+    for (const m of t.messages || []) chatHistory.push(m);
+    sessionEvidence.length = 0;
+    for (const ev of t.evidence || []) sessionEvidence.push(ev);
+    renderChatLog();
+    renderEvidenceFeed();
+    if (t.graph?.nodes?.length) {
+      window.CasebookGraph?.loadCaseObject({
+        id: t.id || "thread-canvas",
+        title: t.title || "Restored investigation",
+        graph: t.graph,
+        items: [],
+      });
+    } else {
+      window.CasebookGraph?.clearGraph("");
+    }
+    writeLocalDraft();
+    renderHistoryDrawer();
+  }
+
+  async function loadThreadById(id) {
+    if (!id) return;
+    try {
+      const resp = await fetch(`/api/threads/${encodeURIComponent(id)}`, {
+        headers: (window.CasebookAuth?.authHeaders || (h => h))({ Accept: "application/json" }),
+      });
+      if (!resp.ok) throw new Error("Could not load thread.");
+      const data = await resp.json();
+      applyThreadPayload(data);
+      const drawer = el("anadu-history-drawer");
+      if (drawer) drawer.hidden = true;
+      window.Casebook.toast(`Restored "${data.title}"`);
+    } catch (err) {
+      showStatus("#anadu-status", err.message);
+    }
+  }
+
+  async function restoreInitialThread() {
+    // 1. Instant restore from localStorage draft so refresh never loses work
+    try {
+      const raw = localStorage.getItem(draftStorageKey());
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (draft && ((draft.messages && draft.messages.length) || (draft.graph?.nodes?.length))) {
+          applyThreadPayload(draft);
+        }
+      }
+    } catch {}
+    // 2. Refresh server thread list; if authenticated wallet has history and canvas is empty, restore most recent
+    await refreshThreadList();
+    if (!chatHistory.length && savedThreads.length && window.CasebookAuth?.isAuthenticated?.()) {
+      await loadThreadById(savedThreads[0].id);
+    }
+  }
 
   const STARTERS = [
     {
@@ -656,6 +866,8 @@
     const btn = container.querySelector(".gen-report-btn");
     if (btn) btn.disabled = true;
     try {
+      const snap = window.CasebookGraph?.getSnapshot?.();
+      const assembled = msg.assembled_case || (snap?.graph?.nodes?.length ? { title: snap.title, graph: snap.graph } : null);
       const resp = await fetch("/api/anadu-report", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -663,16 +875,19 @@
           question: msg.question || "",
           answer: msg.text || "",
           observations: msg.observations || [],
-          assembled_case: msg.assembled_case || null,
+          assembled_case: assembled,
           proofs: msg.proofs || [],
-          model: "Anadu",
+          messages: serializeMessagesForStorage(chatHistory),
+          model: msg.model || "Anadu",
         }),
       });
       const rep = await resp.json();
       if (!resp.ok) throw new Error(rep.error || "Report generation failed.");
       msg.report = rep;
+      msg.reportView = "sections";
       renderChatLog();
-      window.Casebook.toast(`Generated ${rep.post_count}-part investigative report`);
+      saveActiveThread();
+      window.Casebook.toast(`Generated ${rep.post_count}-section dossier & ${rep.social_post_count || 0}-post social thread`);
     } catch (err) {
       showStatus("#anadu-status", err.message);
     } finally {
@@ -797,19 +1012,50 @@
         if (actions.childNodes.length) box.append(actions);
 
         if (msg.report?.posts?.length) {
+          const rep = msg.report;
           const repCard = element("div", undefined, "report-card");
           const repHead = element("div", undefined, "chat-msg-head");
-          repHead.append(element("strong", `Forensic Report (${msg.report.post_count} sections · ${msg.report.receipt_count} receipts)`, "small"));
+          const m = rep.metrics || {};
+          const headTitle = element("div", undefined, "report-head-meta");
+          headTitle.append(element("strong", `Forensic Dossier (${rep.post_count} sections · ${rep.receipt_count} receipts)`, "small"));
+          const chips = element("div", undefined, "report-metric-chips");
+          if (m.total_usd > 0) chips.append(badge(`~$${Number(m.total_usd).toLocaleString()}`, "info"));
+          if (m.hop_count) chips.append(badge(`${m.hop_count} hops`, "neutral"));
+          if (m.proof_count) chips.append(badge(`${m.proof_count} Lean 4`, "ok"));
+          if (m.spoof_count) chips.append(badge(`${m.spoof_count} spoofs filtered`, "bad"));
+          if (chips.childNodes.length) headTitle.append(chips);
+          repHead.append(headTitle);
+
           const repActs = element("div", undefined, "head-actions");
-          const cpBtn = element("button", "Copy Thread", "btn secondary xs"); cpBtn.type = "button";
-          cpBtn.addEventListener("click", () => window.Casebook.copyText(msg.report.thread_text, "Copied numbered investigation thread"));
+          if (rep.social_posts?.length) {
+            const viewMode = msg.reportView || "sections";
+            const toggleBtn = element("button", viewMode === "social" ? "View Dossier" : `280-Char Thread (${rep.social_posts.length})`, "btn ghost xs");
+            toggleBtn.type = "button";
+            toggleBtn.addEventListener("click", () => {
+              msg.reportView = viewMode === "social" ? "sections" : "social";
+              renderChatLog();
+            });
+            const cpSocialBtn = element("button", "Copy 280-Char", "btn primary xs");
+            cpSocialBtn.type = "button";
+            cpSocialBtn.addEventListener("click", () => window.Casebook.copyText(rep.social_thread_text, `Copied ${rep.social_posts.length}-post 280-char thread`));
+            repActs.append(toggleBtn, cpSocialBtn);
+          }
+          const cpBtn = element("button", "Copy Full", "btn secondary xs"); cpBtn.type = "button";
+          cpBtn.addEventListener("click", () => window.Casebook.copyText(rep.thread_text, "Copied full investigative thread"));
           const dlBtn = element("button", "Download .md", "btn ghost xs"); dlBtn.type = "button";
-          dlBtn.addEventListener("click", () => downloadText("casebook-investigation-report.md", msg.report.markdown, "text/markdown;charset=utf-8"));
+          dlBtn.addEventListener("click", () => downloadText("casebook-investigation-dossier.md", rep.markdown, "text/markdown;charset=utf-8"));
           repActs.append(cpBtn, dlBtn);
           repHead.append(repActs);
           repCard.append(repHead);
-          for (const post of msg.report.posts) {
-            repCard.append(element("div", post, "report-post"));
+
+          const itemsToShow = (msg.reportView === "social" && rep.social_posts?.length) ? rep.social_posts : rep.posts;
+          for (const post of itemsToShow) {
+            const postEl = element("div", undefined, "report-post");
+            postEl.append(element("div", post, "report-post-body"));
+            if (msg.reportView === "social") {
+              postEl.append(element("div", `${post.length}/280`, "mono xs muted report-char-count"));
+            }
+            repCard.append(postEl);
           }
           box.append(repCard);
         }
@@ -931,9 +1177,11 @@
     chatHistory.push({ role: "user", text: q });
     renderChatLog();
     if (chatHistory.length === 1) {
+      activeThreadId = null;
       activeCaseSeed = null;
       window.CasebookGraph?.clearGraph("");
     }
+    saveActiveThread();
 
     const logEl = el("anadu-chat-log");
     const controller = new AbortController();
@@ -1097,6 +1345,7 @@
         }
         renderChatLog();
         renderEvidenceFeed();
+        saveActiveThread();
       }
     } catch (err) {
       tc.stopTimer();
@@ -1108,6 +1357,7 @@
           model: "Anadu", mode: "conversational", observations: [], proofs: [], thoughts: [],
         });
         renderChatLog();
+        saveActiveThread();
       } else {
         showStatus("#anadu-status", err.message);
       }
@@ -1251,13 +1501,33 @@
 
   el("anadu-clear").addEventListener("click", () => {
     if (activeRunController) { activeRunController.abort(); activeRunController = null; }
+    activeThreadId = null;
     activeCaseSeed = null;
     sessionEvidence.length = 0;
     chatHistory.length = 0;
+    writeLocalDraft();
     renderChatLog();
     renderEvidenceFeed();
+    renderHistoryDrawer();
     window.CasebookGraph?.clearGraph("");
     showStatus("#anadu-status", "");
+  });
+
+  el("anadu-history-btn")?.addEventListener("click", () => {
+    const drawer = el("anadu-history-drawer");
+    if (!drawer) return;
+    drawer.hidden = !drawer.hidden;
+    if (!drawer.hidden) refreshThreadList();
+  });
+  el("anadu-history-close")?.addEventListener("click", () => {
+    const drawer = el("anadu-history-drawer");
+    if (drawer) drawer.hidden = true;
+  });
+  el("anadu-history-wallet-cta")?.addEventListener("click", () => {
+    window.CasebookAuth?.connectWallet?.();
+  });
+  window.addEventListener("casebook:auth", () => {
+    refreshThreadList();
   });
 
   el("anadu-export-md").addEventListener("click", () => {
@@ -1296,6 +1566,7 @@
   renderChatLog();
   renderEvidenceFeed();
   renderLedger();
+  restoreInitialThread();
 
   /* ---------- Route Deep-Link Handling ---------- */
   window.Casebook.onRoute(route => {

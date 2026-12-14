@@ -21,10 +21,11 @@ from anadu_chat import (
 from attribution import attribute_address
 from bridge_agg import aggregate_bridge
 from cases import (
-    check_watchlist, delete_case, delete_label, delete_watch,
-    get_case, list_cases, list_labels, list_watchlists,
-    pin_case_item, save_case, upsert_label, upsert_watch,
+    check_watchlist, claim_local_threads, delete_case, delete_label, delete_thread, delete_watch,
+    get_case, get_thread, list_cases, list_labels, list_threads, list_watchlists,
+    pin_case_item, save_case, save_thread, upsert_label, upsert_watch,
 )
+from wallet_auth import create_challenge, resolve_wallet_from_headers, verify_challenge
 from cctp import pair_bridge
 from clustering import analyze_cluster
 from evidence import ROOT, recent_funding
@@ -286,6 +287,16 @@ class Handler(SimpleHTTPRequestHandler):
                 data = {**list_monitors(), "daemon": MONITOR_DAEMON.status()}
             elif path.path == "/api/monitors/alerts":
                 data = list_alerts(limit=int(query.get("limit", "50")))
+            elif path.path == "/api/auth/me":
+                wallet = resolve_wallet_from_headers(self.headers)
+                data = {"authenticated": bool(wallet), "wallet": wallet}
+            elif path.path == "/api/threads":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = list_threads(owner_wallet=owner, limit=int(query.get("limit", "50")))
+            elif path.path.startswith("/api/threads/"):
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                tid = path.path.removeprefix("/api/threads/")
+                data = get_thread(tid, owner_wallet=owner)
             else:
                 return self.json_response({"error": "Unknown endpoint."}, 404)
         except ValueError as error:
@@ -316,7 +327,8 @@ class Handler(SimpleHTTPRequestHandler):
         ):
             return self.json_response({"error": "Rate limit reached for Anadu requests. Wait a minute and try again."}, 429)
         try:
-            body = self._read_json_body()
+            body_limit = 2 * 1024 * 1024 if path.path.startswith("/api/threads") else 512 * 1024
+            body = self._read_json_body(limit=body_limit)
             if path.path == "/api/anadu-stream":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -369,9 +381,23 @@ class Handler(SimpleHTTPRequestHandler):
                     assembled_case=body.get("assembled_case"),
                     proofs=body.get("proofs"),
                     model=body.get("model"),
+                    messages=body.get("messages"),
                 )
             elif path.path == "/api/cases":
                 data = save_case(body)
+            elif path.path == "/api/auth/challenge":
+                host = (self.headers.get("Host") or "casebook").split(":")[0]
+                data = create_challenge(body.get("wallet", ""), domain=host)
+            elif path.path == "/api/auth/verify":
+                data = verify_challenge(body.get("wallet", ""), body.get("signature", ""), body.get("nonce", ""))
+            elif path.path == "/api/threads":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = save_thread(body, owner_wallet=owner)
+            elif path.path == "/api/threads/claim":
+                owner = resolve_wallet_from_headers(self.headers)
+                if not owner:
+                    return self.json_response({"error": "Connect and sign in with a Solana wallet first."}, 401)
+                data = claim_local_threads(owner, thread_ids=body.get("thread_ids"))
             elif path.path.startswith("/api/cases/") and path.path.endswith("/pin"):
                 cid = path.path.removeprefix("/api/cases/").removesuffix("/pin")
                 data = pin_case_item(cid, body)
@@ -457,6 +483,9 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if path.path.startswith("/api/cases/"):
                 data = delete_case(path.path.removeprefix("/api/cases/"))
+            elif path.path.startswith("/api/threads/"):
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = delete_thread(path.path.removeprefix("/api/threads/"), owner_wallet=owner)
             elif path.path == "/api/labels":
                 data = delete_label(query.get("address", ""))
             elif path.path == "/api/watchlists":

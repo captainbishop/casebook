@@ -48,6 +48,18 @@ CREATE TABLE IF NOT EXISTS watchlists (
     last_checked_at TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS threads (
+    id TEXT PRIMARY KEY,
+    owner_wallet TEXT NOT NULL DEFAULT 'local',
+    title TEXT NOT NULL,
+    seed_json TEXT NOT NULL DEFAULT '{}',
+    messages_json TEXT NOT NULL DEFAULT '[]',
+    evidence_json TEXT NOT NULL DEFAULT '[]',
+    graph_json TEXT NOT NULL DEFAULT '{"nodes":[],"edges":[],"memos":[]}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_threads_owner_updated ON threads(owner_wallet, updated_at DESC);
 """
 
 
@@ -271,3 +283,157 @@ def check_watchlist(*, address=None, store=None, history_fn=None):
                 "new_count": len(events), "new_events": events[:8],
             })
     return {"checked_at": now, "results": alerts}
+
+
+# ---------------- Persistent Anadu Investigation Threads ----------------
+
+def _clean_owner(owner_wallet):
+    owner = str(owner_wallet or "local").strip()
+    if not owner or owner == "local":
+        return "local"
+    if not valid_key(owner, 32):
+        raise ValueError("Invalid owner wallet address.")
+    return owner
+
+
+def list_threads(*, owner_wallet="local", limit=50, store=None):
+    owner = _clean_owner(owner_wallet)
+    cap = max(1, min(int(limit or 50), 100))
+    with closing(_connect(store)) as db:
+        rows = db.execute(
+            """SELECT id, owner_wallet, title, messages_json, evidence_json, graph_json, created_at, updated_at
+               FROM threads WHERE owner_wallet = ? ORDER BY updated_at DESC LIMIT ?""",
+            (owner, cap),
+        ).fetchall()
+    items = []
+    for row in rows:
+        try:
+            msgs = json.loads(row["messages_json"] or "[]")
+        except ValueError:
+            msgs = []
+        try:
+            ev = json.loads(row["evidence_json"] or "[]")
+        except ValueError:
+            ev = []
+        try:
+            gr = json.loads(row["graph_json"] or "{}")
+        except ValueError:
+            gr = {}
+        preview = ""
+        for m in reversed(msgs):
+            if isinstance(m, dict) and m.get("text"):
+                preview = str(m["text"]).strip().replace("\n", " ")[:140]
+                break
+        items.append({
+            "id": row["id"],
+            "owner_wallet": row["owner_wallet"],
+            "title": row["title"],
+            "message_count": len(msgs),
+            "evidence_count": len(ev),
+            "node_count": len(gr.get("nodes") or []),
+            "edge_count": len(gr.get("edges") or []),
+            "preview": preview,
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        })
+    return {"wallet": owner, "threads": items}
+
+
+def get_thread(thread_id, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
+    tid = str(thread_id or "").strip()
+    if not tid or len(tid) > 80:
+        raise ValueError("Invalid thread id.")
+    with closing(_connect(store)) as db:
+        row = db.execute("SELECT * FROM threads WHERE id = ? AND owner_wallet = ?", (tid, owner)).fetchone()
+    if row is None:
+        raise LookupError("Investigation thread not found.")
+    return {
+        "id": row["id"],
+        "owner_wallet": row["owner_wallet"],
+        "title": row["title"],
+        "seed": json.loads(row["seed_json"] or "{}"),
+        "messages": json.loads(row["messages_json"] or "[]"),
+        "evidence": json.loads(row["evidence_json"] or "[]"),
+        "graph": json.loads(row["graph_json"] or '{"nodes":[],"edges":[],"memos":[]}'),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def save_thread(payload, *, thread_id=None, owner_wallet="local", store=None):
+    if not isinstance(payload, dict):
+        raise ValueError("Thread payload must be a JSON object.")
+    owner = _clean_owner(owner_wallet)
+    messages = payload.get("messages") if isinstance(payload.get("messages"), list) else []
+    evidence = payload.get("evidence") if isinstance(payload.get("evidence"), list) else []
+    seed = payload.get("seed") if isinstance(payload.get("seed"), dict) else {}
+    graph = payload.get("graph") if isinstance(payload.get("graph"), dict) else {"nodes": [], "edges": [], "memos": []}
+
+    raw_title = str(payload.get("title") or "").strip()
+    if not raw_title:
+        first_user = next((m.get("text", "") for m in messages if isinstance(m, dict) and m.get("role") == "user" and m.get("text")), "")
+        raw_title = str(first_user).strip().replace("\n", " ")[:96] or "Untitled investigation"
+    title = raw_title[:160]
+
+    # Bound stored messages/evidence reasonably while preserving full forensic fidelity
+    bounded_msgs = messages[-60:]
+    bounded_ev = evidence[-120:]
+
+    now = _now()
+    tid = str(thread_id or payload.get("id") or f"thr-{uuid4().hex[:12]}").strip()[:80]
+    with closing(_connect(store)) as db, db:
+        existing = db.execute("SELECT created_at, owner_wallet FROM threads WHERE id = ?", (tid,)).fetchone()
+        if existing and existing["owner_wallet"] != owner:
+            # Never overwrite another wallet's thread; allocate a fresh ID under this owner
+            tid = f"thr-{uuid4().hex[:12]}"
+            created = now
+        else:
+            created = existing["created_at"] if existing else now
+        db.execute(
+            """INSERT INTO threads(id, owner_wallet, title, seed_json, messages_json, evidence_json, graph_json, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 title=excluded.title, seed_json=excluded.seed_json, messages_json=excluded.messages_json,
+                 evidence_json=excluded.evidence_json, graph_json=excluded.graph_json, updated_at=excluded.updated_at""",
+            (
+                tid, owner, title,
+                json.dumps(seed, ensure_ascii=True),
+                json.dumps(bounded_msgs, ensure_ascii=True),
+                json.dumps(bounded_ev, ensure_ascii=True),
+                json.dumps(graph, ensure_ascii=True),
+                created, now,
+            ),
+        )
+    return get_thread(tid, owner_wallet=owner, store=store)
+
+
+def delete_thread(thread_id, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
+    tid = str(thread_id or "").strip()
+    if not tid:
+        raise ValueError("Invalid thread id.")
+    with closing(_connect(store)) as db, db:
+        cur = db.execute("DELETE FROM threads WHERE id = ? AND owner_wallet = ?", (tid, owner))
+        if cur.rowcount == 0:
+            raise LookupError("Investigation thread not found.")
+    return {"deleted": tid, "wallet": owner}
+
+
+def claim_local_threads(owner_wallet, *, thread_ids=None, store=None):
+    owner = _clean_owner(owner_wallet)
+    if owner == "local":
+        raise ValueError("Connect a Solana wallet to claim local threads.")
+    with closing(_connect(store)) as db, db:
+        if isinstance(thread_ids, list) and thread_ids:
+            clean_ids = [str(t).strip() for t in thread_ids if str(t).strip()][:50]
+            if not clean_ids:
+                return {"wallet": owner, "claimed": 0}
+            placeholders = ",".join("?" for _ in clean_ids)
+            cur = db.execute(
+                f"UPDATE threads SET owner_wallet = ? WHERE owner_wallet = 'local' AND id IN ({placeholders})",
+                [owner, *clean_ids],
+            )
+        else:
+            cur = db.execute("UPDATE threads SET owner_wallet = ? WHERE owner_wallet = 'local'", (owner,))
+    return {"wallet": owner, "claimed": cur.rowcount}

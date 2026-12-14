@@ -11,16 +11,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c14'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261214f">
+  <link rel="stylesheet" href="styles.css?v=20261214h">
   <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
   <script src="app.js?v=20261214d" defer></script>
+  <script src="wallet-auth.js?v=20261214g" defer></script>
   <script src="investigate.js?v=20261214f" defer></script>
-  <script src="protocols.js?v=20261214d" defer></script>
-  <script src="cases-graph.js?v=20261214b" defer></script>
+  <script src="protocols.js?v=20261214h" defer></script>
+  <script src="cases-graph.js?v=20261214g" defer></script>
   <script src="intel-tools.js?v=20261214b" defer></script>
   <script src="experience.js?v=20261214f" defer></script>
 </head>
@@ -88,6 +89,21 @@
         <div class="engine-pill" id="engine-status" data-tip="Mainnet RPC & Lean 4 status">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="engine-status-text">Mainnet</span>
+        </div>
+        <div class="menu-wrap">
+          <button type="button" id="wallet-connect-btn" class="btn secondary compact wallet-pill" data-tip="Sign in with Solana wallet to sync Anadu history">
+            <span class="wallet-dot" aria-hidden="true"></span>
+            <span id="wallet-connect-label">Connect Wallet</span>
+          </button>
+          <div id="wallet-menu-pop" class="menu-popover wallet-popover" hidden>
+            <div class="wallet-pop-head">
+              <span class="xs mono muted">SOLANA ANALYST</span>
+              <div id="wallet-menu-addr" class="mono xs wrap" style="margin-top:3px;color:var(--text)"></div>
+            </div>
+            <button type="button" id="wallet-open-history-btn"><span>Investigation History</span><small>Open saved Anadu threads</small></button>
+            <button type="button" id="wallet-copy-btn"><span>Copy Wallet Address</span><small>Copy Base58 pubkey</small></button>
+            <button type="button" id="wallet-disconnect-btn"><span>Disconnect</span><small>Switch to local workspace</small></button>
+          </div>
         </div>
         <a href="#investigate" class="btn brand compact topbar-cta">Launch Anadu</a>
       </div>
@@ -686,10 +702,25 @@
                 </div>
               </div>
               <div class="head-actions">
+                <button type="button" id="anadu-history-btn" class="btn ghost xs" data-tip="Saved investigation threads">History <span id="anadu-history-count" class="mono xs muted"></span></button>
                 <button type="button" id="anadu-export-md" class="btn ghost xs">Export .md</button>
                 <button type="button" id="anadu-clear" class="btn secondary xs">New Case</button>
               </div>
             </header>
+
+            <aside id="anadu-history-drawer" class="anadu-history-drawer" aria-label="Saved investigation history" hidden>
+              <div class="anadu-history-head">
+                <div>
+                  <strong class="xs mono">INVESTIGATION HISTORY</strong>
+                  <p id="anadu-history-sync-note" class="muted xs">Auto-saved locally · Connect Solana wallet to sync</p>
+                </div>
+                <div class="head-actions">
+                  <button type="button" id="anadu-history-wallet-cta" class="btn secondary xs">Connect Solana Wallet</button>
+                  <button type="button" id="anadu-history-close" class="btn ghost xs" aria-label="Close history">✕</button>
+                </div>
+              </div>
+              <div id="anadu-history-list" class="anadu-history-list"></div>
+            </aside>
 
             <div id="anadu-chat-log" class="anadu-thread" aria-live="polite"></div>
 

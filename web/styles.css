@@ -2437,6 +2437,81 @@ tbody tr.selected { background: var(--brand-tint); }
   display: flex; flex-direction: column; gap: 14px;
 }
 
+/* Solana Wallet Pill & Popover */
+.wallet-pill { gap: 7px; }
+.wallet-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto;
+  background: var(--subtle);
+}
+.wallet-pill.is-connected .wallet-dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.wallet-popover { min-width: 240px; }
+.wallet-pop-head {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+/* Persistent Anadu Investigation History Drawer */
+.anadu-history-drawer {
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-deep);
+  padding: 12px 15px;
+  display: grid;
+  gap: 10px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+.anadu-history-drawer[hidden] { display: none; }
+.anadu-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.anadu-history-list { display: grid; gap: 6px; }
+.anadu-history-empty { padding: 8px 2px; }
+.anadu-history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 2px 4px 2px 2px;
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+.anadu-history-row.is-active {
+  border-color: var(--brand);
+  background: var(--surface-2);
+}
+.anadu-history-open {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 7px 9px;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  color: var(--text);
+}
+.anadu-history-open strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.anadu-history-del { flex: 0 0 auto; opacity: 0.7; }
+@media (hover: hover) and (pointer: fine) {
+  .anadu-history-row:hover { border-color: var(--line-strong); }
+  .anadu-history-del:hover { opacity: 1; color: var(--rose); }
+}
+
 .anadu-empty { margin: auto 0; padding: 12px 6px; display: grid; gap: 20px; }
 .anadu-empty-hero { display: grid; gap: 8px; }
 .anadu-empty-hero h2 { font-size: 24px; font-weight: 300; letter-spacing: -0.025em; }
@@ -2538,11 +2613,14 @@ tbody tr.selected { background: var(--brand-tint); }
   margin-top: 8px; padding: 14px 16px; border-radius: var(--radius);
   background: var(--bg-elevated); border: 1px solid var(--line-strong); display: grid; gap: 10px;
 }
+.report-head-meta { display: grid; gap: 6px; min-width: 0; }
+.report-metric-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .report-post {
   padding: 11px 13px; border-radius: var(--radius-sm); background: var(--bg-deep);
   border: 1px solid var(--line); font-size: 13px; line-height: 1.6;
-  white-space: pre-wrap; overflow-wrap: anywhere;
+  white-space: pre-wrap; overflow-wrap: anywhere; display: grid; gap: 6px;
 }
+.report-char-count { text-align: right; font-size: 11px; }
 
 /* ---------- Explorer / Wallet / CPI / Program / Replay ---------- */
 .mc-strip { display: grid; gap: 12px; padding: 16px 18px; }
