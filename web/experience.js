@@ -41,6 +41,10 @@
     let width = 0, height = 0, dpr = 1;
     let rafId = null;
     let visible = true;
+    let cachedVideoPixels = null;
+    let lastVideoSample = -1000;
+    const TWO_PI = Math.PI * 2;
+    const ALPHA_BUCKETS = 6;
 
     // Precompute fibonacci sphere points once for 60fps zero-alloc rendering
     const GLOBE_N = 860;
@@ -91,27 +95,30 @@
       const cy = height * 0.43;
       const radius = Math.min(width, height) * 0.35;
 
-      // Layer 1: Live Video -> Real-Time Halftone Dot-Matrix Grid
-      let videoPixels = null;
+      // Layer 1: Live Video -> Real-Time Halftone Dot-Matrix Grid (throttled readback + bucketed paths)
       if (video && sampleCtx && video.readyState >= 2 && video.videoWidth > 0) {
-        try {
-          const vw = video.videoWidth, vh = video.videoHeight;
-          const vRatio = vw / vh;
-          const cRatio = width / Math.max(1, height);
-          let sx = 0, sy = 0, sw = vw, sh = vh;
-          if (cRatio > vRatio) {
-            sh = vw / cRatio;
-            sy = (vh - sh) * 0.5;
-          } else {
-            sw = vh * cRatio;
-            sx = (vw - sw) * 0.5;
+        if (!cachedVideoPixels || (ts || 0) - lastVideoSample >= 33) {
+          try {
+            const vw = video.videoWidth, vh = video.videoHeight;
+            const vRatio = vw / vh;
+            const cRatio = width / Math.max(1, height);
+            let sx = 0, sy = 0, sw = vw, sh = vh;
+            if (cRatio > vRatio) {
+              sh = vw / cRatio;
+              sy = (vh - sh) * 0.5;
+            } else {
+              sw = vh * cRatio;
+              sx = (vw - sw) * 0.5;
+            }
+            sampleCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sampleW, sampleH);
+            cachedVideoPixels = sampleCtx.getImageData(0, 0, sampleW, sampleH).data;
+            lastVideoSample = ts || 0;
+          } catch {
+            cachedVideoPixels = null;
           }
-          sampleCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sampleW, sampleH);
-          videoPixels = sampleCtx.getImageData(0, 0, sampleW, sampleH).data;
-        } catch {
-          videoPixels = null;
         }
       }
+      const videoPixels = cachedVideoPixels;
 
       const step = width < 640 ? 13 : 12;
       const cols = Math.ceil(width / step);
@@ -119,9 +126,13 @@
       const maxEdgeDist = Math.hypot(width * 0.52, height * 0.54);
 
       if (videoPixels) {
+        const baseMaxAlpha = lightMode ? 0.24 : 0.42;
+        const buckets = Array.from({ length: ALPHA_BUCKETS }, () => []);
+        const accentBucket = [];
         for (let r = 0; r < rows; r++) {
           const py = r * step + step * 0.5;
           const sy = Math.min(sampleH - 1, Math.floor((py / Math.max(1, height)) * sampleH));
+          const dy = py - cy;
           for (let c = 0; c < cols; c++) {
             const px = c * step + step * 0.5;
             const sx = Math.min(sampleW - 1, Math.floor((px / Math.max(1, width)) * sampleW));
@@ -130,18 +141,41 @@
             if (lum < 0.08) continue;
 
             // Gentle radial focus so cinema dots glow strongest behind hero & fade cleanly at outer edges
-            const edgeFade = Math.max(0.18, 1 - Math.hypot(px - cx, py - cy) / maxEdgeDist);
+            const edgeFade = Math.max(0.18, 1 - Math.hypot(px - cx, dy) / maxEdgeDist);
             const dotR = 0.7 + lum * 3.1;
-            const alpha = (lightMode ? 0.24 : 0.42) * lum * edgeFade;
+            const alpha = baseMaxAlpha * lum * edgeFade;
             if (alpha < 0.025) continue;
 
-            ctx.fillStyle = lum > 0.84
-              ? `rgba(${accentRGB}, ${Math.min(0.65, alpha * 1.15).toFixed(3)})`
-              : `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(px, py, dotR, 0, Math.PI * 2);
-            ctx.fill();
+            if (lum > 0.84) {
+              accentBucket.push(px, py, dotR);
+            } else {
+              const bi = Math.min(ALPHA_BUCKETS - 1, Math.floor((alpha / baseMaxAlpha) * ALPHA_BUCKETS));
+              buckets[bi].push(px, py, dotR);
+            }
           }
+        }
+        for (let bi = 0; bi < ALPHA_BUCKETS; bi++) {
+          const arr = buckets[bi];
+          if (!arr.length) continue;
+          const a = ((bi + 0.5) / ALPHA_BUCKETS) * baseMaxAlpha;
+          ctx.fillStyle = `rgba(${baseRGB}, ${a.toFixed(3)})`;
+          ctx.beginPath();
+          for (let i = 0; i < arr.length; i += 3) {
+            const px = arr[i], py = arr[i + 1], dr = arr[i + 2];
+            ctx.moveTo(px + dr, py);
+            ctx.arc(px, py, dr, 0, TWO_PI);
+          }
+          ctx.fill();
+        }
+        if (accentBucket.length) {
+          ctx.fillStyle = `rgba(${accentRGB}, ${Math.min(0.62, baseMaxAlpha * 1.15).toFixed(3)})`;
+          ctx.beginPath();
+          for (let i = 0; i < accentBucket.length; i += 3) {
+            const px = accentBucket[i], py = accentBucket[i + 1], dr = accentBucket[i + 2];
+            ctx.moveTo(px + dr, py);
+            ctx.arc(px, py, dr, 0, TWO_PI);
+          }
+          ctx.fill();
         }
       } else {
         // Fallback architectural halftone grid before video frame arrives
@@ -259,36 +293,133 @@
      ------------------------------------------------------------------------ */
   function initHeroSearch() {
     const input = el("hero-search-input");
+    const ghost = el("hero-type-ghost");
+    const ghostText = ghost?.querySelector(".hero-type-text");
+
     if (input && !reducedMotion) {
       const samples = [
         "vitalik.eth",
-        "0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0",
-        "3vbBHRPS4mib1Y7DWCV5Y1mDxzSe47Vr7Cqu3snhU7Gc",
-        "Trace a Solana drain across Mayan & Ethereum…",
-        "ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv",
+        "0xbf01878d90c2…f3b478e0",
+        "3vbBHRPS4mib…3snhU7Gc",
+        "Trace a Solana drain across Ethereum…",
+        "ya1EoX4PYj6vh…qfbKaoVv",
       ];
-      let si = 0, ci = 0, deleting = false, paused = false;
-      input.addEventListener("focus", () => { paused = true; input.placeholder = "Paste any Solana/EVM address, tx hash, .sol, .eth, or ask Anadu…"; });
-      input.addEventListener("blur", () => { if (!input.value) paused = false; });
+      const FOCUS_PLACEHOLDER = "Paste any Solana/EVM address, tx hash, .sol, .eth, or ask Anadu…";
+      const TYPE_MS = 38;
+      const DELETE_MS = 20;
+      const HOLD_MS = 1750;
+      const GAP_MS = 280;
 
-      function tick() {
-        if (!paused && document.body.dataset.activeView === "home" && !input.value) {
-          const target = samples[si];
-          if (!deleting) {
-            ci++;
-            input.placeholder = target.slice(0, ci);
-            if (ci >= target.length) { deleting = true; setTimeout(tick, 1800); return; }
-            setTimeout(tick, 46); return;
-          } else {
-            ci--;
-            input.placeholder = target.slice(0, ci);
-            if (ci <= 0) { deleting = false; si = (si + 1) % samples.length; setTimeout(tick, 320); return; }
-            setTimeout(tick, 22); return;
+      let si = 0;
+      let ci = 0;
+      let phase = "typing"; // "typing" | "holding" | "deleting" | "gap"
+      let acc = 0;
+      let lastTs = 0;
+      let paused = false;
+
+      function setGhostVisible(show) {
+        if (!ghost) return;
+        ghost.classList.toggle("is-hidden", !show);
+      }
+
+      function renderText(text, isMoving) {
+        if (ghost && ghostText) {
+          if (ghostText.textContent !== text) ghostText.textContent = text;
+          ghost.classList.toggle("is-typing", isMoving);
+        } else {
+          input.placeholder = text;
+        }
+      }
+
+      if (document.activeElement === input || input.value) {
+        paused = true;
+        setGhostVisible(false);
+      } else if (ghost && ghostText) {
+        input.placeholder = "";
+        setGhostVisible(true);
+      }
+
+      input.addEventListener("focus", () => {
+        paused = true;
+        setGhostVisible(false);
+        input.placeholder = FOCUS_PLACEHOLDER;
+      });
+
+      input.addEventListener("input", () => {
+        if (input.value) {
+          paused = true;
+          setGhostVisible(false);
+        }
+      });
+
+      input.addEventListener("blur", () => {
+        if (!input.value) {
+          paused = false;
+          lastTs = 0;
+          if (ghost && ghostText) {
+            input.placeholder = "";
+            setGhostVisible(true);
           }
         }
-        setTimeout(tick, 600);
+      });
+
+      function step(ts) {
+        const active = !paused && !input.value && document.body.dataset.activeView === "home";
+        if (!active) {
+          lastTs = 0;
+          requestAnimationFrame(step);
+          return;
+        }
+
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(ts - lastTs, 120);
+        lastTs = ts;
+        acc += dt;
+
+        const target = samples[si];
+        if (phase === "typing") {
+          let changed = false;
+          while (acc >= TYPE_MS && ci < target.length) {
+            acc -= TYPE_MS;
+            ci++;
+            changed = true;
+          }
+          if (changed) renderText(target.slice(0, ci), true);
+          if (ci >= target.length) {
+            phase = "holding";
+            acc = 0;
+            renderText(target, false);
+          }
+        } else if (phase === "holding") {
+          if (acc >= HOLD_MS) {
+            phase = "deleting";
+            acc = 0;
+          }
+        } else if (phase === "deleting") {
+          let changed = false;
+          while (acc >= DELETE_MS && ci > 0) {
+            acc -= DELETE_MS;
+            ci--;
+            changed = true;
+          }
+          if (changed) renderText(target.slice(0, ci), true);
+          if (ci <= 0) {
+            phase = "gap";
+            acc = 0;
+            si = (si + 1) % samples.length;
+            renderText("", false);
+          }
+        } else if (phase === "gap") {
+          if (acc >= GAP_MS) {
+            phase = "typing";
+            acc = 0;
+          }
+        }
+
+        requestAnimationFrame(step);
       }
-      setTimeout(tick, 700);
+
+      requestAnimationFrame(step);
     }
 
     // Wire quick-start rows inside the floating Hero Command Card

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c14'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261214b">
+  <link rel="stylesheet" href="styles.css?v=20261214c">
   <link rel="stylesheet" href="investigate.css?v=20261214b">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
@@ -22,7 +22,7 @@
   <script src="protocols.js?v=20261214b" defer></script>
   <script src="cases-graph.js?v=20261214b" defer></script>
   <script src="intel-tools.js?v=20261214b" defer></script>
-  <script src="experience.js?v=20261214b" defer></script>
+  <script src="experience.js?v=20261214c" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main workspace</a>
@@ -126,8 +126,11 @@
               <div class="hero-command-card">
                 <form id="hero-search-form" class="hero-search-row" role="search">
                   <svg class="ico omnibox-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                  <input id="hero-search-input" name="q" type="search" spellcheck="false" autocomplete="off"
-                         placeholder="vitalik.eth" aria-label="Search any wallet, tx, program, .sol, .eth, or ask Anadu">
+                  <div class="hero-input-wrap">
+                    <input id="hero-search-input" name="q" type="search" spellcheck="false" autocomplete="off"
+                           placeholder="vitalik.eth" aria-label="Search any wallet, tx, program, .sol, .eth, or ask Anadu">
+                    <span id="hero-type-ghost" class="hero-type-ghost is-hidden" aria-hidden="true"><span class="hero-type-text"></span><span class="hero-type-caret"></span></span>
+                  </div>
                   <button type="submit" class="btn primary compact">Ask Anadu</button>
                   <button type="button" id="hero-inspect-btn" class="btn ghost compact">Inspect</button>
                 </form>
