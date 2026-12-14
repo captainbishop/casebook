@@ -831,9 +831,24 @@ const USE_CASES = [
   find("#close-usecases-btn")?.addEventListener("click", () => { if (backdrop) backdrop.hidden = true; });
   backdrop?.addEventListener("click", ev => { if (ev.target === backdrop) backdrop.hidden = true; });
 
-  // Navbar Tools Dropdown
+  // Navbar Tools Dropdown (viewport-clamped so it never clips off right/left edge)
   const toolsBtn = find("#tools-menu-btn");
   const toolsPop = find("#tools-menu-pop");
+  const positionToolsPop = () => {
+    if (!toolsPop || toolsPop.hidden) return;
+    const btnRect = toolsBtn.getBoundingClientRect();
+    const popW = toolsPop.offsetWidth || 580;
+    const viewW = document.documentElement.clientWidth || window.innerWidth;
+    const pad = 14;
+    let shift = 0;
+    if (btnRect.left + popW > viewW - pad) {
+      shift = (viewW - pad) - (btnRect.left + popW);
+    }
+    if (btnRect.left + shift < pad) {
+      shift = pad - btnRect.left;
+    }
+    toolsPop.style.left = Math.round(shift) + "px";
+  };
   const closeTools = () => {
     if (toolsPop) toolsPop.hidden = true;
     toolsBtn?.setAttribute("aria-expanded", "false");
@@ -843,7 +858,9 @@ const USE_CASES = [
     const open = toolsPop.hidden;
     toolsPop.hidden = !open;
     toolsBtn.setAttribute("aria-expanded", String(open));
+    if (open) positionToolsPop();
   });
+  window.addEventListener("resize", positionToolsPop, { passive: true });
   toolsPop?.querySelectorAll("[data-jump-view]").forEach(btn => {
     btn.addEventListener("click", () => {
       const v = btn.dataset.jumpView;

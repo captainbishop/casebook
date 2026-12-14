@@ -129,14 +129,32 @@ def source_page(profile, path, offset):
             "next_offset": end if end < len(text) else None, "file_truncated": len(raw) > 256 * 1024}
 
 
+_EVM_ADDR_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+_EVM_HASH_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
+
+
+def _is_evm_addr(value):
+    return isinstance(value, str) and bool(_EVM_ADDR_RE.match(value.strip()))
+
+
+def _is_evm_hash(value):
+    return isinstance(value, str) and bool(_EVM_HASH_RE.match(value.strip()))
+
+
 def read_tool(request, profiles, traces):
     tool, key = request.get("tool"), request.get("key")
     if not isinstance(tool, str) or tool not in TOOL_FIELDS or set(request) - {"tool", "key", *TOOL_FIELDS[tool]}:
         raise ValueError("Use one of the documented public read requests.")
-    if tool in ("trace", "bridge"):
+    if tool == "trace":
+        if not (valid_key(key, 64) or _is_evm_hash(key)):
+            raise ValueError("Use a Solana signature or 0x transaction hash for trace reads.")
+    elif tool == "bridge":
         if not valid_key(key, 64):
             raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
-    elif tool in ("program", "source", "account", "history", "archive", "portfolio", "attribution", "launch", "pnl"):
+    elif tool in ("account", "history", "attribution"):
+        if not (valid_key(key, 32) or _is_evm_addr(key)):
+            raise ValueError("Use a Solana or 0x EVM address for account, history, or attribution reads.")
+    elif tool in ("program", "source", "archive", "portfolio", "launch", "pnl"):
         if not valid_key(key, 32):
             raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
     elif not isinstance(key, str) or not key.strip():
@@ -399,6 +417,88 @@ def verify_live_claim(request, traces):
         return {"status": "unresolved", "reason": str(error)}
 
 
+def _normalize_decision(obj):
+    if not isinstance(obj, dict):
+        return None
+    if "tool" in obj or set(obj) == {"verify"} or "answer" in obj:
+        return obj
+    # Normalize shorthand tool calls emitted by LLMs like {"trace": "0x..."} or {"multichain": "0x...", "chain": "ethereum"}
+    matched_tools = [k for k in obj if k in TOOL_FIELDS]
+    if len(matched_tools) == 1:
+        tname = matched_tools[0]
+        val = obj[tname]
+        if isinstance(val, str) and val.strip():
+            norm = {"tool": tname, "key": val.strip()}
+            for extra_k, extra_v in obj.items():
+                if extra_k != tname and extra_k in TOOL_FIELDS[tname]:
+                    norm[extra_k] = extra_v
+            return norm
+        if isinstance(val, dict) and isinstance(val.get("key"), str) and val["key"].strip():
+            norm = {"tool": tname, "key": val["key"].strip()}
+            for extra_k, extra_v in val.items():
+                if extra_k != "key" and extra_k in TOOL_FIELDS[tname]:
+                    norm[extra_k] = extra_v
+            return norm
+    return None
+
+
+def _looks_like_raw_json(text):
+    stripped = (text or "").strip()
+    if stripped.startswith("```"):
+        lines = stripped.splitlines()
+        if len(lines) >= 2:
+            stripped = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:]).strip()
+    if not stripped.startswith("{"):
+        return False
+    if stripped.endswith("}"):
+        try:
+            parsed = json.loads(stripped, parse_constant=reject_nonfinite)
+            if isinstance(parsed, dict) and "answer" not in parsed:
+                return True
+        except (ValueError, RecursionError):
+            pass
+    lowered = stripped.lower()
+    return any(lowered.startswith(prefix) for prefix in ('{"tool"', '{ "tool"', '{"verify"', '{ "verify"', '{"trace"', '{"multichain"'))
+
+
+def _summarize_observations_fallback(observations):
+    """Build a concise plain-English summary from live tool observations if the model fails to emit prose."""
+    lines = []
+    for obs in observations:
+        eid = obs.get("evidence")
+        req = obs.get("request") or {}
+        res = obs.get("result")
+        if not eid or not isinstance(res, dict):
+            continue
+        tool = req.get("tool")
+        key = req.get("key", "")
+        if tool == "identity":
+            target = res.get("ethereum_address") or res.get("solana_owner") or res.get("status")
+            lines.append(f"Resolved {key} -> {target} [{eid}].")
+        elif tool == "multichain":
+            if res.get("kind") == "address":
+                bal = res.get("balance_native")
+                sym = res.get("symbol") or res.get("chain", "")
+                alerts = res.get("poisoning_alerts") or []
+                lines.append(
+                    f"Inspected {res.get('chain', 'EVM')} address {res.get('address', key)}: "
+                    f"balance {bal} {sym}, nonce {res.get('nonce')}, "
+                    f"{len(res.get('transactions') or [])} recent txs, {len(alerts)} poisoning alert(s) [{eid}]."
+                )
+            else:
+                lines.append(f"Decoded {res.get('chain', 'EVM')} tx {key[:14]}… [{eid}].")
+        elif tool == "auto_trace":
+            lines.append(
+                f"Traced {res.get('chain', 'on-chain')} flows from {key[:14]}…: "
+                f"{res.get('node_count', 0)} nodes, {res.get('edge_count', 0)} edges [{eid}]."
+            )
+        elif tool == "attribution":
+            lines.append(f"Attribution check on {key[:14]}…: status {res.get('status', 'checked')} [{eid}].")
+        else:
+            lines.append(f"Completed {tool} check on {str(key)[:20]} [{eid}].")
+    return "\n".join(lines) if lines else "Collected live on-chain observations; click Write Full Report for the structured breakdown."
+
+
 def parse_decision(raw):
     text = raw.rsplit("</think>", 1)[-1].strip()
     lines = text.splitlines()
@@ -406,7 +506,9 @@ def parse_decision(raw):
     if len(lines) >= 3 and lines[0].lower().strip() in (fence, fence + "json") and lines[-1].strip() == fence:
         text = "\n".join(lines[1:-1]).strip()
     try:
-        return json.loads(text, parse_constant=reject_nonfinite)
+        parsed = json.loads(text, parse_constant=reject_nonfinite)
+        norm = _normalize_decision(parsed)
+        return norm if norm is not None else parsed
     except (ValueError, RecursionError):
         pass
     # Also extract an embedded tool/verify JSON object when conversational models emit a brief lead-in sentence before JSON
@@ -418,8 +520,9 @@ def parse_decision(raw):
             return None
         try:
             obj, end = decoder.raw_decode(text, pos)
-            if isinstance(obj, dict) and ("tool" in obj or set(obj) == {"verify"} or set(obj) == {"answer", "evidence"}):
-                return obj
+            norm = _normalize_decision(obj)
+            if norm is not None:
+                return norm
             idx = end
         except (ValueError, RecursionError):
             idx = pos + 1
@@ -606,12 +709,11 @@ def converse(question, generate, *, seed=None, history=None, reader=None, verifi
             return {"status": "answered", "answer": ans_text, "evidence": refs,
                     "observations": observations, "thoughts": thoughts}
 
-        # 4. Model replied naturally in plain language — guard against truncated/malformed tool JSON!
+        # 4. Model replied naturally in plain language — guard against truncated/malformed/shorthand tool JSON!
         if cleaned_raw:
-            stripped = cleaned_raw.lstrip()
-            if stripped.startswith('{"tool"') or stripped.startswith('{"verify"') or stripped.startswith('{ "tool"'):
+            if _looks_like_raw_json(cleaned_raw):
                 messages.append({"role": "user", "content": (
-                    f"Stop calling tools. Write your complete, clear forensic report in plain English now "
+                    f"Do not output raw JSON. Write your complete, clear forensic brief in plain English now "
                     f"using the evidence already collected ({sorted(cached.values())})."
                 )})
                 continue
@@ -629,11 +731,13 @@ def converse(question, generate, *, seed=None, history=None, reader=None, verifi
         try:
             final_raw = generate(synth_msgs)
             final_clean = final_raw.rsplit("</think>", 1)[-1].strip()
-            if final_clean and not final_clean.lstrip().startswith('{"tool"'):
+            if final_clean and not _looks_like_raw_json(final_clean):
                 return {"status": "answered", "answer": final_clean, "evidence": sorted(cached.values()),
                         "observations": observations, "thoughts": thoughts}
         except Exception:
             pass
+        return {"status": "answered", "answer": _summarize_observations_fallback(observations),
+                "evidence": sorted(cached.values()), "observations": observations, "thoughts": thoughts}
 
     return {"status": "read_limit", "answer": None, "evidence": sorted(cached.values()),
             "observations": observations, "thoughts": thoughts}

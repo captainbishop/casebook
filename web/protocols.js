@@ -631,23 +631,23 @@
 
   const STARTERS = [
     {
-      title: "Resolve .sol / .eth & Trace Wallet",
-      desc: "Paste any Solana address, 0x wallet, or .sol / .eth name to map balances, outflows, and counterparties.",
+      title: "Wallet · .sol / .eth",
+      desc: "Balances, outflows & spoof scan",
       prefill: "Investigate vitalik.eth: resolve its address, check balance, recent activity, and flag any address-poisoning dust.",
     },
     {
-      title: "Dissect Transaction & CPI Tree",
-      desc: "Paste any Solana transaction signature to decode nested CPI calls, balance deltas, and Lean 4 checks.",
+      title: "Tx & CPI Tree",
+      desc: "Nested CPI calls & Lean 4 check",
       prefill: "Trace transaction ",
     },
     {
-      title: "Audit Program Deployment & PDA",
-      desc: "Check upgrade authority, Anchor IDL status, verified build hash, or decode an on-chain PDA account.",
+      title: "Program · PDA",
+      desc: "Upgrade authority & Anchor IDL",
       prefill: "Audit Solana program ",
     },
     {
-      title: "Trace Cross-Chain Bridge Exit",
-      desc: "Follow a Solana or EVM bridge hash across CCTP V2, Relay, Mayan/Wormhole, deBridge, or Socket.",
+      title: "Cross-Chain Bridge",
+      desc: "CCTP, Relay, Mayan, deBridge, Socket",
       prefill: "Trace cross-chain bridge transaction ",
     },
   ];
@@ -688,9 +688,8 @@
       const wrap = element("div", undefined, "anadu-empty");
       const hero = element("div", undefined, "anadu-empty-hero");
       hero.append(
-        element("span", "AUTONOMOUS INVESTIGATOR", "overline"),
-        element("h2", "Investigate any on-chain entity"),
-        element("p", "Enter a wallet, .sol or .eth name, transaction signature, or program ID. Anadu runs live RPC reads, verifies math in Lean 4, updates the flow graph on the right, and writes numbered forensic reports.", "muted small"),
+        element("span", "ANADU · 20 LIVE TOOLS", "overline"),
+        element("h2", "Start a case"),
       );
       const grid = element("div", undefined, "starter-grid");
       for (const s of STARTERS) {

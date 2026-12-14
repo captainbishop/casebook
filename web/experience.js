@@ -18,22 +18,32 @@
   const el = id => document.getElementById(id);
 
   /* ------------------------------------------------------------------------
-     1. PROCEDURAL 60FPS HALFTONE DOT-MATRIX HERO CANVAS
-     Renders a crisp, calm, high-contrast dot-matrix globe + orbital arcs +
-     subtle network pulse behind the centered hero. Auto-pauses off-home.
+     1. REAL-TIME HALFTONE VIDEO CINEMA + 3D DOTTED GLOBE HERO CANVAS
+     Samples live frames from #hero-bg-video into a monochrome dot-matrix
+     halftone grid, then layers our rotating 3D dotted globe + relay arcs
+     directly over it. Auto-pauses off-home, off-screen, or reduced-motion.
      ------------------------------------------------------------------------ */
   function initHeroCanvas() {
     const canvas = el("hero-halftone-canvas");
+    const video = el("hero-bg-video");
     if (!canvas) return;
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
+
+    // Tiny offscreen luminance sampler for zero-lag 60fps halftone dot conversion
+    const sampleW = 92;
+    const sampleH = 52;
+    const sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = sampleW;
+    sampleCanvas.height = sampleH;
+    const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
 
     let width = 0, height = 0, dpr = 1;
     let rafId = null;
     let visible = true;
 
     // Precompute fibonacci sphere points once for 60fps zero-alloc rendering
-    const GLOBE_N = 920;
+    const GLOBE_N = 860;
     const pts = [];
     const golden = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < GLOBE_N; i++) {
@@ -47,6 +57,18 @@
     const arcs = [
       [110, 420], [180, 610], [260, 740], [340, 150], [520, 820], [640, 290],
     ];
+
+    function syncVideoPlayback() {
+      if (!video) return;
+      const active = !reducedMotion && visible && document.body.dataset.activeView === "home";
+      if (active) {
+        video.muted = true;
+        const p = video.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } else {
+        try { video.pause(); } catch {}
+      }
+    }
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -65,34 +87,82 @@
       const baseRGB = lightMode ? "15, 23, 42" : "226, 232, 240";
       const accentRGB = lightMode ? "37, 99, 235" : "122, 167, 255";
 
-      // Subtle architectural halftone backdrop grid
-      const step = 18;
-      const cols = Math.ceil(width / step);
-      const rows = Math.ceil(height / step);
       const cx = width * 0.5;
       const cy = height * 0.43;
-      const radius = Math.min(width, height) * 0.36;
+      const radius = Math.min(width, height) * 0.35;
 
-      // Ambient sweeping scan band across dot grid
-      const sweepY = ((t * 140) % (height + 240)) - 120;
-      ctx.fillStyle = `rgba(${baseRGB}, 0.055)`;
-      for (let r = 0; r < rows; r++) {
-        const py = r * step;
-        const bandBoost = Math.max(0, 1 - Math.abs(py - sweepY) / 140) * 0.09;
-        for (let c = 0; c < cols; c++) {
-          const px = c * step;
-          const dx = px - cx, dy = py - cy;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist > radius * 1.95) continue;
-          const fade = Math.max(0, 1 - dist / (radius * 1.95));
-          const alpha = (0.045 + bandBoost) * fade;
-          if (alpha < 0.012) continue;
-          ctx.fillStyle = `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
-          ctx.fillRect(px, py, 1.5, 1.5);
+      // Layer 1: Live Video -> Real-Time Halftone Dot-Matrix Grid
+      let videoPixels = null;
+      if (video && sampleCtx && video.readyState >= 2 && video.videoWidth > 0) {
+        try {
+          const vw = video.videoWidth, vh = video.videoHeight;
+          const vRatio = vw / vh;
+          const cRatio = width / Math.max(1, height);
+          let sx = 0, sy = 0, sw = vw, sh = vh;
+          if (cRatio > vRatio) {
+            sh = vw / cRatio;
+            sy = (vh - sh) * 0.5;
+          } else {
+            sw = vh * cRatio;
+            sx = (vw - sw) * 0.5;
+          }
+          sampleCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sampleW, sampleH);
+          videoPixels = sampleCtx.getImageData(0, 0, sampleW, sampleH).data;
+        } catch {
+          videoPixels = null;
         }
       }
 
-      // Rotating 3D Halftone Dotted Globe
+      const step = width < 640 ? 13 : 12;
+      const cols = Math.ceil(width / step);
+      const rows = Math.ceil(height / step);
+      const maxEdgeDist = Math.hypot(width * 0.52, height * 0.54);
+
+      if (videoPixels) {
+        for (let r = 0; r < rows; r++) {
+          const py = r * step + step * 0.5;
+          const sy = Math.min(sampleH - 1, Math.floor((py / Math.max(1, height)) * sampleH));
+          for (let c = 0; c < cols; c++) {
+            const px = c * step + step * 0.5;
+            const sx = Math.min(sampleW - 1, Math.floor((px / Math.max(1, width)) * sampleW));
+            const off = (sy * sampleW + sx) * 4;
+            const lum = (0.299 * videoPixels[off] + 0.587 * videoPixels[off + 1] + 0.114 * videoPixels[off + 2]) / 255;
+            if (lum < 0.08) continue;
+
+            // Gentle radial focus so cinema dots glow strongest behind hero & fade cleanly at outer edges
+            const edgeFade = Math.max(0.18, 1 - Math.hypot(px - cx, py - cy) / maxEdgeDist);
+            const dotR = 0.7 + lum * 3.1;
+            const alpha = (lightMode ? 0.24 : 0.42) * lum * edgeFade;
+            if (alpha < 0.025) continue;
+
+            ctx.fillStyle = lum > 0.84
+              ? `rgba(${accentRGB}, ${Math.min(0.65, alpha * 1.15).toFixed(3)})`
+              : `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(px, py, dotR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        // Fallback architectural halftone grid before video frame arrives
+        const sweepY = ((t * 140) % (height + 240)) - 120;
+        for (let r = 0; r < rows; r++) {
+          const py = r * step;
+          const bandBoost = Math.max(0, 1 - Math.abs(py - sweepY) / 140) * 0.09;
+          for (let c = 0; c < cols; c++) {
+            const px = c * step;
+            const dist = Math.hypot(px - cx, py - cy);
+            if (dist > radius * 1.95) continue;
+            const fade = Math.max(0, 1 - dist / (radius * 1.95));
+            const alpha = (0.045 + bandBoost) * fade;
+            if (alpha < 0.012) continue;
+            ctx.fillStyle = `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
+            ctx.fillRect(px, py, 1.5, 1.5);
+          }
+        }
+      }
+
+      // Layer 2: Rotating 3D Halftone Dotted Globe floating cleanly in front of the cinema montage
       const rotY = t * 1.15;
       const rotX = 0.24;
       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
@@ -111,43 +181,41 @@
 
         if (z2 < -0.25) continue;
         const depth = (z2 + 0.25) / 1.25;
-        // Subtle continent-like clustering modulation via smooth harmonic noise
         const cluster = 0.55 + 0.45 * Math.sin(p.x * 4.2 + p.y * 3.1) * Math.cos(p.z * 3.8);
-        const dotR = (0.8 + depth * 2.15) * (0.65 + cluster * 0.55);
+        const dotR = (0.9 + depth * 2.2) * (0.65 + cluster * 0.55);
         const pulse = Math.sin(t * 9 + p.phase) > 0.94;
-        const alpha = Math.min(0.68, depth * depth * (0.34 + cluster * 0.34));
+        const alpha = Math.min(0.82, depth * depth * (0.44 + cluster * 0.36));
 
         ctx.beginPath();
         ctx.arc(sx, sy, pulse ? dotR * 1.45 : dotR, 0, Math.PI * 2);
         ctx.fillStyle = pulse
-          ? `rgba(${accentRGB}, ${Math.min(0.92, alpha + 0.32).toFixed(3)})`
+          ? `rgba(${accentRGB}, ${Math.min(0.95, alpha + 0.28).toFixed(3)})`
           : `rgba(${baseRGB}, ${alpha.toFixed(3)})`;
         ctx.fill();
       }
 
       // Animated cross-chain signal arcs across front hemisphere
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.2;
       for (let k = 0; k < arcs.length; k++) {
         const a = projected[arcs[k][0]];
         const b = projected[arcs[k][1]];
         if (!a || !b || a.z < 0 || b.z < 0) continue;
         const mx = (a.sx + b.sx) * 0.5;
         const my = (a.sy + b.sy) * 0.5 - 38;
-        const arcAlpha = Math.min(a.z, b.z) * 0.36;
+        const arcAlpha = Math.min(a.z, b.z) * 0.44;
         ctx.beginPath();
         ctx.moveTo(a.sx, a.sy);
         ctx.quadraticCurveTo(mx, my, b.sx, b.sy);
         ctx.strokeStyle = `rgba(${accentRGB}, ${arcAlpha.toFixed(3)})`;
         ctx.stroke();
 
-        // Moving packet dot along Bezier curve
         const u = (t * 2.2 + k * 0.27) % 1;
         const inv = 1 - u;
         const px = inv * inv * a.sx + 2 * inv * u * mx + u * u * b.sx;
         const py = inv * inv * a.sy + 2 * inv * u * my + u * u * b.sy;
         ctx.beginPath();
-        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${accentRGB}, ${(arcAlpha * 2.4).toFixed(3)})`;
+        ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${accentRGB}, ${Math.min(0.95, arcAlpha * 2.4).toFixed(3)})`;
         ctx.fill();
       }
     }
@@ -163,6 +231,7 @@
 
     function start() {
       resize();
+      syncVideoPlayback();
       if (reducedMotion) { drawFrame(1200); return; }
       if (!rafId && visible && document.body.dataset.activeView === "home") {
         rafId = requestAnimationFrame(loop);
@@ -174,10 +243,14 @@
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(entries => {
         visible = Boolean(entries[0]?.isIntersecting);
+        syncVideoPlayback();
         if (visible) start();
       }, { threshold: 0.05 }).observe(canvas);
     }
-    window.Casebook?.onRoute?.(route => { if (route.view === "home") start(); });
+    window.Casebook?.onRoute?.(route => {
+      syncVideoPlayback();
+      if (route.view === "home") start();
+    });
     start();
   }
 
@@ -277,114 +350,132 @@
     ];
 
     const wires = [...document.querySelectorAll("[data-wire-mod]")];
+    const mosaicPixels = [...document.querySelectorAll("#arch-mosaic .mosaic-px")];
+    const resCard = document.querySelector(".pipeline-resolved-card");
     let idx = 0;
     let userPicked = false;
-    function renderCase(i) {
+
+    function pulseMosaic() {
+      if (!mosaicPixels.length) return;
+      mosaicPixels.forEach(px => {
+        const r = Math.random();
+        px.classList.toggle("on", r > 0.45);
+        px.classList.toggle("hi", r > 0.82);
+        px.classList.toggle("ok", r > 0.91);
+      });
+    }
+    pulseMosaic();
+    if (!reducedMotion && mosaicPixels.length) {
+      setInterval(() => {
+        if (document.body.dataset.activeView !== "home") return;
+        pulseMosaic();
+      }, 340);
+    }
+
+    function renderCase(i, withResolveMorph = false) {
       const c = cases[i] || cases[0];
-      rawEl.textContent = c.raw;
-      if (kindEl) kindEl.textContent = c.kind;
-      titleEl.textContent = c.title;
-      metaEl.textContent = c.meta;
-      chipsEl.replaceChildren();
-      for (const label of c.chips) {
-        const sp = document.createElement("span");
-        sp.className = label.includes("Lean 4") ? "badge ok" : "badge info";
-        sp.textContent = label;
-        chipsEl.append(sp);
-      }
       tabs.forEach((t, ti) => t.setAttribute("aria-selected", String(ti === i)));
       mods.forEach(m => m.classList.toggle("is-active", c.activeMods.includes(m.dataset.archMod)));
       wires.forEach(w => w.classList.toggle("is-active", c.activeMods.includes(w.dataset.wireMod)));
+      rawEl.textContent = c.raw;
+      if (kindEl) kindEl.textContent = c.kind;
       if (runBtn) runBtn.onclick = c.run;
+
+      const applyCard = () => {
+        titleEl.textContent = c.title;
+        metaEl.textContent = c.meta;
+        chipsEl.replaceChildren();
+        for (const label of c.chips) {
+          const sp = document.createElement("span");
+          sp.className = label.includes("Lean 4") ? "badge ok" : "badge info";
+          sp.textContent = label;
+          chipsEl.append(sp);
+        }
+        resCard?.classList.remove("is-resolving");
+      };
+
+      if (withResolveMorph && !reducedMotion && resCard) {
+        resCard.classList.add("is-resolving");
+        pulseMosaic();
+        setTimeout(applyCard, 320);
+      } else {
+        applyCard();
+      }
     }
 
     tabs.forEach(t => {
       t.addEventListener("click", () => {
         userPicked = true;
         idx = Number(t.dataset.archCase) || 0;
-        renderCase(idx);
+        renderCase(idx, true);
       });
     });
 
-    renderCase(0);
+    renderCase(0, false);
     if (!reducedMotion) {
       setInterval(() => {
         if (userPicked || document.body.dataset.activeView !== "home") return;
         idx = (idx + 1) % cases.length;
-        renderCase(idx);
+        renderCase(idx, true);
       }, 5400);
     }
   }
 
   /* ------------------------------------------------------------------------
-     4. 4-TAB INTERACTIVE MOTION GRAPHICS STAGE
-     Drives choreographed looping demos for Anadu, Flow Canvas, Lean 4, and
-     Forensic Report, plus auto-advancing tab rotation (pauses on hover/pick).
+     4. FULL-WIDTH SCRIPTED LIVE TERMINAL DEMO
+     Scene A: Floating Spotlight auto-types 0xbf01…78e0 -> clicks match ->
+     Scene B: Expands smoothly into the 3-panel live Casebook terminal!
      ------------------------------------------------------------------------ */
   function initShowcaseStage() {
     const tabs = [...document.querySelectorAll("[data-showcase-tab]")];
-    const panels = [...document.querySelectorAll("[data-showcase-panel]")];
-    const frame = el("showcase-frame");
+    const spotScene = el("demo-spotlight-scene");
+    const termScene = el("demo-terminal-scene");
+    const spotTyped = el("demo-spot-typed");
+    const spotHit = el("demo-spot-hit");
     const urlLabel = el("showcase-chrome-url");
-    if (!tabs.length) return;
+    if (!tabs.length || !spotScene || !termScene) return;
 
-    const urls = {
-      anadu: "casebook.app / anadu · streaming live tools",
-      canvas: "casebook.app / canvas · chronological multi-hop graph",
-      lean: "casebook.app / proofs/Casebook.lean · Lean 4.36.0",
-      report: "casebook.app / report · sha256 evidence locker",
-    };
-
-    const keys = tabs.map(t => t.dataset.showcaseTab);
-    let activeKey = keys[0];
-    let paused = false;
-    let userLocked = false;
-
-    function activateTab(key) {
-      activeKey = key;
-      tabs.forEach(t => {
-        const on = t.dataset.showcaseTab === key;
-        t.setAttribute("aria-selected", String(on));
-        t.classList.remove("is-running");
-        if (on && !reducedMotion && !userLocked) {
-          void t.offsetWidth;
-          t.classList.add("is-running");
-        }
-      });
-      panels.forEach(p => { p.hidden = p.dataset.showcasePanel !== key; });
-      if (urlLabel && urls[key]) urlLabel.textContent = urls[key];
-      if (key === "anadu") runAnaduStep(0);
-      if (key === "lean") runLeanStep(0);
-      if (key === "report") runReportStep(0);
-    }
-
-    tabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        userLocked = true;
-        activateTab(tab.dataset.showcaseTab);
-      });
-    });
-
-    if (frame) {
-      frame.addEventListener("mouseenter", () => { paused = true; });
-      frame.addEventListener("mouseleave", () => { paused = false; });
-    }
-
-    // --- Tab 1: Anadu choreographed streaming loop ---
     const anaduBox = el("mg-anadu");
     const anaduPill = el("mg-anadu-pill");
     const anaduTimer = el("mg-anadu-timer");
     const anaduStatus = el("mg-anadu-status");
     const anaduSteps = [...document.querySelectorAll("#mg-anadu-steps [data-mg-step]")];
+    const leanCode = el("mg-lean-code");
+    const leanVerdict = el("mg-lean-verdict");
+    const leanMs = el("mg-lean-ms");
+
     const ANADU_SEQ = [
-      { phase: "thinking", pill: "THINKING", timer: "0.4s", status: "Parsing 0xbf01…78e0 receipt logs", done: 0 },
-      { phase: "tracking", pill: "TRACKING", timer: "1.1s", status: "Following 12.7019 WBTC onward splits", done: 1 },
-      { phase: "unbundling", pill: "UNBUNDLING", timer: "1.7s", status: "Filtering Unicode WBTC poisoning dust", done: 2 },
-      { phase: "verifying", pill: "CHECKING LEAN 4", timer: "2.1s", status: "Reconciling split totals in Casebook.lean", done: 3 },
-      { phase: "writing", pill: "READY", timer: "2.4s", status: "4 reads verified · Graph & brief ready", done: 4 },
+      { phase: "thinking", pill: "THINKING", timer: "0.4s", status: "Decoding 0xbf01…78e0 logs", done: 0 },
+      { phase: "tracking", pill: "TRACKING", timer: "1.1s", status: "Following 12.7019 WBTC splits", done: 1 },
+      { phase: "unbundling", pill: "UNBUNDLING", timer: "1.7s", status: "Dropping 3 Unicode WBTC decoys", done: 2 },
+      { phase: "verifying", pill: "LEAN 4", timer: "2.1s", status: "Verifying split sum in Casebook.lean", done: 3 },
+      { phase: "writing", pill: "READY", timer: "2.4s", status: "4 reads verified · 0 drift", done: 4 },
     ];
+    const LEAN_SEQ = [
+      {
+        code: `theorem signedSumVerifiedIff\n  (deltas : List Int) (total : Int) :\n  deltas.foldl (· + ·) 0 = total ↔\n  sumMatches deltas total = true`,
+        verdict: "✓ 0 atomic drift",
+        ms: "11 ms",
+      },
+      {
+        code: `theorem nativeBalancesReconcileIff\n  (opening closing : List Nat) (fee : Nat) :\n  closing.sum + fee = opening.sum ↔\n  reconciled opening closing fee = true`,
+        verdict: "✓ Lamports reconciled",
+        ms: "14 ms",
+      },
+      {
+        code: `theorem fundingChronology\n  (fundSlot targetSlot : Nat) :\n  fundSlot ≤ targetSlot ↔\n  chronologyValid fundSlot targetSlot = true`,
+        verdict: "✓ Slot order valid",
+        ms: "9 ms",
+      },
+    ];
+
     let anaduIdx = 0;
-    function runAnaduStep(i) {
+    let leanIdx = 0;
+    let mode = "auto"; // "auto" | "spotlight" | "terminal" | "lean"
+    let demoPhase = "spotlight"; // inside auto loop
+    let autoTick = 0;
+
+    function paintAnadu(i) {
       anaduIdx = i % ANADU_SEQ.length;
       const s = ANADU_SEQ[anaduIdx];
       if (anaduBox) anaduBox.dataset.phase = s.phase;
@@ -403,82 +494,92 @@
       });
     }
 
-    // --- Tab 3: Lean 4 theorem verification scanner loop ---
-    const leanCode = el("mg-lean-code");
-    const leanBadge = el("mg-lean-badge");
-    const leanVerdict = el("mg-lean-verdict");
-    const leanMs = el("mg-lean-ms");
-    const LEAN_SEQ = [
-      {
-        code: `theorem nativeBalancesReconcileIff\n  (opening closing : List Nat) (fee : Nat) :\n  closing.sum + fee = opening.sum ↔\n  reconciled opening closing fee = true`,
-        verdict: "✓ VERIFIED · Slot 481,103,423 · 0 lamport drift",
-        ms: "14 ms",
-      },
-      {
-        code: `theorem signedSumVerifiedIff\n  (deltas : List Int) (total : Int) :\n  deltas.foldl (· + ·) 0 = total ↔\n  sumMatches deltas total = true`,
-        verdict: "✓ VERIFIED · 7/7 exploit mints reconciled",
-        ms: "11 ms",
-      },
-      {
-        code: `theorem fundingChronology\n  (fundSlot targetSlot : Nat) :\n  fundSlot ≤ targetSlot ↔\n  chronologyValid fundSlot targetSlot = true`,
-        verdict: "✓ VERIFIED · Funding slot precedes target slot",
-        ms: "9 ms",
-      },
-    ];
-    let leanIdx = 0;
-    function runLeanStep(i) {
+    function paintLean(i) {
       leanIdx = i % LEAN_SEQ.length;
       const item = LEAN_SEQ[leanIdx];
       if (leanCode) leanCode.textContent = item.code;
       if (leanVerdict) leanVerdict.textContent = item.verdict;
       if (leanMs) leanMs.textContent = item.ms;
-      if (leanBadge) {
-        leanBadge.textContent = "VERIFIED";
-        leanBadge.className = "badge ok";
+    }
+
+    function showScene(which) {
+      demoPhase = which;
+      const isSpot = which === "spotlight";
+      spotScene.hidden = !isSpot;
+      termScene.hidden = isSpot;
+      if (urlLabel) {
+        urlLabel.textContent = isSpot
+          ? "casebook.app / search · ⌘K"
+          : (mode === "lean" ? "casebook.app / proofs/Casebook.lean · Lean 4.36.0" : "casebook.app / anadu · 0xbf01…78e0");
+      }
+      if (!isSpot) paintAnadu(0);
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      tabs.forEach(t => {
+        const on = t.dataset.showcaseTab === nextMode;
+        t.setAttribute("aria-selected", String(on));
+        t.classList.toggle("is-running", on && nextMode === "auto" && !reducedMotion);
+      });
+      if (nextMode === "spotlight") {
+        showScene("spotlight");
+        if (spotTyped) spotTyped.textContent = "0xbf01878d…78e0";
+      } else if (nextMode === "terminal") {
+        showScene("terminal");
+        paintAnadu(4);
+      } else if (nextMode === "lean") {
+        showScene("terminal");
+        paintAnadu(4);
+        paintLean(0);
+      } else {
+        autoTick = 0;
+        showScene("spotlight");
       }
     }
 
-    // --- Tab 4: Report locker sequential reveal loop ---
-    const reportPosts = [...document.querySelectorAll("#mg-report [data-mg-post]")];
-    const reportSha = el("mg-report-sha");
-    const reportPill = el("mg-report-pill");
-    const SHAS = ["4e0fe3d0…f3aa555f9", "7b92c41a…91e04b2d", "c318a6f0…28d774ea"];
-    let reportIdx = 0;
-    function runReportStep(i) {
-      reportIdx = i % 4;
-      if (reportSha) reportSha.textContent = SHAS[reportIdx % SHAS.length];
-      if (reportPill) reportPill.textContent = reportIdx === 3 ? "READY .MD" : "HASHING";
-      reportPosts.forEach((post, idx) => {
-        post.classList.toggle("is-visible", reducedMotion ? true : idx <= reportIdx);
-      });
-    }
+    tabs.forEach(t => t.addEventListener("click", () => setMode(t.dataset.showcaseTab)));
+    spotHit?.addEventListener("click", () => setMode("terminal"));
 
-    activateTab(keys[0]);
+    paintAnadu(4);
+    paintLean(0);
     if (reducedMotion) {
-      runAnaduStep(4);
-      runLeanStep(0);
-      runReportStep(3);
+      setMode("terminal");
       return;
     }
 
-    // Drive individual stage loops every 1.45s while visible on #home
+    setMode("auto");
+    const FULL_QUERY = "0xbf01878d…78e0";
+
+    // Drive smooth 10.5s full cinema loop (3s Spotlight auto-type & click -> 7.5s Live 3-Panel Terminal!)
     setInterval(() => {
       if (document.body.dataset.activeView !== "home") return;
-      if (activeKey === "anadu") runAnaduStep(anaduIdx + 1);
-      else if (activeKey === "report") runReportStep(reportIdx + 1);
-    }, 1450);
-
-    setInterval(() => {
-      if (document.body.dataset.activeView !== "home") return;
-      if (activeKey === "lean") runLeanStep(leanIdx + 1);
-    }, 3400);
-
-    // Auto-advance tabs every 7.5s until the user clicks a tab or hovers the stage
-    setInterval(() => {
-      if (paused || userLocked || document.body.dataset.activeView !== "home") return;
-      const next = keys[(keys.indexOf(activeKey) + 1) % keys.length];
-      activateTab(next);
-    }, 7500);
+      if (mode === "auto") {
+        autoTick = (autoTick + 1) % 35; // 35 * 300ms = 10.5s cycle
+        if (autoTick === 0) {
+          showScene("spotlight");
+          if (spotTyped) spotTyped.textContent = "";
+          spotHit?.classList.remove("is-clicking");
+        } else if (autoTick <= 8) {
+          const chars = Math.min(FULL_QUERY.length, autoTick * 2);
+          if (spotTyped) spotTyped.textContent = FULL_QUERY.slice(0, chars);
+        } else if (autoTick === 9) {
+          spotHit?.classList.add("is-clicking");
+        } else if (autoTick === 10) {
+          spotHit?.classList.remove("is-clicking");
+          showScene("terminal");
+        } else if (autoTick > 10 && (autoTick - 10) % 4 === 0) {
+          paintAnadu(Math.min(4, Math.floor((autoTick - 10) / 4)));
+        }
+        if (autoTick === 22) paintLean(leanIdx + 1);
+      } else if (mode === "terminal") {
+        autoTick++;
+        if (autoTick % 4 === 0) paintAnadu(anaduIdx + 1);
+      } else if (mode === "lean") {
+        autoTick++;
+        if (autoTick % 10 === 0) paintLean(leanIdx + 1);
+      }
+    }, 300);
   }
 
   /* ------------------------------------------------------------------------

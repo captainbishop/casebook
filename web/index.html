@@ -103,8 +103,10 @@
            ================================================================== -->
       <section id="home" data-view="home" aria-labelledby="landing-headline">
 
-        <!-- 0A. Full-Viewport Centered Hero with 60fps Halftone Globe Canvas -->
+        <!-- 0A. Full-Viewport Centered Hero with Halftone Video Cinema + 3D Globe -->
         <div class="hero-stage">
+          <video id="hero-bg-video" class="hero-bg-video" src="hero-bg.mp4" poster="hero-bg-poster.jpg"
+                 muted loop playsinline autoplay preload="auto" aria-hidden="true"></video>
           <canvas id="hero-halftone-canvas" class="hero-canvas" aria-hidden="true"></canvas>
           <div class="hero-vignette" aria-hidden="true"></div>
 
@@ -219,8 +221,8 @@
           <div class="land-inner">
             <div class="land-center-head">
               <span class="overline">ARCHITECTURE</span>
-              <h2 id="pipeline-heading">How Casebook turns a hash into a verified brief</h2>
-              <p>Live RPC decoders, bridge trackers, Anadu's Qwen4 tool loop, and Lean 4 math checks feed one local pipeline from raw hash to SHA-256 report.</p>
+              <h2 id="pipeline-heading">How a hash becomes a brief</h2>
+              <p>RPC decoders, bridges, Anadu, and Lean 4 in one local pipeline.</p>
             </div>
 
             <div class="pipeline-stage">
@@ -281,12 +283,16 @@
                   <circle cx="122" cy="110" r="3" fill="var(--brand-soft)" opacity="0.85"/>
                   <circle cx="314" cy="110" r="3" fill="var(--accent)" opacity="0.85"/>
 
-                  <!-- Central Casebook Core Hexagon -->
+                  <!-- Central Casebook Core Hexagon with Centered Live Mosaic Matrix -->
                   <polygon points="218,52 270,81 270,139 218,168 166,139 166,81" fill="#11121e" stroke="rgba(122,167,255,0.6)" stroke-width="1.5"/>
-                  <polygon points="218,63 259,86 259,134 218,157 177,134 177,86" fill="#16192c" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
-                  <text x="218" y="102" text-anchor="middle" fill="#f8fafc" font-family="IBM Plex Mono,monospace" font-size="11.5" font-weight="600">ANADU</text>
-                  <text x="218" y="118" text-anchor="middle" fill="#4ade80" font-family="IBM Plex Mono,monospace" font-size="9.5">LEAN 4</text>
-                  <text x="218" y="133" text-anchor="middle" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="7.8">serve.py · SSE</text>
+                  <polygon points="218,61 262,86 262,134 218,159 174,134 174,86" fill="#0d0e18" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
+                  <g id="arch-mosaic" opacity="0.92">
+                    <rect class="mosaic-px" x="198.5" y="81" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="209" y="81" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="219.5" y="81" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="230" y="81" width="7.5" height="7.5" rx="1.5"/>
+                    <rect class="mosaic-px" x="198.5" y="91.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="209" y="91.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="219.5" y="91.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="230" y="91.5" width="7.5" height="7.5" rx="1.5"/>
+                    <rect class="mosaic-px" x="198.5" y="102" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="209" y="102" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="219.5" y="102" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="230" y="102" width="7.5" height="7.5" rx="1.5"/>
+                    <rect class="mosaic-px" x="198.5" y="112.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="209" y="112.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="219.5" y="112.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="230" y="112.5" width="7.5" height="7.5" rx="1.5"/>
+                  </g>
+                  <text x="218" y="135" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="7" font-weight="600" letter-spacing="1.4">CASEBOOK</text>
                 </svg>
 
                 <!-- Right Architecture Engine Nodes -->
@@ -323,174 +329,175 @@
           </div>
         </section>
 
-        <!-- 0C. Interactive 4-Tab Workspace Tour -->
+        <!-- 0C. Full-Width Scripted Live Terminal Demo -->
         <section class="land-band" aria-labelledby="showcase-heading">
           <div class="land-inner" style="display:grid">
-            <div class="land-center-head" style="margin-bottom:28px">
-              <span class="overline">WORKSPACE</span>
-              <h2 id="showcase-heading">Four parts of an investigation</h2>
-              <p>Anadu, the flow graph, Lean 4 checks, and the report builder share one local session and update as receipts arrive.</p>
+            <div class="land-center-head" style="margin-bottom:24px">
+              <span class="overline">LIVE TERMINAL</span>
+              <h2 id="showcase-heading">The whole case, live</h2>
+              <p>Search any artifact, watch Anadu trace flows and verify sums in Lean 4.</p>
             </div>
 
-            <div class="showcase-tabs" role="tablist" aria-label="Workspace preview tabs">
-              <button type="button" role="tab" data-showcase-tab="anadu" aria-selected="true"><span>1. Anadu agent</span><i class="tab-progress" aria-hidden="true"></i></button>
-              <button type="button" role="tab" data-showcase-tab="canvas" aria-selected="false"><span>2. Flow canvas</span><i class="tab-progress" aria-hidden="true"></i></button>
-              <button type="button" role="tab" data-showcase-tab="lean" aria-selected="false"><span>3. Lean 4 checks</span><i class="tab-progress" aria-hidden="true"></i></button>
-              <button type="button" role="tab" data-showcase-tab="report" aria-selected="false"><span>4. Forensic report</span><i class="tab-progress" aria-hidden="true"></i></button>
+            <div class="showcase-tabs" role="tablist" aria-label="Demo stage selector">
+              <button type="button" role="tab" data-showcase-tab="auto" aria-selected="true"><span>Live walkthrough</span><i class="tab-progress" aria-hidden="true"></i></button>
+              <button type="button" role="tab" data-showcase-tab="spotlight" aria-selected="false"><span>1. Search</span></button>
+              <button type="button" role="tab" data-showcase-tab="terminal" aria-selected="false"><span>2. Anadu &amp; Graph</span></button>
+              <button type="button" role="tab" data-showcase-tab="lean" aria-selected="false"><span>3. Lean 4 Proofs</span></button>
             </div>
 
-            <div class="showcase-frame" id="showcase-frame">
+            <div class="showcase-frame showcase-cinema" id="showcase-frame">
               <div class="showcase-chrome">
                 <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-                <div id="showcase-chrome-url" class="chrome-url">casebook.app / anadu · streaming live tools</div>
+                <div id="showcase-chrome-url" class="chrome-url">casebook.app / anadu · 0xbf01…78e0</div>
                 <span class="badge ok">Live Mainnet</span>
               </div>
 
-              <div class="showcase-body">
-                <!-- Tab 1: Anadu (Live Choreographed Streaming Motion Graphic) -->
-                <div class="showcase-panel" data-showcase-panel="anadu">
-                  <div class="showcase-copy">
-                    <span class="overline">QWEN4-35B-A3B LORA · 20 READ-ONLY TOOLS</span>
-                    <h3>Ask plainly or steer mid-run</h3>
-                    <p>Paste a drainer hash, a Solana wallet, or a <code>.sol</code> / <code>.eth</code> name. Anadu streams its reasoning, runs live mainnet tools one step at a time, and pauses if you click Stop &amp; Steer so you can change direction.</p>
-                    <div class="head-actions">
-                      <a href="#investigate" class="btn primary">Launch Anadu</a>
-                      <button type="button" class="btn ghost" data-hero-action="anadu" data-hero-value="Investigate vitalik.eth: resolve address, check balance, recent activity, and poisoning dust.">Try live with vitalik.eth →</button>
+              <div class="cinema-stage">
+                <!-- Scene A: Floating Spotlight Auto-Typing Search -->
+                <div class="cinema-scene cinema-spotlight-scene" id="demo-spotlight-scene">
+                  <div class="demo-spotlight-box">
+                    <div class="demo-spot-input-row">
+                      <svg class="ico omnibox-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                      <span id="demo-spot-typed" class="mono small">0xbf01878d…78e0</span>
+                      <span class="demo-caret" aria-hidden="true"></span>
                     </div>
-                  </div>
-                  <div class="showcase-visual motion-stage" id="mg-anadu" data-phase="thinking">
-                    <div class="mg-anadu-head">
-                      <div class="anadu-anim-stage">
-                        <span class="anadu-anim-pulse" aria-hidden="true"></span>
-                        <span class="anadu-anim-orbit" aria-hidden="true"></span>
-                        <span class="anadu-anim-corners" aria-hidden="true"></span>
-                        <img src="anadu-avatar.png" alt="Anadu" class="anadu-anim-avatar" width="34" height="34">
-                        <span class="anadu-anim-scan" aria-hidden="true"></span>
-                      </div>
-                      <div style="min-width:0;flex:1">
-                        <div class="mg-phase-row">
-                          <span id="mg-anadu-pill" class="thinking-phase-pill">THINKING</span>
-                          <span id="mg-anadu-timer" class="mono xs muted">0.4s</span>
+                    <div class="demo-spot-group">CASEBOOK MATCHES</div>
+                    <div class="demo-spot-row is-selected" id="demo-spot-hit">
+                      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                        <img src="anadu-avatar.png" alt="" width="22" height="22" style="border-radius:5px">
+                        <div style="min-width:0">
+                          <div class="small" style="font-weight:500">Zero-ETH WBTC Drain · 0xbf01…78e0</div>
+                          <div class="mono xs muted">12.7019 WBTC ($609,000) · Block #26,617,463</div>
                         </div>
-                        <div id="mg-anadu-status" class="small" style="font-weight:500;margin-top:3px">Parsing 0xbf01…78e0 receipt logs</div>
+                      </div>
+                      <span class="badge info">Ethereum</span>
+                    </div>
+                    <div class="demo-spot-row">
+                      <div class="mono xs text-soft">Split A · 0x8a4e…c1f1 · 6.30 WBTC</div>
+                      <span class="xs muted">Hop 1</span>
+                    </div>
+                    <div class="demo-spot-row">
+                      <div class="mono xs text-soft">Split B · 0x3c91…7a9b · 6.4017 WBTC</div>
+                      <span class="xs muted">Hop 1</span>
+                    </div>
+                    <div class="demo-spot-row">
+                      <div class="mono xs" style="color:var(--rose);text-decoration:line-through">Fake Unicode WΒTC · 3 decoys</div>
+                      <span class="badge bad">Spoof</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Scene B: Full-Width 3-Panel Live Casebook Terminal (with CASEBOOK watermarks) -->
+                <div class="cinema-scene cinema-terminal-scene" id="demo-terminal-scene" hidden>
+                  <div class="demo-term-header">
+                    <div style="display:flex;align-items:center;gap:12px;min-width:0">
+                      <img src="anadu-avatar.png" alt="Anadu" width="34" height="34" style="border-radius:8px;border:1px solid var(--line-strong)">
+                      <div style="min-width:0">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                          <strong style="font-size:15px">Zero-ETH WBTC Drain</strong>
+                          <span class="mono" style="font-size:15px;color:var(--text)">$609,000</span>
+                          <span class="badge ok">Lean 4 ✓</span>
+                        </div>
+                        <div class="mono xs muted">0xbf01878d…f3b478e0 · 12.7019 WBTC · Block #26,617,463</div>
                       </div>
                     </div>
-                    <div class="mg-steps" id="mg-anadu-steps">
-                      <div class="live-step-row mg-step" data-mg-step="0"><span class="mg-step-ico">○</span><span>multichain · Decoded 12.7019 WBTC ERC-20 transfer</span></div>
-                      <div class="live-step-row mg-step" data-mg-step="1"><span class="mg-step-ico">○</span><span>auto_trace · Mapped 2 onward splits (6.3 + 6.4017 WBTC)</span></div>
-                      <div class="live-step-row mg-step" data-mg-step="2"><span class="mg-step-ico">○</span><span>spoof_guard · Isolated 3 fake Unicode WBTC decoys</span></div>
-                      <div class="live-step-row mg-step" data-mg-step="3"><span class="mg-step-ico">○</span><span>lean_verify · Sum reconciled (0 drift)</span></div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Tab 2: Flow Canvas (Animated Chronological Graph Motion Graphic) -->
-                <div class="showcase-panel" data-showcase-panel="canvas" hidden>
-                  <div class="showcase-copy">
-                    <span class="overline">INTERACTIVE GRAPH</span>
-                    <h3>Build the transfer graph as reads come in</h3>
-                    <p>Each tool call adds wallets, contracts, and transfers in slot or block order. Drag nodes around, double-click any address to pull its counterparties, filter by asset, and export PNG, SVG, Mermaid, or JSON Canvas.</p>
                     <div class="head-actions">
-                      <a href="#investigate" class="btn primary">Open Flow Canvas</a>
+                      <button type="button" class="btn secondary xs" data-hero-action="inspect" data-hero-value="0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0">Inspect live</button>
+                      <a href="#investigate" class="btn primary xs">Open Anadu</a>
                     </div>
                   </div>
-                  <div class="showcase-visual motion-stage mg-canvas-stage">
-                    <div class="mg-canvas-bar mono xs">
-                      <span class="muted">LIVE FLOW GRAPH</span>
-                      <span class="badge ok">4 nodes · 1 spoof dropped</span>
-                    </div>
-                    <svg class="mg-canvas-svg" viewBox="0 0 420 214" fill="none" aria-label="Animated multi-hop fund flow graph">
-                      <!-- Animated paths -->
-                      <path class="mg-edge mg-edge-1" d="M104 94 C158 94, 168 42, 224 42"/>
-                      <path class="mg-edge mg-edge-2" d="M104 94 C158 94, 168 140, 224 140"/>
-                      <path class="mg-edge mg-edge-spoof" d="M104 94 C154 94, 162 188, 224 188"/>
 
-                      <!-- Traveling transfer packets -->
-                      <path class="mg-packet mg-packet-1" d="M104 94 C158 94, 168 42, 224 42"/>
-                      <path class="mg-packet mg-packet-2" d="M104 94 C158 94, 168 140, 224 140"/>
-
-                      <!-- Source Node -->
-                      <g class="mg-node mg-node-1">
-                        <rect x="12" y="66" width="92" height="56" rx="9" fill="#141625" stroke="#f43f5e" stroke-width="1.6"/>
-                        <circle cx="24" cy="79" r="3" fill="#f43f5e"/>
-                        <text x="58" y="90" text-anchor="middle" fill="#f8fafc" font-family="Inter,sans-serif" font-size="11" font-weight="500">Exploiter</text>
-                        <text x="58" y="107" text-anchor="middle" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="9">3vbB…U7Gc</text>
-                      </g>
-
-                      <!-- Mayan Bridge Node -->
-                      <g class="mg-node mg-node-2">
-                        <rect x="224" y="16" width="182" height="52" rx="9" fill="#141625" stroke="#4f86f7" stroke-width="1.6"/>
-                        <text x="238" y="39" fill="#f8fafc" font-family="Inter,sans-serif" font-size="11" font-weight="500">Mayan Swift V2 → ETH</text>
-                        <text x="238" y="55" fill="#7aa7ff" font-family="IBM Plex Mono,monospace" font-size="9.5">1,109.9 SOL → 43.88 ETH</text>
-                      </g>
-
-                      <!-- Squads White-Hat Node -->
-                      <g class="mg-node mg-node-3">
-                        <rect x="224" y="114" width="182" height="52" rx="9" fill="#141625" stroke="#22c55e" stroke-width="1.6"/>
-                        <text x="238" y="137" fill="#f8fafc" font-family="Inter,sans-serif" font-size="11" font-weight="500">Squads v4 Bounty</text>
-                        <text x="238" y="153" fill="#4ade80" font-family="IBM Plex Mono,monospace" font-size="9.5">White-hat memo verified</text>
-                      </g>
-
-                      <!-- Filtered Spoof Dust Node -->
-                      <g class="mg-node mg-node-spoof">
-                        <rect x="224" y="175" width="182" height="28" rx="7" fill="#141625" stroke="rgba(244,63,94,0.5)" stroke-dasharray="4 3"/>
-                        <text x="238" y="193" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="9" text-decoration="line-through">WΒTC spoof dust</text>
-                        <text x="394" y="193" text-anchor="end" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="8.5">FILTERED</text>
-                      </g>
-                    </svg>
-                  </div>
-                </div>
-
-                <!-- Tab 3: Lean 4 (Live Formal Proof Scanner Motion Graphic) -->
-                <div class="showcase-panel" data-showcase-panel="lean" hidden>
-                  <div class="showcase-copy">
-                    <span class="overline">LEAN 4.36.0</span>
-                    <h3>Check every sum in Lean 4</h3>
-                    <p>Lamport conservation, multi-tx exploit sums, cost-basis PnL totals, and funding slot order run through compiled theorems in <code>proofs/Casebook.lean</code> before any figure goes into a report.</p>
-                    <div class="head-actions">
-                      <a href="#explorer?section=traces" class="btn primary">Open Exploit Scorecard</a>
-                      <a href="#ops?section=ledger" class="btn ghost">View 80/80 Test Ledger</a>
+                  <div class="demo-term-grid">
+                    <!-- Panel 1: Live Anadu Stream -->
+                    <div class="demo-mini-panel motion-stage" id="mg-anadu" data-phase="thinking">
+                      <div class="demo-mini-head">
+                        <span>ANADU STREAM</span>
+                        <span id="mg-anadu-pill" class="thinking-phase-pill">THINKING</span>
+                      </div>
+                      <div class="mg-anadu-head" style="padding:10px 12px 6px">
+                        <div class="anadu-anim-stage">
+                          <span class="anadu-anim-pulse" aria-hidden="true"></span>
+                          <span class="anadu-anim-orbit" aria-hidden="true"></span>
+                          <span class="anadu-anim-corners" aria-hidden="true"></span>
+                          <img src="anadu-avatar.png" alt="Anadu" class="anadu-anim-avatar" width="34" height="34">
+                          <span class="anadu-anim-scan" aria-hidden="true"></span>
+                        </div>
+                        <div style="min-width:0;flex:1">
+                          <div id="mg-anadu-status" class="xs" style="font-weight:500;color:var(--text)">Decoding 0xbf01…78e0 logs</div>
+                          <div id="mg-anadu-timer" class="mono xs muted" style="margin-top:2px">0.4s</div>
+                        </div>
+                      </div>
+                      <div class="mg-steps" id="mg-anadu-steps" style="padding:4px 12px 12px">
+                        <div class="live-step-row mg-step" data-mg-step="0"><span class="mg-step-ico">○</span><span>multichain · 12.7019 WBTC</span></div>
+                        <div class="live-step-row mg-step" data-mg-step="1"><span class="mg-step-ico">○</span><span>auto_trace · 2 onward splits</span></div>
+                        <div class="live-step-row mg-step" data-mg-step="2"><span class="mg-step-ico">○</span><span>spoof_guard · 3 fake WBTC dropped</span></div>
+                        <div class="live-step-row mg-step" data-mg-step="3"><span class="mg-step-ico">○</span><span>lean_verify · 0 drift</span></div>
+                      </div>
                     </div>
-                  </div>
-                  <div class="showcase-visual motion-stage mg-lean-stage">
-                    <div class="mg-lean-head mono xs">
-                      <span id="mg-lean-file">proofs/Casebook.lean</span>
-                      <span id="mg-lean-badge" class="badge ok">CHECKING…</span>
-                    </div>
-                    <div class="mg-lean-code-wrap">
-                      <span class="mg-lean-beam" aria-hidden="true"></span>
-                      <pre class="code-block" style="margin:0;border:0;background:transparent;padding:0"><code id="mg-lean-code">theorem nativeBalancesReconcileIff
-  (opening closing : List Nat) (fee : Nat) :
-  closing.sum + fee = opening.sum ↔
-  reconciled opening closing fee = true</code></pre>
-                    </div>
-                    <div class="mg-lean-foot mono xs">
-                      <span id="mg-lean-verdict" class="pos">✓ VERIFIED · Slot 481,103,423 · 0 lamport drift</span>
-                      <span id="mg-lean-ms" class="muted">14 ms</span>
-                    </div>
-                  </div>
-                </div>
 
-                <!-- Tab 4: Forensic Report (Live Evidence Locker & Thread Builder Motion Graphic) -->
-                <div class="showcase-panel" data-showcase-panel="report" hidden>
-                  <div class="showcase-copy">
-                    <span class="overline">SHA-256 EVIDENCE LOCKER</span>
-                    <h3>Format a finished case into a cited report</h3>
-                    <p>Turn a completed run into a numbered thread (<code>1/ ... 2/ ...</code>) and a Markdown brief where every claim links to finalized signatures and SHA-256 receipt hashes.</p>
-                    <div class="head-actions">
-                      <a href="#investigate" class="btn primary">Start a New Case</a>
-                      <a href="#ops?section=cases" class="btn ghost">Open Evidence Locker</a>
+                    <!-- Panel 2: Live Flow Graph -->
+                    <div class="demo-mini-panel mg-canvas-stage">
+                      <div class="demo-mini-head">
+                        <span>LIVE FLOW GRAPH</span>
+                        <span class="badge ok">2 hops · 1 spoof dropped</span>
+                      </div>
+                      <div style="padding:8px 10px">
+                        <svg class="mg-canvas-svg" viewBox="0 0 380 206" fill="none" aria-label="Animated multi-hop flow graph">
+                          <path class="mg-edge mg-edge-1" d="M98 92 C142 92, 152 40, 204 40"/>
+                          <path class="mg-edge mg-edge-2" d="M98 92 C142 92, 152 132, 204 132"/>
+                          <path class="mg-edge mg-edge-spoof" d="M98 92 C138 92, 148 182, 204 182"/>
+                          <path class="mg-packet mg-packet-1" d="M98 92 C142 92, 152 40, 204 40"/>
+                          <path class="mg-packet mg-packet-2" d="M98 92 C142 92, 152 132, 204 132"/>
+
+                          <g class="mg-node mg-node-1">
+                            <rect x="8" y="66" width="90" height="52" rx="8" fill="#141625" stroke="#f43f5e" stroke-width="1.5"/>
+                            <text x="53" y="88" text-anchor="middle" fill="#f8fafc" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Drainer</text>
+                            <text x="53" y="104" text-anchor="middle" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="8.5">0xbf01…78e0</text>
+                          </g>
+                          <g class="mg-node mg-node-2">
+                            <rect x="204" y="16" width="166" height="48" rx="8" fill="#141625" stroke="#4f86f7" stroke-width="1.5"/>
+                            <text x="216" y="37" fill="#f8fafc" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Split A · 6.30 WBTC</text>
+                            <text x="216" y="52" fill="#7aa7ff" font-family="IBM Plex Mono,monospace" font-size="8.5">Block #26,617,482</text>
+                          </g>
+                          <g class="mg-node mg-node-3">
+                            <rect x="204" y="108" width="166" height="48" rx="8" fill="#141625" stroke="#22c55e" stroke-width="1.5"/>
+                            <text x="216" y="129" fill="#f8fafc" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Split B · 6.4017 WBTC</text>
+                            <text x="216" y="144" fill="#4ade80" font-family="IBM Plex Mono,monospace" font-size="8.5">Block #26,617,487</text>
+                          </g>
+                          <g class="mg-node mg-node-spoof">
+                            <rect x="204" y="169" width="166" height="26" rx="6" fill="#141625" stroke="rgba(244,63,94,0.5)" stroke-dasharray="4 3"/>
+                            <text x="214" y="185" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="8.5" text-decoration="line-through">WΒTC dust</text>
+                            <text x="360" y="185" text-anchor="end" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="8">DROPPED</text>
+                          </g>
+                        </svg>
+                      </div>
                     </div>
-                  </div>
-                  <div class="showcase-visual motion-stage mg-report-stage" id="mg-report">
-                    <div class="mg-report-hash mono xs">
-                      <span class="muted">SHA-256</span>
-                      <span id="mg-report-sha" class="accent-text">4e0fe3d0…f3aa555f9</span>
-                      <span class="badge ok" id="mg-report-pill">LOCKED</span>
+
+                    <!-- Panel 3: Transfers & Lean 4 Verifier -->
+                    <div class="demo-mini-panel mg-lean-stage" style="gap:0">
+                      <div class="demo-mini-head">
+                        <span>LEAN 4 &amp; SHA-256</span>
+                        <span id="mg-lean-badge" class="badge ok">VERIFIED</span>
+                      </div>
+                      <div style="padding:10px 12px;display:grid;gap:10px">
+                        <div class="mg-lean-code-wrap" style="padding:10px 11px">
+                          <span class="mg-lean-beam" aria-hidden="true"></span>
+                          <pre class="code-block" style="margin:0;border:0;background:transparent;padding:0;font-size:10.5px"><code id="mg-lean-code">theorem signedSumVerifiedIff
+  (deltas : List Int) (total : Int) :
+  deltas.foldl (· + ·) 0 = total ↔
+  sumMatches deltas total = true</code></pre>
+                        </div>
+                        <div class="demo-tx-rows mono xs">
+                          <div><span>#26,617,463</span><span class="pos">12.7019 WBTC</span></div>
+                          <div><span>#26,617,482</span><span>6.3000 WBTC</span></div>
+                          <div><span>#26,617,487</span><span>6.4017 WBTC</span></div>
+                        </div>
+                        <div class="mg-lean-foot mono xs">
+                          <span id="mg-lean-verdict" class="pos">✓ 0 atomic drift</span>
+                          <span id="mg-lean-ms" class="muted">11 ms</span>
+                        </div>
+                      </div>
                     </div>
-                    <div class="report-post mg-post" data-mg-post="0">1/ Confirmed 12.7019 WBTC ($609K) zero-ETH ERC-20 drain at Ethereum block #26,617,463 [E1].</div>
-                    <div class="report-post mg-post" data-mg-post="1">2/ Funds split across 2 onward recipients (6.3 WBTC &amp; 6.4017 WBTC); 3 Unicode spoof decoys isolated [E2].</div>
-                    <div class="report-post mg-post" data-mg-post="2">3/ Lean 4 arithmetic check passed · SHA-256 Markdown brief ready to export [E3].</div>
                   </div>
                 </div>
               </div>
@@ -499,13 +506,13 @@
         </section>
 
         <!-- 0D. Continuous Sliding Forensic Tools Showcase -->
-        <section class="land-band" aria-labelledby="carousel-heading">
+        <section class="land-band land-band-carousel" aria-labelledby="carousel-heading">
           <div class="land-inner">
             <div class="carousel-header">
               <div>
                 <span class="overline">ENGINES</span>
-                <h2 id="carousel-heading">Tools included in Casebook</h2>
-                <p>Run any engine directly from the Explorer and Workspace tabs, or let Anadu call them during an investigation.</p>
+                <h2 id="carousel-heading">Tools in Casebook</h2>
+                <p>Run any engine directly or let Anadu call it live.</p>
               </div>
             </div>
           </div>
@@ -521,7 +528,7 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
               <div>
                 <span class="overline">MAINNET STATUS</span>
-                <h2 style="font-size:28px;font-weight:200;margin-top:6px">Live prices and head blocks</h2>
+                <h2 style="font-size:28px;font-weight:200;margin-top:6px">Live mainnet pulse</h2>
               </div>
               <a href="#explorer" class="btn ghost compact">Open explorer →</a>
             </div>
@@ -536,8 +543,8 @@
           <div class="land-inner feature-split">
             <div class="feature-copy">
               <span class="overline">LOCAL HTTP API</span>
-              <h2 id="api-band-heading">Read-only JSON endpoints on localhost</h2>
-              <p>Run Casebook locally on your own machine. Each engine in <code>scripts/serve.py</code> exposes plain JSON endpoints backed by finalized RPC receipts, SQLite archives, and compiled Lean 4 checks.</p>
+              <h2 id="api-band-heading">Local JSON API</h2>
+              <p>Read-only endpoints in <code>scripts/serve.py</code> backed by finalized RPC receipts, SQLite archives, and Lean 4 checks.</p>
               <div class="endpoint-stack">
                 <div><span class="endpoint-method">POST</span><span>/api/anadu-stream</span></div>
                 <div><span class="endpoint-method">GET</span><span>/api/trace?signature={sig}</span></div>
@@ -574,8 +581,8 @@
           <div class="land-inner feature-split">
             <div class="feature-copy">
               <span class="overline">BENCHMARKS</span>
-              <h2 id="proof-band-heading">Built for Solana investigations</h2>
-              <p>Solana carries heavy daily volume across launches and DeFi pools, yet few independent investigators take on Solana cases. Casebook gives traders and smaller protocol teams local tracing, bridge pairing, and Lean 4 arithmetic checks suitable for war rooms and recovery bounties.</p>
+              <h2 id="proof-band-heading">Built for Solana</h2>
+              <p>Local tracing, bridge pairing, and Lean 4 arithmetic checks for war rooms and recovery bounties.</p>
               <div class="proof-pills" role="tablist" aria-label="Verification dimensions">
                 <button type="button" role="tab" class="proof-pill-btn" data-proof-tab="mainnet" aria-selected="true">Mainnet checks</button>
                 <button type="button" role="tab" class="proof-pill-btn" data-proof-tab="lean" aria-selected="false">Lean 4 theorems</button>
@@ -607,24 +614,24 @@
             </div>
             <div class="faq-list">
               <details class="faq-item" open>
-                <summary>What is Casebook and how does Anadu work?</summary>
-                <p>Casebook is an open-source forensic terminal for Solana and five other chains. Its agent, Anadu, pairs a fine-tuned Qwen4-35B-A3B model with 20 read-only tools to trace drains, decode Solana CPI trees, match cross-chain bridge legs, plot flow graphs, and write evidence-cited reports.</p>
+                <summary>What is Casebook?</summary>
+                <p>An open-source forensic terminal for Solana and five other chains. Its agent Anadu runs 20 read-only tools, builds flow graphs, and verifies totals in Lean 4.</p>
               </details>
               <details class="faq-item">
-                <summary>Why does Casebook verify math in Lean 4?</summary>
-                <p>Language models can mis-sum atomic token deltas or mix up slot order. Casebook checks native lamport conservation, multi-tx exploit sums, cost-basis PnL totals, and funding slot chronology against compiled theorems in <code>proofs/Casebook.lean</code> with Lean 4.36.0.</p>
+                <summary>Why check math in Lean 4?</summary>
+                <p>Models can mis-sum atomic units or mix up slot order. Casebook verifies conservation, exploit totals, PnL, and chronology in <code>proofs/Casebook.lean</code>.</p>
               </details>
               <details class="faq-item">
-                <summary>Which blockchains and bridges are supported?</summary>
-                <p>Casebook reads Solana, Ethereum, Arbitrum, Base, Bitcoin, and Tron directly over RPC, resolves <code>.sol</code> (SNS) and <code>.eth</code> (ENS) names, and pairs cross-chain exits across Circle CCTP V2, Relay Protocol, Mayan/Wormhole, deBridge DLN, and Socket V3.</p>
+                <summary>Which chains and bridges work natively?</summary>
+                <p>Solana, Ethereum, Arbitrum, Base, Bitcoin, and Tron over RPC, plus CCTP V2, Relay, Mayan/Wormhole, deBridge DLN, Socket V3, <code>.sol</code>, and <code>.eth</code>.</p>
               </details>
               <details class="faq-item">
-                <summary>How does Casebook handle fake tokens and address-poisoning traps?</summary>
-                <p>On Solana and EVM chains, Casebook filters lookalike dust transfers, checks canonical token contracts (including canonical WBTC, USDC, USDT, and WETH), and drops Unicode lookalike spoof tokens before plotting nodes or computing USD totals.</p>
+                <summary>How are spoof tokens filtered?</summary>
+                <p>Casebook checks canonical contract addresses and drops lookalike Unicode dust before plotting nodes or summing USD values.</p>
               </details>
               <details class="faq-item">
-                <summary>Can I run Casebook locally and keep my labels private?</summary>
-                <p>Yes. Run <code>python scripts/serve.py</code> on your machine. Saved cases, private entity labels, breakout monitors, and webpage snapshots stay in your local SQLite databases under <code>~/.casebook/</code>.</p>
+                <summary>Can I self-host and keep labels private?</summary>
+                <p>Yes. Run <code>python scripts/serve.py</code> locally. Cases, private labels, monitors, and snapshots stay in local SQLite under <code>~/.casebook/</code>.</p>
               </details>
             </div>
           </div>
@@ -726,8 +733,8 @@
               </div>
               <div class="graph-empty-state" id="graph-empty-state">
                 <div class="graph-empty-card">
-                  <strong class="small">Live Flow Canvas</strong>
-                  <p class="muted xs">Run an investigation with Anadu on the left, or trace an address below. Each new case starts on a clean canvas.</p>
+                  <strong class="xs mono muted">LIVE FLOW CANVAS</strong>
+                  <p class="muted xs">Prompt Anadu or enter an address below.</p>
                 </div>
               </div>
               <div class="graph-floating-controls" role="toolbar" aria-label="Graph navigation">
@@ -759,25 +766,24 @@
       </section>
 
       <!-- ==================================================================
-           2. MULTI-CHAIN FORENSIC EXPLORER (#explorer)
+           2. MULTI-CHAIN EXPLORER (#explorer · Compact Institutional Header)
            ================================================================== -->
       <section id="explorer" data-view="explorer" aria-labelledby="explorer-title" hidden>
-        <div class="explorer-hero">
-          <h1 id="explorer-title">Multi-chain<span>forensic explorer</span></h1>
-          <p>Search an address, transaction, program, PDA, or <code>.sol</code> / <code>.eth</code> domain across 6 chains. Casebook identifies the type and opens the matching decoder.</p>
-
-          <form id="smart-inspect-form" class="explorer-search-bar" role="search">
-            <svg class="ico omnibox-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            <input id="smart-inspect-input" name="q" type="search" required spellcheck="false" autocomplete="off"
-                   placeholder="Paste Solana address/tx/program, 0x EVM address/tx, Bitcoin, Tron, .sol, or .eth…">
-            <button type="submit" class="btn primary compact">Inspect</button>
-          </form>
-
-          <div class="workspace-pills" role="tablist" aria-label="Explorer modes" style="margin-top:8px">
-            <button type="button" role="tab" data-exp-tab="wallets" aria-selected="true">Entity &amp; Wallets</button>
+        <div class="app-bar">
+          <div class="app-bar-top">
+            <h1 id="explorer-title" class="app-bar-title">Explorer</h1>
+            <form id="smart-inspect-form" class="app-search-bar" role="search">
+              <svg class="ico omnibox-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <input id="smart-inspect-input" name="q" type="search" required spellcheck="false" autocomplete="off"
+                     placeholder="Address, tx hash, program, PDA, .sol, or .eth…">
+              <button type="submit" class="btn primary xs">Inspect</button>
+            </form>
+          </div>
+          <div class="workspace-tabs" role="tablist" aria-label="Explorer modes">
+            <button type="button" role="tab" data-exp-tab="wallets" aria-selected="true">Wallets &amp; Pulse</button>
             <button type="button" role="tab" data-exp-tab="traces" aria-selected="false">CPI &amp; Scorecard</button>
             <button type="button" role="tab" data-exp-tab="programs" aria-selected="false">Programs &amp; PDAs</button>
-            <button type="button" role="tab" data-exp-tab="bridges" aria-selected="false">Bridges &amp; Clustering</button>
+            <button type="button" role="tab" data-exp-tab="bridges" aria-selected="false">Bridges &amp; Clusters</button>
           </div>
         </div>
 
@@ -884,7 +890,7 @@
 
             <div id="desk-portfolio" class="panel" hidden>
               <div class="panel-head">
-                <div><h2>Portfolio Valuation</h2><p>Finalized SOL, SPL &amp; Token-2022 balances with USD quotes.</p></div>
+                <div><h2>Portfolio</h2></div>
                 <div class="head-actions">
                   <label class="toggle-check"><input type="checkbox" id="portfolio-analytics"> <span>Indexed PnL</span></label>
                   <button type="button" id="load-portfolio" class="btn primary compact">Fetch Portfolio</button>
@@ -896,7 +902,7 @@
 
             <div id="desk-pnl" class="panel" hidden>
               <div class="panel-head">
-                <div><h2>Cost-Basis PnL Ledger</h2><p>FIFO, LIFO, or Average-Cost accounting with missing-basis warnings and Lean 4 cent check.</p></div>
+                <div><h2>Cost-Basis PnL</h2></div>
                 <div class="head-actions">
                   <select id="pnl-method" style="width:auto"><option value="fifo">FIFO</option><option value="lifo">LIFO</option><option value="avg">Average Cost</option></select>
                   <button type="button" id="run-pnl-btn" class="btn primary compact">Calculate</button>
@@ -909,7 +915,7 @@
             <div id="desk-archive" class="stack" hidden>
               <div class="desk-grid">
                 <section class="panel">
-                  <div class="panel-head"><div><h2>Transfer Map</h2><p id="map-meta">Observed transfer relationships.</p></div></div>
+                  <div class="panel-head"><div><h2>Transfer Map</h2><p id="map-meta"></p></div></div>
                   <div id="peer-map">
                     <div id="wallet-map" role="group"><canvas id="map-lines" aria-hidden="true"></canvas><div id="map-nodes"></div></div>
                     <div class="map-key"><span><i class="dot-root"></i>Subject</span><span><i class="dot-peer"></i>Counterparty</span><span id="map-range"></span></div>
@@ -918,7 +924,7 @@
                 </section>
                 <section class="panel">
                   <div class="panel-head">
-                    <div><h2>Local Wallet Archive</h2><p>Resumable SPL &amp; Token-2022 indexer.</p></div>
+                    <div><h2>Local Wallet Archive</h2></div>
                     <div class="head-actions">
                       <button type="button" id="read-archive" class="btn secondary compact">Read Local</button>
                       <button type="button" id="index-archive" class="btn primary compact">Index +2 Pages</button>
@@ -934,7 +940,7 @@
 
             <div id="desk-funding" class="stack" hidden>
               <section class="panel">
-                <div class="panel-head"><div><h2>Inbound SOL Funding</h2><p>Trace confirmed inbound native SOL transfers up to 3 hops.</p></div></div>
+                <div class="panel-head"><div><h2>Inbound SOL Funding</h2></div></div>
                 <form class="form-grid" id="funding-form">
                   <div class="form-row">
                     <label>Target address<input name="address" required spellcheck="false"></label>
@@ -950,7 +956,7 @@
                 <div id="funding-result" class="panel-body" hidden></div>
               </section>
               <section class="panel">
-                <div class="panel-head"><div><h2 id="funding-check-title">Slot Chronology Verification (Lean 4)</h2><p>Check whether a proposed source transaction contradicts finalized slot order.</p></div></div>
+                <div class="panel-head"><div><h2 id="funding-check-title">Slot Chronology (Lean 4)</h2></div></div>
                 <form class="form-grid" id="funding-check-form">
                   <div class="form-row">
                     <label>Proposed source signature<input name="source" required spellcheck="false"></label>
@@ -965,7 +971,7 @@
 
             <div id="desk-impersonator" class="panel" hidden>
               <div class="panel-head">
-                <div><h2>Delegate &amp; Authority Audit</h2><p>Inspect active SPL/Token-2022 delegates, external close authorities &amp; frozen accounts.</p></div>
+                <div><h2>Delegate &amp; Close-Authority Audit</h2></div>
                 <button type="button" id="run-impersonator-btn" class="btn primary compact">Run Audit</button>
               </div>
               <p id="impersonator-status" class="status-line" role="status" hidden></p>
@@ -977,7 +983,7 @@
         <!-- 2B. TRANSACTIONS & EXPLOIT SCORECARD -->
         <div id="exp-traces" class="stack" hidden>
           <section class="panel">
-            <div class="panel-head"><div><h2 id="trace-title" tabindex="-1">Transaction &amp; CPI Tracer</h2><p>Nested CPI execution tree, lookup tables, Anchor IDL decoding &amp; Lean 4 lamport verification.</p></div></div>
+            <div class="panel-head"><div><h2 id="trace-title" tabindex="-1">CPI Tracer</h2></div></div>
             <form id="trace-form" class="form-grid">
               <div class="form-row">
                 <label>Transaction signature<input id="trace-sig-input" name="signature" required spellcheck="false" placeholder="64-byte Solana transaction signature…"></label>
@@ -990,10 +996,10 @@
           </section>
 
           <section class="panel">
-            <div class="panel-head"><div><h2>Multi-Tx Net-Flow Scorecard (Lean 4)</h2><p>Aggregate 1 to 15 signatures to separate token burns, net extraction, flash-loan lenders, and MEV tips with Lean 4 proofs.</p></div></div>
+            <div class="panel-head"><div><h2>Exploit Net-Flow Scorecard (Lean 4)</h2></div></div>
             <form id="scorecard-form" class="form-grid">
-              <label>Transaction signatures (comma or newline separated)
-                <textarea name="signatures" rows="2" required spellcheck="false" placeholder="Paste 1 to 15 finalized Solana transaction signatures…"></textarea>
+              <label>Signatures (1 to 15, comma or newline separated)
+                <textarea name="signatures" rows="2" required spellcheck="false" placeholder="Paste finalized Solana transaction signatures…"></textarea>
               </label>
               <div class="head-actions"><button type="submit" class="btn primary compact">Compute Scorecard</button></div>
             </form>
@@ -1005,7 +1011,7 @@
         <!-- 2C. PROGRAMS & ACCOUNT STATE -->
         <div id="exp-programs" class="stack" hidden>
           <section class="panel">
-            <div class="panel-head"><div><h2 id="program-title">Program Audit &amp; Upgrade Diffs</h2><p>Deployment slot, executable SHA-256, upgrade authority, Anchor IDL &amp; verified source commit.</p></div></div>
+            <div class="panel-head"><div><h2 id="program-title">Program Audit &amp; Upgrade Diffs</h2></div></div>
             <form id="program-form" class="form-grid">
               <div class="form-row">
                 <input id="program-input" name="program" required spellcheck="false" placeholder="Solana program address…">
@@ -1017,7 +1023,7 @@
           </section>
 
           <section class="panel">
-            <div class="panel-head"><div><h2 id="account-decoder-title">Account &amp; PDA State Decoder</h2><p>Decode raw Anchor PDA structs via owning program IDL, Token-2022 extensions, lookup tables &amp; stake accounts.</p></div></div>
+            <div class="panel-head"><div><h2 id="account-decoder-title">Account &amp; PDA Decoder</h2></div></div>
             <form id="account-form" class="form-grid">
               <div class="form-row">
                 <input id="account-input" name="address" required spellcheck="false" placeholder="PDA, Token-2022 mint, lookup table, or stake account…">
@@ -1032,7 +1038,7 @@
         <!-- 2D. BRIDGES & CLUSTERING -->
         <div id="exp-bridges" class="stack" hidden>
           <section class="panel">
-            <div class="panel-head"><div><h2>Cross-Chain Bridge Tracker</h2><p>Probes Circle CCTP V2, Relay Depository, Mayan/Wormhole, deBridge DLN, and Socket V3 from any Solana or EVM hash.</p></div></div>
+            <div class="panel-head"><div><h2>Cross-Chain Bridges</h2></div></div>
             <form class="form-grid" id="bridge-agg-form">
               <div class="form-row">
                 <label>Transaction hash<input name="tx" required spellcheck="false" placeholder="Solana signature or 0x EVM tx hash…"></label>
@@ -1047,10 +1053,10 @@
           </section>
 
           <section class="panel">
-            <div class="panel-head"><div><h2>Wallet &amp; Program Clustering</h2><p>Groups addresses by upgrade authority, shared SOL funders, and fee payers while isolating shared public infrastructure.</p></div></div>
+            <div class="panel-head"><div><h2>Entity Clustering</h2></div></div>
             <form id="cluster-form" class="form-grid">
-              <label>Seed address or comma-separated cohort (up to 12 Solana addresses)
-                <textarea name="addresses" rows="2" required spellcheck="false" placeholder="Paste 1 seed address or multiple addresses/programs…"></textarea>
+              <label>Seed or cohort (up to 12 Solana addresses)
+                <textarea name="addresses" rows="2" required spellcheck="false" placeholder="Paste 1 seed address or comma-separated addresses/programs…"></textarea>
               </label>
               <div class="head-actions"><button type="submit" class="btn primary compact">Analyze Clusters</button></div>
             </form>
@@ -1060,7 +1066,7 @@
 
           <details class="panel">
             <summary class="panel-head" style="cursor:pointer">
-              <div><h2>CCTP V2 Block Pairing &amp; Launch Cohorts</h2><p>Verify destination EVM receipts by block range or analyze early token launch acquisitions.</p></div>
+              <div><h2>CCTP Block Pairing &amp; Launch Cohorts</h2></div>
             </summary>
             <div class="two-col-grid panel-body">
               <div>
@@ -1100,15 +1106,14 @@
       </section>
 
       <!-- ==================================================================
-           3. OPERATIONS WORKSPACE (#ops)
+           3. OPERATIONS WORKSPACE (#ops · Flat Tabs)
            ================================================================== -->
       <section id="ops" data-view="ops" aria-labelledby="ops-title" hidden>
-        <div class="view-head">
-          <div>
-            <h1 id="ops-title">Workspace</h1>
-            <p class="subtitle">Saved cases, live breakout monitors, SQL analytics, market replays, web snapshots, and Anadu benchmarks.</p>
+        <div class="app-bar">
+          <div class="app-bar-top">
+            <h1 id="ops-title" class="app-bar-title">Workspace</h1>
           </div>
-          <div class="workspace-pills" role="tablist" aria-label="Workspace sections">
+          <div class="workspace-tabs" role="tablist" aria-label="Workspace sections">
             <button type="button" role="tab" data-ops-tab="cases" aria-selected="true">Cases &amp; Labels</button>
             <button type="button" role="tab" data-ops-tab="monitors" aria-selected="false">Alerts &amp; Feed</button>
             <button type="button" role="tab" data-ops-tab="sql" aria-selected="false">SQL Studio</button>
@@ -1122,15 +1127,15 @@
         <div id="ops-cases" class="stack">
           <div class="two-col-grid">
             <section class="panel">
-              <div class="panel-head"><div><h2>Saved Cases</h2><p>Stored locally in <code>~/.casebook/cases.sqlite3</code>. Open any case straight onto the Anadu canvas.</p></div></div>
+              <div class="panel-head"><div><h2>Saved Cases</h2></div></div>
               <div style="padding:12px 16px;border-bottom:1px solid var(--line)">
-                <label>Active Case Summary<textarea id="case-summary-input" rows="2" placeholder="Summary notes for the current investigation…"></textarea></label>
+                <label>Active Case Summary<textarea id="case-summary-input" rows="2" placeholder="Case notes…"></textarea></label>
               </div>
               <div id="saved-cases-list"></div>
             </section>
 
             <section class="panel">
-              <div class="panel-head"><div><h2>Private Entity Labels</h2><p>Local address labels kept separate from verified on-chain registry declarations.</p></div></div>
+              <div class="panel-head"><div><h2>Private Entity Labels</h2></div></div>
               <form id="label-form" class="form-grid">
                 <div class="form-row">
                   <label>Address<input name="address" required spellcheck="false" placeholder="SOL / 0x / BTC / Tron"></label>
@@ -1148,7 +1153,7 @@
           </div>
 
           <section class="panel">
-            <div class="panel-head"><div><h2>Active Case Evidence Locker (SHA-256)</h2><p>Receipts and proofs pinned to the active graph.</p></div></div>
+            <div class="panel-head"><div><h2>Evidence Locker (SHA-256)</h2></div></div>
             <div id="graph-evidence-locker"></div>
           </section>
         </div>
@@ -1157,7 +1162,7 @@
         <div id="ops-monitors" class="stack" hidden>
           <section class="panel">
             <div class="panel-head">
-              <div><h2>Breakout &amp; Upgrade Monitors</h2><p>Monitor Solana wallets, Solana executable programs, and EVM wallets with deduplicated alerts and optional HTTPS webhooks.</p></div>
+              <div><h2>Breakout &amp; Upgrade Monitors</h2></div>
               <div class="head-actions">
                 <span id="daemon-status-badge" class="badge neutral">Daemon: Stopped</span>
                 <button type="button" id="daemon-toggle-btn" class="btn secondary compact">Start Daemon</button>

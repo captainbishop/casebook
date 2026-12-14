@@ -98,6 +98,13 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
 
+    def end_headers(self):
+        # Ensure static HTML/CSS/JS revalidate immediately after deploys (prevents stale UI cache on Railway/local)
+        existing = {line.split(b":", 1)[0].strip().lower() for line in getattr(self, "_headers_buffer", []) if b":" in line}
+        if b"cache-control" not in existing:
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def _is_public_bind(self):
         return self.server.server_address[0] not in ("127.0.0.1", "localhost", "::1")
 

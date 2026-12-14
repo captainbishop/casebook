@@ -964,6 +964,17 @@
     ethCard.append(ethList);
   }
 
+  function makeBrandLoader(labelText = "Loading mainnet…") {
+    const box = element("div", undefined, "cb-loader-stage");
+    box.innerHTML = `<svg class="cb-loader-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path class="cb-bar cb-bar-1" d="M5 10l22-4.8v4L5 14z"/>
+      <path class="cb-bar cb-bar-2" d="M5 17.2l17-3.7v4L5 21.2z"/>
+      <path class="cb-bar cb-bar-3" d="M5 24.4l12-2.6v4L5 28.4z"/>
+    </svg>`;
+    box.append(element("span", labelText, "mono xs muted"));
+    return box;
+  }
+
   function paintPulseSkeleton() {
     const mktStrip = el("pulse-market-strip");
     const solCard = el("pulse-solana-card");
@@ -977,16 +988,9 @@
         mktStrip.append(c);
       }
     }
-    for (const card of [solCard, ethCard]) {
+    for (const [card, lbl] of [[solCard, "Syncing Solana slot…"], [ethCard, "Syncing Ethereum head…"]]) {
       if (card && !card.childNodes.length) {
-        const wrap = element("div", undefined, "skel-card");
-        for (let i = 0; i < 5; i++) {
-          const b = element("div", undefined, "skel-bar");
-          b.style.width = i === 0 ? "55%" : (i === 1 ? "80%" : "100%");
-          b.style.height = i === 0 ? "18px" : "13px";
-          wrap.append(b);
-        }
-        card.append(wrap);
+        card.append(makeBrandLoader(lbl));
       }
     }
   }

@@ -368,6 +368,38 @@ class InvestigatorStackTests(unittest.TestCase):
         self.assertEqual(len(assembled["graph"]["memos"]), 1)
         self.assertEqual(len(assembled["items"]), 3)
 
+    def test_anadu_evm_attribution_and_shorthand_tool_json_guard(self):
+        from anadu_study import converse, parse_decision, read_tool
+
+        tx_hash = "0x05a963615630b65ef9433d775a0dc6c1304b70fccd3ab599f493c62733c7bfe7"
+        vitalik = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
+
+        # Shorthand {"trace": "0x..."} normalizes cleanly into a standard tool call
+        parsed = parse_decision(f'{{"trace":"{tx_hash}"}}')
+        self.assertEqual(parsed, {"tool": "trace", "key": tx_hash})
+
+        # attribution accepts 0x EVM addresses instead of failing Solana base58 validation
+        attr = read_tool({"tool": "attribution", "key": vitalik}, {}, {})
+        self.assertEqual(attr["address"], vitalik)
+        self.assertEqual(attr["chain"], "ethereum")
+
+        # converse() executes shorthand tool JSON and never leaks raw JSON as final prose
+        turns = iter([
+            f'{{"trace":"{tx_hash}"}}',
+            '{"raw_json_not_prose": true}',
+            "Decoded Ethereum transfer cleanly [E1].",
+        ])
+        calls = []
+
+        def fake_reader(req, profiles, traces):
+            calls.append(req)
+            return {"chain": "ethereum", "kind": "tx", "hash": req["key"]}
+
+        out = converse("Inspect tx", lambda _msgs: next(turns), reader=fake_reader)
+        self.assertEqual(out["status"], "answered")
+        self.assertEqual(calls, [{"tool": "trace", "key": tx_hash}])
+        self.assertEqual(out["answer"], "Decoded Ethereum transfer cleanly [E1].")
+
 
 if __name__ == "__main__":
     unittest.main()

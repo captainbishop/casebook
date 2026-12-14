@@ -23,14 +23,15 @@ WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
-COPY scripts /app/scripts
-COPY web /app/web
 COPY proofs /app/proofs
-COPY model /app/model
+COPY scripts /app/scripts
 
 # Pre-compile the native Lean 4 verifier binary into /opt/casebook-lean-cache so live proofs run in milliseconds
 RUN mkdir -p /opt/casebook-lean-cache /data/.casebook \
     && python -c "import sys; sys.path.insert(0, 'scripts'); from verification import check_claims; r = check_claims([{'kind': 'sum', 'terms': [2, 3], 'value': 5}]); assert r[0]['status'] == 'verified', r; print('Lean 4 pre-compiled:', r[0])"
+
+COPY model /app/model
+COPY web /app/web
 
 EXPOSE 8787
 
