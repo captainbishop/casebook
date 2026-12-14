@@ -676,6 +676,147 @@ def deep_deterministic_investigate(question, seed, reader=None, verifier=None, o
     }
 
 
+def _parse_atomic_int(val):
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, int):
+        return val
+    if isinstance(val, str):
+        s = val.strip()
+        if s.startswith(("+", "-")):
+            return int(s) if s[1:].isdigit() else None
+        return int(s) if s.isdigit() else None
+    return None
+
+
+def auto_verify_observations(observations, *, verifier=None, on_event=None, max_auto=3):
+    """Deterministically run grounded Lean 4 checks over observed receipts when the LLM omits verify calls."""
+    if not isinstance(observations, list) or not observations:
+        return []
+    verify_fn = verifier or verify_live_claim
+    emit = on_event or (lambda _ev: None)
+
+    existing_kinds = set()
+    existing_sigs = set()
+    traces = {}
+    ordered_traces = []
+    evm_split_candidates = []
+    token_delta_candidates = []
+    promoted_checks = []
+
+    for obs in observations:
+        if not isinstance(obs, dict):
+            continue
+        if isinstance(obs.get("proof"), dict):
+            p = obs["proof"]
+            existing_kinds.add(str(p.get("kind") or p.get("claim") or ""))
+            existing_sigs.add(json.dumps(p, sort_keys=True, separators=(",", ":")))
+            continue
+        req = obs.get("request")
+        res = obs.get("result")
+        if not (isinstance(req, dict) and isinstance(res, dict)):
+            continue
+        tool = req.get("tool")
+        key = str(req.get("key") or "")
+
+        if tool == "trace" and key and "instruction" not in res:
+            slot = res.get("slot")
+            if isinstance(slot, int) and res.get("success") is True and key not in traces:
+                traces[key] = res
+                ordered_traces.append((slot, key))
+            # Promote already-computed Lean 4 native balance reconciliation from trace_transaction
+            bc = res.get("balance_check")
+            if isinstance(bc, dict) and bc.get("status") in ("reconciled", "verified", "contradicted"):
+                status_norm = "verified" if bc["status"] in ("reconciled", "verified") else "contradicted"
+                promoted_checks.append({
+                    "kind": "native_balance",
+                    "status": status_norm,
+                    "theorem": bc.get("theorem") or "Casebook.nativeBalancesReconcileIff",
+                    "checker": bc.get("checker") or "Lean 4",
+                    "signature": key,
+                    "slot": slot,
+                })
+            # Collect multi-account token deltas per mint for signed_sum verification
+            tok_items = ((res.get("balances") or {}).get("tokens") or {}).get("items") or []
+            by_mint = {}
+            for row in tok_items:
+                if not isinstance(row, dict) or not row.get("mint"):
+                    continue
+                delta = _parse_atomic_int(row.get("delta_atomic"))
+                if delta is not None and delta != 0:
+                    by_mint.setdefault(row["mint"], []).append(delta)
+            for mint, deltas in by_mint.items():
+                if 2 <= len(deltas) <= 12:
+                    token_delta_candidates.append((key, mint, deltas))
+
+        elif tool == "multichain" and res.get("kind") == "tx":
+            tts = res.get("token_transfers") or []
+            by_sym = {}
+            for tt in tts:
+                if not isinstance(tt, dict):
+                    continue
+                sym = str(tt.get("symbol") or tt.get("token_address") or "TOKEN")
+                raw = _parse_atomic_int(tt.get("value_atomic") or tt.get("amount_raw") or tt.get("value"))
+                if raw is not None and raw > 0:
+                    by_sym.setdefault(sym, []).append(raw)
+                elif tt.get("amount_ui") is not None:
+                    try:
+                        # Exact integer scaling at 6 decimals when raw atomic value isn't exposed
+                        scaled = int(round(float(str(tt["amount_ui"]).replace(",", "")) * 1_000_000))
+                        if scaled > 0:
+                            by_sym.setdefault(sym, []).append(scaled)
+                    except (TypeError, ValueError):
+                        pass
+            for sym, legs in by_sym.items():
+                if 2 <= len(legs) <= 12:
+                    evm_split_candidates.append((key, sym, legs))
+
+    added = []
+
+    def _record(verdict):
+        if not isinstance(verdict, dict) or verdict.get("status") not in ("verified", "contradicted"):
+            return False
+        sig = json.dumps(verdict, sort_keys=True, separators=(",", ":"))
+        if sig in existing_sigs:
+            return False
+        existing_sigs.add(sig)
+        existing_kinds.add(str(verdict.get("kind") or ""))
+        observations.append({"proof": verdict, "auto_verified": True})
+        added.append(verdict)
+        emit({"type": "proof", "step": len(observations), "proof": verdict})
+        return True
+
+    # 1. Funding / slot chronology when >= 2 finalized Solana traces were inspected
+    if "funding_order" not in existing_kinds and len(ordered_traces) >= 2 and len(added) < max_auto:
+        ordered_traces.sort(key=lambda pair: pair[0])
+        earliest_sig = ordered_traces[0][1]
+        latest_sig = ordered_traces[-1][1]
+        if earliest_sig != latest_sig:
+            verdict = verify_fn({"kind": "funding_order", "source": earliest_sig, "target": latest_sig}, traces)
+            _record(verdict)
+
+    # 2. Signed-sum reconciliation on multi-leg EVM splits or Solana token net flows
+    if "signed_sum" not in existing_kinds and len(added) < max_auto:
+        if evm_split_candidates:
+            tx_key, sym, legs = evm_split_candidates[0]
+            verdict = verify_fn({"kind": "signed_sum", "terms": legs, "value": sum(legs)}, traces)
+            if isinstance(verdict, dict):
+                verdict = {**verdict, "asset": sym, "tx": tx_key}
+            _record(verdict)
+        elif token_delta_candidates:
+            tx_key, mint, deltas = token_delta_candidates[0]
+            verdict = verify_fn({"kind": "signed_sum", "terms": deltas, "value": sum(deltas)}, traces)
+            if isinstance(verdict, dict):
+                verdict = {**verdict, "mint": mint, "signature": tx_key}
+            _record(verdict)
+
+    # 3. Promote native lamport conservation checks from observed Solana traces
+    if "native_balance" not in existing_kinds and promoted_checks and len(added) < max_auto:
+        _record(promoted_checks[0])
+
+    return added
+
+
 def investigate(question, seed=None, *, history=None, reader=None, verifier=None, deep=False, on_event=None):
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Enter a question for Anadu.")
@@ -726,6 +867,7 @@ def investigate(question, seed=None, *, history=None, reader=None, verifier=None
                 max_reads=10 if deep else 6, max_proofs=3 if deep else 2, deep=bool(deep),
                 on_event=_wrapped_event,
             )
+            auto_verify_observations(result["observations"], verifier=verifier, on_event=_wrapped_event)
             proofs = [row["proof"] for row in result["observations"] if "proof" in row]
             assembled = assemble_graph_from_observations(q, resolved_seed, result["observations"]) if result["observations"] else None
             return {
@@ -752,6 +894,12 @@ def investigate(question, seed=None, *, history=None, reader=None, verifier=None
 
     # Direct live on-chain evidence & Lean 4 fallback (runs keyless in seconds!)
     if deep:
-        return deep_deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier, on_event=emit)
-    emit({"type": "thinking", "step": 1, "message": "Running live on-chain reads and Lean 4 checks…"})
-    return deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)
+        out = deep_deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier, on_event=emit)
+    else:
+        emit({"type": "thinking", "step": 1, "message": "Running live on-chain reads and Lean 4 checks…"})
+        out = deterministic_investigate(q, resolved_seed, reader=reader, verifier=verifier)
+    if isinstance(out, dict) and isinstance(out.get("observations"), list):
+        added = auto_verify_observations(out["observations"], verifier=verifier, on_event=emit)
+        if added:
+            out["proofs"] = [row["proof"] for row in out["observations"] if "proof" in row]
+    return out

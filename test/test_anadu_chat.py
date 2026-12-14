@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from anadu_chat import extract_seed, investigate
+from anadu_chat import auto_verify_observations, extract_seed, investigate
 
 
 SAMPLE_SIG = "5rDXC5sZ974hJ7cjg8LCLbKUk8GCc6u2HQi1NamUZijLdFKxLWZk7DYgcnH1PUT21ffJsfgBCYKHnZKaDLUHf4qr"
@@ -106,6 +106,51 @@ class AnaduChatTests(unittest.TestCase):
         self.assertEqual(res["status"], "answered")
         self.assertIn("#0 transfer", res["answer"])
         self.assertIn("#1.0 swap", res["answer"])
+
+    def test_auto_verify_observations_checks_chronology_splits_and_native_balance(self):
+        calls = []
+
+        def fake_verifier(req, traces):
+            calls.append(req)
+            if req["kind"] == "funding_order":
+                return {"kind": "funding_order", "status": "verified", "theorem": "Casebook.fundingChronology", "checker": "Lean 4"}
+            if req["kind"] == "signed_sum":
+                return {"kind": "signed_sum", "status": "verified", "theorem": "Casebook.signedSumVerifiedIff", "checker": "Lean 4", "value": req["value"]}
+            return {"status": "unresolved"}
+
+        events = []
+        observations = [
+            {
+                "evidence": "E1",
+                "request": {"tool": "trace", "key": SAMPLE_SIG},
+                "result": {"signature": SAMPLE_SIG, "slot": 480000100, "success": True, "balance_check": {"status": "reconciled"}},
+            },
+            {
+                "evidence": "E2",
+                "request": {"tool": "trace", "key": SAMPLE_SIG_2},
+                "result": {"signature": SAMPLE_SIG_2, "slot": 480000500, "success": True, "balance_check": {"status": "reconciled"}},
+            },
+            {
+                "evidence": "E3",
+                "request": {"tool": "multichain", "chain": "ethereum", "key": "0x" + "a" * 64},
+                "result": {
+                    "chain": "ethereum",
+                    "kind": "tx",
+                    "token_transfers": [
+                        {"symbol": "WBTC", "amount_ui": "6.3"},
+                        {"symbol": "WBTC", "amount_ui": "6.4017"},
+                    ],
+                },
+            },
+        ]
+        added = auto_verify_observations(observations, verifier=fake_verifier, on_event=events.append)
+        kinds = [p["kind"] for p in added]
+        self.assertEqual(kinds, ["funding_order", "signed_sum", "native_balance"])
+        self.assertEqual(len(events), 3)
+        self.assertTrue(all(ev["type"] == "proof" for ev in events))
+        # Calling a second time is idempotent (no duplicate proofs)
+        second = auto_verify_observations(observations, verifier=fake_verifier)
+        self.assertEqual(second, [])
 
 
 if __name__ == "__main__":
