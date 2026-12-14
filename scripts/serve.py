@@ -21,8 +21,8 @@ from anadu_chat import (
 from attribution import attribute_address
 from bridge_agg import aggregate_bridge
 from cases import (
-    check_watchlist, claim_local_threads, delete_case, delete_label, delete_thread, delete_watch,
-    get_case, get_thread, list_cases, list_labels, list_threads, list_watchlists,
+    check_watchlist, claim_local_threads, claim_local_workspace, delete_case, delete_label, delete_thread, delete_watch,
+    get_case, get_thread, get_workspace_summary, list_cases, list_labels, list_threads, list_watchlists,
     pin_case_item, save_case, save_thread, upsert_label, upsert_watch,
 )
 from wallet_auth import create_challenge, resolve_wallet_from_headers, verify_challenge
@@ -207,17 +207,25 @@ class Handler(SimpleHTTPRequestHandler):
             elif path.path == "/api/trace":
                 data = trace_transaction(query.get("signature", ""), query.get("program"))
             elif path.path == "/api/cases":
-                data = list_cases()
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = list_cases(owner_wallet=owner)
             elif path.path == "/api/cases/hylo":
                 data = build_hylo_case()
             elif path.path.startswith("/api/cases/"):
-                data = get_case(path.path.removeprefix("/api/cases/"))
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = get_case(path.path.removeprefix("/api/cases/"), owner_wallet=owner)
             elif path.path == "/api/labels":
-                data = list_labels()
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = list_labels(owner_wallet=owner)
             elif path.path == "/api/watchlists":
-                data = list_watchlists()
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = list_watchlists(owner_wallet=owner)
             elif path.path == "/api/watchlists/check":
-                data = check_watchlist(address=query.get("address"))
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = check_watchlist(address=query.get("address"), owner_wallet=owner)
+            elif path.path == "/api/workspace":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = get_workspace_summary(owner_wallet=owner)
             elif path.path == "/api/multichain":
                 data = inspect_multichain(query.get("q", ""), query.get("chain"))
             elif path.path == "/api/bridge-agg":
@@ -384,7 +392,8 @@ class Handler(SimpleHTTPRequestHandler):
                     messages=body.get("messages"),
                 )
             elif path.path == "/api/cases":
-                data = save_case(body)
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = save_case(body, owner_wallet=owner)
             elif path.path == "/api/auth/challenge":
                 host = (self.headers.get("Host") or "casebook").split(":")[0]
                 data = create_challenge(body.get("wallet", ""), domain=host)
@@ -398,19 +407,28 @@ class Handler(SimpleHTTPRequestHandler):
                 if not owner:
                     return self.json_response({"error": "Connect and sign in with a Solana wallet first."}, 401)
                 data = claim_local_threads(owner, thread_ids=body.get("thread_ids"))
+            elif path.path == "/api/workspace/claim":
+                owner = resolve_wallet_from_headers(self.headers)
+                if not owner:
+                    return self.json_response({"error": "Connect and sign in with a Solana wallet first."}, 401)
+                data = claim_local_workspace(owner)
             elif path.path.startswith("/api/cases/") and path.path.endswith("/pin"):
+                owner = resolve_wallet_from_headers(self.headers) or "local"
                 cid = path.path.removeprefix("/api/cases/").removesuffix("/pin")
-                data = pin_case_item(cid, body)
+                data = pin_case_item(cid, body, owner_wallet=owner)
             elif path.path == "/api/labels":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
                 data = upsert_label(
                     body.get("address", ""), body.get("name", ""),
                     category=body.get("category", "custom"), color=body.get("color", "#38bdf8"),
-                    note=body.get("note", ""),
+                    note=body.get("note", ""), owner_wallet=owner,
                 )
             elif path.path == "/api/watchlists":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
                 data = upsert_watch(
                     body.get("address", ""), label=body.get("label", ""),
                     list_name=body.get("list_name", "Default"), min_sol=body.get("min_sol", 0),
+                    owner_wallet=owner,
                 )
             elif path.path == "/api/sql/run":
                 data = run_local_sql(body.get("sql", ""), limit=int(body.get("limit", 200)))
@@ -482,14 +500,17 @@ class Handler(SimpleHTTPRequestHandler):
         query = {key: values[0] for key, values in parse_qs(path.query, max_num_fields=4).items()}
         try:
             if path.path.startswith("/api/cases/"):
-                data = delete_case(path.path.removeprefix("/api/cases/"))
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = delete_case(path.path.removeprefix("/api/cases/"), owner_wallet=owner)
             elif path.path.startswith("/api/threads/"):
                 owner = resolve_wallet_from_headers(self.headers) or "local"
                 data = delete_thread(path.path.removeprefix("/api/threads/"), owner_wallet=owner)
             elif path.path == "/api/labels":
-                data = delete_label(query.get("address", ""))
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = delete_label(query.get("address", ""), owner_wallet=owner)
             elif path.path == "/api/watchlists":
-                data = delete_watch(query.get("address", ""))
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = delete_watch(query.get("address", ""), owner_wallet=owner)
             elif path.path == "/api/monitors":
                 data = delete_monitor(query.get("id", ""))
             else:

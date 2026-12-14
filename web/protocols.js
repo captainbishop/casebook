@@ -1044,7 +1044,9 @@
           cpBtn.addEventListener("click", () => window.Casebook.copyText(rep.thread_text, "Copied full investigative thread"));
           const dlBtn = element("button", "Download .md", "btn ghost xs"); dlBtn.type = "button";
           dlBtn.addEventListener("click", () => downloadText("casebook-investigation-dossier.md", rep.markdown, "text/markdown;charset=utf-8"));
-          repActs.append(cpBtn, dlBtn);
+          const pdfBtn = element("button", "Print / PDF Brief", "btn ghost xs"); pdfBtn.type = "button";
+          pdfBtn.addEventListener("click", () => openPrintableBrief(rep, msg));
+          repActs.append(cpBtn, dlBtn, pdfBtn);
           repHead.append(repActs);
           repCard.append(repHead);
 
@@ -1303,7 +1305,8 @@
           } else if (ev.type === "tool_done") {
             addStepRow(`✓ ${ev.evidence} · ${ev.request?.tool || "read"} completed`, "done");
             if (ev.assembled_case?.graph?.nodes?.length) {
-              window.CasebookGraph?.loadCaseObject(ev.assembled_case);
+              if (chatHistory.length > 1) window.CasebookGraph?.mergeCaseObject?.(ev.assembled_case);
+              else window.CasebookGraph?.loadCaseObject(ev.assembled_case);
             }
           } else if (ev.type === "proof") {
             tc.setPhase("verifying", "Lean 4 Verified");
@@ -1331,7 +1334,8 @@
           assembled_case: finalData.assembled_case || null, report: null,
         });
         if (finalData.assembled_case?.graph?.nodes?.length) {
-          window.CasebookGraph?.loadCaseObject(finalData.assembled_case);
+          if (chatHistory.length > 2) window.CasebookGraph?.mergeCaseObject?.(finalData.assembled_case);
+          else window.CasebookGraph?.loadCaseObject(finalData.assembled_case);
           showStatus("#graph-status", "");
         }
         for (const obs of finalData.observations || []) {
@@ -1561,6 +1565,82 @@
       card.append(top, element("p", r.detail, "muted xs"));
       ledger.append(card);
     }
+  }
+
+  function openPrintableBrief(rep, msg) {
+    const escHtml = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const svgObj = window.CasebookGraph?.getDiagramSvg?.();
+    const wallet = window.CasebookAuth?.getWallet?.();
+    const m = rep.metrics || {};
+    const timelineRows = (rep.timeline || []).map((h, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${escHtml(h.time_label)}</td>
+        <td>${escHtml(h.chain)}</td>
+        <td><code>${escHtml(h.from)}</code> → <code>${escHtml(h.to)}</code></td>
+        <td>${escHtml(h.amount)}</td>
+        <td>${h.url ? `<a href="${escHtml(h.url)}" target="_blank" rel="noopener">${escHtml(h.tx)}</a>` : `<code>${escHtml(h.tx)}</code>`} (${escHtml(h.evidence)})</td>
+      </tr>`).join("");
+
+    const sectionBlocks = (rep.posts || []).map(p => `<section class="sec"><pre>${escHtml(p)}</pre></section>`).join("");
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Casebook Forensic Brief</title>
+<style>
+  body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; background: #fff; margin: 0; padding: 32px 36px; line-height: 1.55; }
+  header { border-bottom: 2px solid #0f172a; padding-bottom: 14px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+  .meta { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 11.5px; color: #475569; margin-top: 6px; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; min-width: 110px; }
+  .kpi span { display: block; font: 600 10px "IBM Plex Mono", monospace; text-transform: uppercase; color: #64748b; }
+  .kpi strong { font: 600 15px "IBM Plex Mono", monospace; color: #0f172a; }
+  .diagram { margin: 18px 0 22px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #0b0d14; overflow: hidden; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 12px; }
+  th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 600; }
+  code { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 11px; }
+  .sec { margin-bottom: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 6px; page-break-inside: avoid; }
+  .sec pre { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 12.5px; line-height: 1.6; }
+  .print-btn { padding: 8px 14px; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #fff; font-size: 12.5px; cursor: pointer; }
+  @media print { .print-btn { display: none; } body { padding: 12px; } }
+</style></head><body>
+  <header>
+    <div>
+      <h1>Casebook Forensic Investigation Brief</h1>
+      <div class="meta">Generated ${escHtml(new Date().toUTCString())} · Engine: ${escHtml(msg?.model || "Anadu")}${wallet ? ` · Analyst: ${escHtml(wallet)}` : ""}</div>
+    </div>
+    <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+  </header>
+  <div class="kpis">
+    ${m.total_usd > 0 ? `<div class="kpi"><span>Traced Value</span><strong>~$${Number(m.total_usd).toLocaleString()}</strong></div>` : ""}
+    <div class="kpi"><span>Receipts</span><strong>${escHtml(rep.receipt_count || 0)}</strong></div>
+    <div class="kpi"><span>Lean 4 Proofs</span><strong>${escHtml(rep.proof_count || 0)}</strong></div>
+    <div class="kpi"><span>Flow Hops</span><strong>${escHtml(m.hop_count || 0)}</strong></div>
+    ${m.spoof_count ? `<div class="kpi"><span>Spoofs Filtered</span><strong>${escHtml(m.spoof_count)}</strong></div>` : ""}
+  </div>
+  ${svgObj?.svg ? `<h2 style="font-size:15px;margin:0 0 8px">Verified Flow Graph</h2><div class="diagram">${svgObj.svg}</div>` : ""}
+  ${timelineRows ? `<h2 style="font-size:15px;margin:0 0 8px">Chronological Fund-Flow Table</h2><table><thead><tr><th>#</th><th>Time / Block</th><th>Chain</th><th>From → To</th><th>Amount</th><th>Tx / Receipt</th></tr></thead><tbody>${timelineRows}</tbody></table>` : ""}
+  <h2 style="font-size:15px;margin:0 0 8px">Forensic Dossier</h2>
+  ${sectionBlocks}
+</body></html>`;
+
+    const win = window.open("", "_blank", "noopener");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      setTimeout(() => { try { win.focus(); } catch {} }, 150);
+    } else {
+      downloadText("casebook-forensic-brief.html", html, "text/html;charset=utf-8");
+      window.Casebook.toast("Pop-up blocked — downloaded printable forensic brief (.html)");
+    }
+  }
+
+  if (window.Casebook) {
+    window.Casebook.openThread = id => {
+      window.Casebook.selectView("investigate");
+      loadThreadById(id);
+    };
   }
 
   renderChatLog();

@@ -391,7 +391,9 @@ async function query(path, params = {}) {
     if (v !== undefined && v !== null && String(v).trim() !== "") clean[k] = String(v).trim();
   }
   const qs = new URLSearchParams(clean).toString();
-  const response = await fetch(path + (qs ? "?" + qs : ""), { headers: { Accept: "application/json" } });
+  const baseHeaders = { Accept: "application/json" };
+  const headers = window.CasebookAuth?.authHeaders ? window.CasebookAuth.authHeaders(baseHeaders) : baseHeaders;
+  const response = await fetch(path + (qs ? "?" + qs : ""), { headers });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "The query did not complete.");
   return data;
@@ -915,6 +917,7 @@ onRoute(route => {
   if (route.view === "investigate") window.CasebookGraph?.ensureLoaded();
   if (route.view === "ops") {
     window.CasebookGraph?.refreshCases();
+    window.CasebookGraph?.refreshWorkspaceDashboard?.();
     window.CasebookIntel?.ensureSqlLoaded();
     window.CasebookIntel?.ensureOsintLoaded();
     window.CasebookIntel?.ensureMonitorsLoaded();

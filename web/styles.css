@@ -2622,6 +2622,27 @@ tbody tr.selected { background: var(--brand-tint); }
 }
 .report-char-count { text-align: right; font-size: 11px; }
 
+/* Analyst Workspace Dashboard */
+.analyst-dash { display: grid; }
+.dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.dash-kpi {
+  padding: 14px 16px;
+  border-right: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.dash-kpi:last-child { border-right: 0; }
+.dash-threads-wrap { padding: 12px 16px 14px; display: grid; gap: 6px; }
+.dash-threads-list { display: grid; }
+@media (max-width: 720px) {
+  .dash-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-kpi { border-bottom: 1px solid var(--line); }
+}
+
 /* ---------- Explorer / Wallet / CPI / Program / Replay ---------- */
 .mc-strip { display: grid; gap: 12px; padding: 16px 18px; }
 .poison-banner {
@@ -2788,22 +2809,18 @@ tbody tr.selected { background: var(--brand-tint); }
   .home-live-strip { grid-template-columns: 1fr; }
   .home-ticker-card { border-right: 0; border-bottom: 1px solid var(--line); }
   .home-ticker-card:last-child { border-bottom: 0; }
-  /* Native touch-swipe carousel on tablets/phones instead of fast marquee */
+  /* Keep automatic smooth sliding tools carousel active on mobile/tablet */
   .visual-carousel-viewport {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x mandatory;
-    padding: 6px 16px 16px;
-    scrollbar-width: none;
+    overflow: hidden;
+    padding: 6px 0 16px;
+    mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
   }
-  .visual-carousel-viewport::-webkit-scrollbar { display: none; }
   .visual-carousel-track {
-    animation: none !important;
-    will-change: auto;
+    animation: visual-marquee 58s linear infinite;
     gap: 12px;
   }
-  .tool-visual-card[aria-hidden="true"] { display: none; }
-  .tool-visual-card { flex: 0 0 min(300px, 82vw); }
+  .tool-visual-card { flex: 0 0 min(290px, 78vw); }
 }
 @media (max-width: 680px) {
   .tools-popover {

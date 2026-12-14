@@ -11,18 +11,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c14'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261214i">
+  <link rel="stylesheet" href="styles.css?v=20261214j">
   <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
-  <script src="app.js?v=20261214d" defer></script>
-  <script src="wallet-auth.js?v=20261214g" defer></script>
+  <script src="app.js?v=20261214j" defer></script>
+  <script src="wallet-auth.js?v=20261214j" defer></script>
   <script src="investigate.js?v=20261214f" defer></script>
-  <script src="protocols.js?v=20261214h" defer></script>
-  <script src="cases-graph.js?v=20261214g" defer></script>
-  <script src="intel-tools.js?v=20261214b" defer></script>
+  <script src="protocols.js?v=20261214j" defer></script>
+  <script src="cases-graph.js?v=20261214j" defer></script>
+  <script src="intel-tools.js?v=20261214j" defer></script>
   <script src="experience.js?v=20261214i" defer></script>
 </head>
 <body>
@@ -100,6 +100,7 @@
               <span class="xs mono muted">SOLANA ANALYST</span>
               <div id="wallet-menu-addr" class="mono xs wrap" style="margin-top:3px;color:var(--text)"></div>
             </div>
+            <button type="button" id="wallet-open-dashboard-btn"><span>Analyst Dashboard</span><small>Threads, canvases, labels &amp; alerts</small></button>
             <button type="button" id="wallet-open-history-btn"><span>Investigation History</span><small>Open saved Anadu threads</small></button>
             <button type="button" id="wallet-copy-btn"><span>Copy Wallet Address</span><small>Copy Base58 pubkey</small></button>
             <button type="button" id="wallet-disconnect-btn"><span>Disconnect</span><small>Switch to local workspace</small></button>
@@ -1186,8 +1187,32 @@
           </div>
         </div>
 
-        <!-- 3A. SAVED CASES & PRIVATE LABELS -->
+        <!-- 3A. ANALYST DASHBOARD, SAVED CASES & PRIVATE LABELS -->
         <div id="ops-cases" class="stack">
+          <section id="analyst-dashboard" class="panel analyst-dash">
+            <div class="panel-head">
+              <div>
+                <h2>Analyst Workspace Dashboard</h2>
+                <p id="dash-wallet-sub" class="muted xs">Local workspace · Connect your Solana wallet to bind history, canvases, labels &amp; alerts to your pubkey.</p>
+              </div>
+              <div class="head-actions">
+                <button type="button" id="dash-connect-btn" class="btn primary xs">Connect Solana Wallet</button>
+                <a href="#investigate" class="btn secondary xs">Open Anadu</a>
+              </div>
+            </div>
+            <div class="dash-kpi-grid">
+              <div class="dash-kpi"><span class="kpi-label">Anadu Threads</span><strong id="dash-count-threads" class="kpi-value mono">0</strong></div>
+              <div class="dash-kpi"><span class="kpi-label">Saved Canvases</span><strong id="dash-count-cases" class="kpi-value mono">0</strong></div>
+              <div class="dash-kpi"><span class="kpi-label">Entity Labels</span><strong id="dash-count-labels" class="kpi-value mono">0</strong></div>
+              <div class="dash-kpi"><span class="kpi-label">Watched Wallets</span><strong id="dash-count-watchlists" class="kpi-value mono">0</strong></div>
+            </div>
+            <div class="dash-threads-wrap">
+              <div class="small-heading">Recent Anadu Investigations</div>
+              <div id="dash-recent-threads" class="dash-threads-list">
+                <p class="desk-note">No saved Anadu threads yet.</p>
+              </div>
+            </div>
+          </section>
           <div class="two-col-grid">
             <section class="panel">
               <div class="panel-head"><div><h2>Saved Cases</h2></div></div>

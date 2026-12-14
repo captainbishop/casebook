@@ -10,7 +10,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from solders.keypair import Keypair
 
-from cases import claim_local_threads, delete_thread, get_thread, list_threads, save_thread
+from cases import (
+    claim_local_threads, claim_local_workspace, delete_thread, get_thread, get_workspace_summary,
+    list_cases, list_labels, list_threads, list_watchlists, save_case, save_thread, upsert_label, upsert_watch,
+)
 from wallet_auth import create_challenge, resolve_wallet_from_headers, verify_challenge
 
 
@@ -76,6 +79,33 @@ class WalletAuthAndThreadsTests(unittest.TestCase):
             self.assertEqual(len(loaded["messages"]), 2)
             delete_thread(local_t["id"], owner_wallet=wallet_a, store=store)
             self.assertEqual(len(list_threads(owner_wallet=wallet_a, store=store)["threads"]), 0)
+
+    def test_full_workspace_scoping_and_claim(self):
+        kp_a = Keypair()
+        kp_b = Keypair()
+        wallet_a = str(kp_a.pubkey())
+        wallet_b = str(kp_b.pubkey())
+        sample_addr = str(Keypair().pubkey())
+        with TemporaryDirectory() as tmp:
+            store = Path(tmp) / "cases.sqlite3"
+            save_thread({"title": "Local Thread", "messages": [{"role": "user", "text": "hi"}]}, owner_wallet="local", store=store)
+            save_case({"title": "Local Canvas", "graph": {"nodes": [{"id": sample_addr}], "edges": []}}, owner_wallet="local", store=store)
+            upsert_label(sample_addr, "Suspect Hot Wallet", owner_wallet="local", store=store)
+            upsert_watch(sample_addr, label="Hot Watch", owner_wallet="local", store=store)
+
+            claimed = claim_local_workspace(wallet_a, store=store)
+            self.assertEqual(claimed["claimed"], {"threads": 1, "cases": 1, "labels": 1, "watchlists": 1})
+
+            ws_a = get_workspace_summary(owner_wallet=wallet_a, store=store)
+            self.assertTrue(ws_a["authenticated"])
+            self.assertEqual(ws_a["counts"], {"threads": 1, "cases": 1, "labels": 1, "watchlists": 1})
+
+            # Wallet B sees zero of Wallet A's workspace data
+            ws_b = get_workspace_summary(owner_wallet=wallet_b, store=store)
+            self.assertEqual(ws_b["counts"], {"threads": 0, "cases": 0, "labels": 0, "watchlists": 0})
+            self.assertEqual(len(list_cases(owner_wallet=wallet_b, store=store)["cases"]), 0)
+            self.assertEqual(len(list_labels(owner_wallet=wallet_b, store=store)["labels"]), 0)
+            self.assertEqual(len(list_watchlists(owner_wallet=wallet_b, store=store)["watchlists"]), 0)
 
 
 if __name__ == "__main__":

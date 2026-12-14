@@ -112,16 +112,16 @@
 
       saveStoredSession({ wallet: ver.wallet, token: ver.token, expires_at: ver.expires_at, provider: name });
 
-      // Claim any unsaved local threads created before sign-in so zero work is lost
+      // Claim any unsaved local threads, cases, labels & watchlists into this wallet workspace
       try {
-        await fetch("/api/threads/claim", {
+        await fetch("/api/workspace/claim", {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
           body: JSON.stringify({}),
         });
       } catch {}
 
-      window.Casebook?.toast?.(`Signed in with ${name} (${shortAddr(ver.wallet)}) · Analyst history synced`);
+      window.Casebook?.toast?.(`Signed in with ${name} (${shortAddr(ver.wallet)}) · Analyst workspace synced`);
       return session;
     } catch (err) {
       const msg = err?.message || "Wallet sign-in cancelled.";
@@ -193,6 +193,7 @@
     const btn = document.getElementById("wallet-connect-btn");
     const pop = document.getElementById("wallet-menu-pop");
     const copyBtn = document.getElementById("wallet-copy-btn");
+    const dashBtn = document.getElementById("wallet-open-dashboard-btn");
     const histBtn = document.getElementById("wallet-open-history-btn");
     const discBtn = document.getElementById("wallet-disconnect-btn");
 
@@ -213,6 +214,12 @@
         try { await navigator.clipboard.writeText(session.wallet); window.Casebook?.toast?.("Copied Solana wallet address"); } catch {}
       }
       if (pop) pop.hidden = true;
+    });
+
+    dashBtn?.addEventListener("click", () => {
+      if (pop) pop.hidden = true;
+      location.hash = "#ops?section=cases";
+      window.CasebookGraph?.refreshWorkspaceDashboard?.();
     });
 
     histBtn?.addEventListener("click", () => {

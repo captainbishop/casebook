@@ -613,8 +613,10 @@
             cell(tr, l.note || "—", "small muted");
             const del = element("button", "×", "btn ghost xs"); del.type = "button";
             del.addEventListener("click", async () => {
-              await fetch("/api/labels?address=" + encodeURIComponent(l.address), { method: "DELETE" });
+              const hdrs = window.CasebookAuth?.authHeaders ? window.CasebookAuth.authHeaders({}) : {};
+              await fetch("/api/labels?address=" + encodeURIComponent(l.address), { method: "DELETE", headers: hdrs });
               refreshLabelsAndWatchlists();
+              window.CasebookGraph?.refreshWorkspaceDashboard?.();
             });
             cell(tr, del);
             body.append(tr);
@@ -640,8 +642,10 @@
             cell(tr, w.last_slot ? integer.format(w.last_slot) : "Unchecked", "mono xs");
             const del = element("button", "×", "btn ghost xs"); del.type = "button";
             del.addEventListener("click", async () => {
-              await fetch("/api/watchlists?address=" + encodeURIComponent(w.address), { method: "DELETE" });
+              const hdrs = window.CasebookAuth?.authHeaders ? window.CasebookAuth.authHeaders({}) : {};
+              await fetch("/api/watchlists?address=" + encodeURIComponent(w.address), { method: "DELETE", headers: hdrs });
               refreshLabelsAndWatchlists();
+              window.CasebookGraph?.refreshWorkspaceDashboard?.();
             });
             cell(tr, del);
             body.append(tr);
@@ -656,8 +660,9 @@
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.currentTarget).entries());
     try {
+      const hdrs = (window.CasebookAuth?.authHeaders || (h => h))({ "Content-Type": "application/json", Accept: "application/json" });
       const resp = await fetch("/api/labels", {
-        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        method: "POST", headers: hdrs,
         body: JSON.stringify(fd),
       });
       const data = await resp.json();
@@ -665,6 +670,7 @@
       ev.currentTarget.reset();
       window.Casebook.toast("Saved entity label: " + data.name);
       refreshLabelsAndWatchlists();
+      window.CasebookGraph?.refreshWorkspaceDashboard?.();
     } catch (err) { showStatus("#labels-status", err.message); }
   });
 
@@ -672,8 +678,9 @@
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.currentTarget).entries());
     try {
+      const hdrs = (window.CasebookAuth?.authHeaders || (h => h))({ "Content-Type": "application/json", Accept: "application/json" });
       const resp = await fetch("/api/watchlists", {
-        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        method: "POST", headers: hdrs,
         body: JSON.stringify(fd),
       });
       const data = await resp.json();
@@ -681,6 +688,7 @@
       ev.currentTarget.reset();
       window.Casebook.toast("Added to watchlist: " + data.list_name);
       refreshLabelsAndWatchlists();
+      window.CasebookGraph?.refreshWorkspaceDashboard?.();
     } catch (err) { showStatus("#watchlists-status", err.message); }
   });
 

@@ -267,9 +267,17 @@
     });
     const expBtn = element("button", "Expand", "btn primary xs"); expBtn.type = "button";
     expBtn.addEventListener("click", () => smartExpand(node.id, node.chain || "solana", "both", 0));
-    const askBtn = element("button", "Ask Anadu", "btn ghost xs"); askBtn.type = "button";
-    askBtn.addEventListener("click", () => window.Casebook.askAnadu(`Investigate ${node.id} (${node.chain || "solana"})`));
-    actions.append(openBtn, expBtn, askBtn);
+    const traceBtn = element("button", "Anadu: Trace Outflows", "btn ghost xs"); traceBtn.type = "button";
+    traceBtn.addEventListener("click", () => window.Casebook.askAnadu(
+      `Trace outflows, counterparties, and cross-chain exits from ${node.id} (${node.chain || "solana"})`,
+      true,
+    ));
+    const attrBtn = element("button", "Anadu: Attribution", "btn ghost xs"); attrBtn.type = "button";
+    attrBtn.addEventListener("click", () => window.Casebook.askAnadu(
+      `Check attribution, identity links, and address-poisoning spoofs for ${node.id} (${node.chain || "solana"})`,
+      true,
+    ));
+    actions.append(openBtn, expBtn, traceBtn, attrBtn);
     top.append(left, actions);
     box.append(top, element("p", node.id, "mono xs muted wrap"));
     if (node.note) box.append(element("p", node.note, "xs"));
@@ -325,9 +333,11 @@
       const delBtn = element("button", "Delete", "btn ghost xs"); delBtn.type = "button";
       delBtn.addEventListener("click", async () => {
         try {
-          await fetch("/api/cases/" + encodeURIComponent(c.id), { method: "DELETE" });
+          const hdrs = window.CasebookAuth?.authHeaders ? window.CasebookAuth.authHeaders({}) : {};
+          await fetch("/api/cases/" + encodeURIComponent(c.id), { method: "DELETE", headers: hdrs });
           window.Casebook.toast("Deleted case");
           refreshCases();
+          refreshWorkspaceDashboard();
         } catch (err) { showStatus("#graph-status", err.message); }
       });
       actions.append(openBtn, delBtn);
@@ -538,16 +548,18 @@
     activeCase.title = (el("case-title-input")?.value || activeCase.title || "Untitled Investigation").trim();
     activeCase.summary = (el("case-summary-input")?.value || activeCase.summary || "").trim();
     try {
+      const hdrs = (window.CasebookAuth?.authHeaders || (h => h))({ "Content-Type": "application/json", Accept: "application/json" });
       const resp = await fetch("/api/cases", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: hdrs,
         body: JSON.stringify(activeCase),
       });
       const saved = await resp.json();
       if (!resp.ok) throw new Error(saved.error || "Failed to save case.");
       activeCase = saved;
-      window.Casebook.toast("Saved case to local SQLite store");
+      window.Casebook.toast("Saved case to analyst workspace");
       refreshCases();
+      refreshWorkspaceDashboard();
     } catch (err) {
       showStatus("#graph-status", err.message);
     }
@@ -678,6 +690,86 @@
     } catch (err) { showStatus("#graph-status", err.message); }
   });
 
+  function mergeCaseObject(caseObj) {
+    if (!caseObj?.graph?.nodes?.length) return;
+    if (!activeCase?.graph?.nodes?.length) {
+      setActiveCase(caseObj, { shouldLayout: true });
+      refreshCases();
+      return;
+    }
+    const nodeMap = new Map(activeCase.graph.nodes.map(n => [n.id, n]));
+    for (const n of caseObj.graph.nodes) {
+      if (!nodeMap.has(n.id)) nodeMap.set(n.id, { ...n });
+      else nodeMap.set(n.id, { ...nodeMap.get(n.id), ...n });
+    }
+    const edgeKey = e => `${e.source}->${e.target}:${e.asset || ""}:${e.label || ""}`;
+    const edgeMap = new Map((activeCase.graph.edges || []).map(e => [edgeKey(e), e]));
+    for (const e of caseObj.graph.edges || []) {
+      edgeMap.set(edgeKey(e), { ...(edgeMap.get(edgeKey(e)) || {}), ...e });
+    }
+    activeCase.graph.nodes = [...nodeMap.values()];
+    activeCase.graph.edges = [...edgeMap.values()];
+    if (!activeCase.title && caseObj.title) {
+      activeCase.title = caseObj.title;
+      const ti = el("case-title-input");
+      if (ti) ti.value = activeCase.title;
+    }
+    populateAssetFilter();
+    autoLayout();
+    renderInspector();
+    renderEvidenceLocker();
+  }
+
+  async function refreshWorkspaceDashboard() {
+    if (!localServer) return;
+    const subEl = el("dash-wallet-sub");
+    const connBtn = el("dash-connect-btn");
+    const listEl = el("dash-recent-threads");
+    try {
+      const ws = await query("/api/workspace");
+      const c = ws.counts || {};
+      const setTxt = (id, v) => { const n = el(id); if (n) n.textContent = String(v ?? 0); };
+      setTxt("dash-count-threads", c.threads || 0);
+      setTxt("dash-count-cases", c.cases || 0);
+      setTxt("dash-count-labels", c.labels || 0);
+      setTxt("dash-count-watchlists", c.watchlists || 0);
+      if (subEl) {
+        subEl.textContent = ws.authenticated
+          ? `Signed in with Solana wallet ${ws.wallet} · Threads, flow canvases, labels & watchlists scoped to your address.`
+          : "Local workspace · Connect your Solana wallet to bind history, canvases, labels & alerts to your pubkey.";
+      }
+      if (connBtn) connBtn.hidden = Boolean(ws.authenticated);
+      if (listEl) {
+        listEl.replaceChildren();
+        const threads = ws.recent_threads || [];
+        if (!threads.length) {
+          listEl.append(element("p", "No saved Anadu threads yet. Ask Anadu on the Investigate tab and every turn auto-saves here.", "desk-note"));
+        } else {
+          for (const t of threads) {
+            const row = element("div", undefined, "case-list-row");
+            const info = element("div");
+            const when = t.updated_at ? new Date(t.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+            info.append(
+              element("strong", t.title || "Untitled investigation", "small"),
+              element("div", `${t.message_count || 0} msgs · ${t.node_count || 0} nodes · ${t.edge_count || 0} edges${when ? " · " + when : ""}`, "muted xs mono"),
+            );
+            const openBtn = element("button", "Resume →", "btn secondary xs");
+            openBtn.type = "button";
+            openBtn.addEventListener("click", () => window.Casebook?.openThread?.(t.id));
+            row.append(info, openBtn);
+            listEl.append(row);
+          }
+        }
+      }
+    } catch {}
+  }
+
+  el("dash-connect-btn")?.addEventListener("click", () => window.CasebookAuth?.connectWallet?.());
+  window.addEventListener("casebook:auth", () => {
+    refreshCases();
+    refreshWorkspaceDashboard();
+  });
+
   // Start completely clean — never auto-load a static case!
   clearGraph("");
 
@@ -690,14 +782,18 @@
         ? { title: activeCase.title || "", graph: activeCase.graph || { nodes: [], edges: [], memos: [] } }
         : { title: "", graph: { nodes: [], edges: [], memos: [] } };
     },
+    getDiagramSvg: buildDiagramSvg,
     loadCaseObject(caseObj) {
       setActiveCase(caseObj, { shouldLayout: true });
       refreshCases();
     },
+    mergeCaseObject,
     smartExpand,
     refreshCases,
+    refreshWorkspaceDashboard,
     ensureLoaded() {
       refreshCases();
+      refreshWorkspaceDashboard();
       if (activeCase?.graph?.nodes?.length) requestAnimationFrame(() => fitToView());
     },
   };

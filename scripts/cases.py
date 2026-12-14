@@ -73,10 +73,21 @@ def _store_path(store=None):
     return path
 
 
+def _ensure_owner_columns(db):
+    for table in ("cases", "labels", "watchlists"):
+        cols = {row["name"] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
+        if "owner_wallet" not in cols:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN owner_wallet TEXT NOT NULL DEFAULT 'local'")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_cases_owner_updated ON cases(owner_wallet, updated_at DESC)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_labels_owner_updated ON labels(owner_wallet, updated_at DESC)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_watchlists_owner ON watchlists(owner_wallet, list_name)")
+
+
 def _connect(store=None):
     db = sqlite3.connect(_store_path(store), timeout=10)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    _ensure_owner_columns(db)
     return db
 
 
@@ -94,9 +105,13 @@ def _validate_address(address):
 
 # ---------------- Cases ----------------
 
-def list_cases(*, store=None):
+def list_cases(*, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     with closing(_connect(store)) as db:
-        rows = db.execute("SELECT id, title, summary, status, created_at, updated_at, graph_json, items_json FROM cases ORDER BY updated_at DESC").fetchall()
+        rows = db.execute(
+            "SELECT id, title, summary, status, created_at, updated_at, graph_json, items_json FROM cases WHERE owner_wallet = ? ORDER BY updated_at DESC",
+            (owner,),
+        ).fetchall()
     result = []
     for row in rows:
         graph = json.loads(row["graph_json"])
@@ -107,12 +122,13 @@ def list_cases(*, store=None):
             "node_count": len(graph.get("nodes", [])), "edge_count": len(graph.get("edges", [])),
             "item_count": len(items),
         })
-    return {"cases": result}
+    return {"wallet": owner, "cases": result}
 
 
-def get_case(case_id, *, store=None):
+def get_case(case_id, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     with closing(_connect(store)) as db:
-        row = db.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+        row = db.execute("SELECT * FROM cases WHERE id = ? AND owner_wallet = ?", (case_id, owner)).fetchone()
     if row is None:
         raise LookupError("Case not found.")
     return {
@@ -122,9 +138,10 @@ def get_case(case_id, *, store=None):
     }
 
 
-def save_case(payload, *, case_id=None, store=None):
+def save_case(payload, *, case_id=None, owner_wallet="local", store=None):
     if not isinstance(payload, dict):
         raise ValueError("Case payload must be a JSON object.")
+    owner = _clean_owner(owner_wallet)
     title = str(payload.get("title") or "").strip()
     if not title or len(title) > 160:
         raise ValueError("Provide a case title between 1 and 160 characters.")
@@ -137,47 +154,58 @@ def save_case(payload, *, case_id=None, store=None):
     now = _now()
     cid = case_id or str(payload.get("id") or f"case-{uuid4().hex[:10]}")
     with closing(_connect(store)) as db, db:
-        existing = db.execute("SELECT created_at FROM cases WHERE id = ?", (cid,)).fetchone()
-        created = existing["created_at"] if existing else now
+        existing = db.execute("SELECT created_at, owner_wallet FROM cases WHERE id = ?", (cid,)).fetchone()
+        if existing and existing["owner_wallet"] != owner:
+            cid = f"case-{uuid4().hex[:10]}"
+            created = now
+        else:
+            created = existing["created_at"] if existing else now
         db.execute(
-            """INSERT INTO cases(id, title, summary, status, created_at, updated_at, graph_json, items_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO cases(id, owner_wallet, title, summary, status, created_at, updated_at, graph_json, items_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
                  title=excluded.title, summary=excluded.summary, status=excluded.status,
                  updated_at=excluded.updated_at, graph_json=excluded.graph_json, items_json=excluded.items_json""",
-            (cid, title, summary, status, created, now,
+            (cid, owner, title, summary, status, created, now,
              json.dumps(graph, ensure_ascii=True), json.dumps(items, ensure_ascii=True)),
         )
-    return get_case(cid, store=store)
+    return get_case(cid, owner_wallet=owner, store=store)
 
 
-def delete_case(case_id, *, store=None):
+def delete_case(case_id, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     with closing(_connect(store)) as db, db:
-        cur = db.execute("DELETE FROM cases WHERE id = ?", (case_id,))
+        cur = db.execute("DELETE FROM cases WHERE id = ? AND owner_wallet = ?", (case_id, owner))
         if cur.rowcount == 0:
             raise LookupError("Case not found.")
     return {"deleted": case_id}
 
 
-def pin_case_item(case_id, item, *, store=None):
-    case = get_case(case_id, store=store)
+def pin_case_item(case_id, item, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
+    case = get_case(case_id, owner_wallet=owner, store=store)
     if not isinstance(item, dict) or not item.get("kind"):
         raise ValueError("Evidence item requires a kind.")
     digest = sha256(json.dumps(item, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     entry = {"id": f"ev-{uuid4().hex[:8]}", "pinned_at": _now(), "sha256": digest, **item}
     case["items"].append(entry)
-    return save_case(case, case_id=case_id, store=store)
+    return save_case(case, case_id=case_id, owner_wallet=owner, store=store)
 
 
 # ---------------- Custom Labels ----------------
 
-def list_labels(*, store=None):
+def list_labels(*, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     with closing(_connect(store)) as db:
-        rows = db.execute("SELECT address, name, category, color, note, updated_at FROM labels ORDER BY updated_at DESC").fetchall()
-    return {"labels": [{**dict(r), "origin": "user_label"} for r in rows]}
+        rows = db.execute(
+            "SELECT address, name, category, color, note, updated_at FROM labels WHERE owner_wallet = ? ORDER BY updated_at DESC",
+            (owner,),
+        ).fetchall()
+    return {"wallet": owner, "labels": [{**dict(r), "origin": "user_label"} for r in rows]}
 
 
-def upsert_label(address, name, *, category="custom", color="#38bdf8", note="", store=None):
+def upsert_label(address, name, *, category="custom", color="#38bdf8", note="", owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     addr = _validate_address(address)
     clean_name = str(name or "").strip()
     if not clean_name or len(clean_name) > 80:
@@ -190,21 +218,22 @@ def upsert_label(address, name, *, category="custom", color="#38bdf8", note="", 
     now = _now()
     with closing(_connect(store)) as db, db:
         db.execute(
-            """INSERT INTO labels(address, name, category, color, note, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?)
+            """INSERT INTO labels(address, owner_wallet, name, category, color, note, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(address) DO UPDATE SET
-                 name=excluded.name, category=excluded.category, color=excluded.color,
+                 owner_wallet=excluded.owner_wallet, name=excluded.name, category=excluded.category, color=excluded.color,
                  note=excluded.note, updated_at=excluded.updated_at""",
-            (addr, clean_name, clean_cat, clean_color, clean_note, now),
+            (addr, owner, clean_name, clean_cat, clean_color, clean_note, now),
         )
     return {"address": addr, "name": clean_name, "category": clean_cat, "color": clean_color,
             "note": clean_note, "updated_at": now, "origin": "user_label"}
 
 
-def delete_label(address, *, store=None):
+def delete_label(address, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     addr = _validate_address(address)
     with closing(_connect(store)) as db, db:
-        cur = db.execute("DELETE FROM labels WHERE address = ?", (addr,))
+        cur = db.execute("DELETE FROM labels WHERE address = ? AND owner_wallet = ?", (addr, owner))
         if cur.rowcount == 0:
             raise LookupError("Label not found.")
     return {"deleted": addr}
@@ -212,13 +241,18 @@ def delete_label(address, *, store=None):
 
 # ---------------- Watchlists ----------------
 
-def list_watchlists(*, store=None):
+def list_watchlists(*, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     with closing(_connect(store)) as db:
-        rows = db.execute("SELECT * FROM watchlists ORDER BY list_name, created_at DESC").fetchall()
-    return {"watchlists": [dict(r) for r in rows]}
+        rows = db.execute(
+            "SELECT * FROM watchlists WHERE owner_wallet = ? ORDER BY list_name, created_at DESC",
+            (owner,),
+        ).fetchall()
+    return {"wallet": owner, "watchlists": [dict(r) for r in rows]}
 
 
-def upsert_watch(address, *, label="", list_name="Default", min_sol=0.0, store=None):
+def upsert_watch(address, *, label="", list_name="Default", min_sol=0.0, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     addr = address.strip() if isinstance(address, str) else ""
     if not valid_key(addr, 32):
         raise ValueError("Watchlists monitor 32-byte Solana addresses.")
@@ -231,37 +265,39 @@ def upsert_watch(address, *, label="", list_name="Default", min_sol=0.0, store=N
     now = _now()
     with closing(_connect(store)) as db, db:
         db.execute(
-            """INSERT INTO watchlists(address, label, list_name, min_sol, created_at)
-               VALUES (?, ?, ?, ?, ?)
+            """INSERT INTO watchlists(address, owner_wallet, label, list_name, min_sol, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)
                ON CONFLICT(address) DO UPDATE SET
-                 label=excluded.label, list_name=excluded.list_name, min_sol=excluded.min_sol""",
-            (addr, clean_label, clean_list, threshold, now),
+                 owner_wallet=excluded.owner_wallet, label=excluded.label, list_name=excluded.list_name, min_sol=excluded.min_sol""",
+            (addr, owner, clean_label, clean_list, threshold, now),
         )
-        row = db.execute("SELECT * FROM watchlists WHERE address = ?", (addr,)).fetchone()
+        row = db.execute("SELECT * FROM watchlists WHERE address = ? AND owner_wallet = ?", (addr, owner)).fetchone()
     return dict(row)
 
 
-def delete_watch(address, *, store=None):
+def delete_watch(address, *, owner_wallet="local", store=None):
+    owner = _clean_owner(owner_wallet)
     addr = address.strip() if isinstance(address, str) else ""
     if not valid_key(addr, 32):
         raise ValueError("Enter a valid Solana address.")
     with closing(_connect(store)) as db, db:
-        cur = db.execute("DELETE FROM watchlists WHERE address = ?", (addr,))
+        cur = db.execute("DELETE FROM watchlists WHERE address = ? AND owner_wallet = ?", (addr, owner))
         if cur.rowcount == 0:
             raise LookupError("Watched address not found.")
     return {"deleted": addr}
 
 
-def check_watchlist(*, address=None, store=None, history_fn=None):
+def check_watchlist(*, address=None, owner_wallet="local", store=None, history_fn=None):
     """Poll finalized mentions for watched Solana addresses and return newly observed alerts."""
+    owner = _clean_owner(owner_wallet)
     fetch = history_fn or wallet_history
     alerts = []
     now = _now()
     with closing(_connect(store)) as db:
         if address:
-            rows = db.execute("SELECT * FROM watchlists WHERE address = ?", (address,)).fetchall()
+            rows = db.execute("SELECT * FROM watchlists WHERE address = ? AND owner_wallet = ?", (address, owner)).fetchall()
         else:
-            rows = db.execute("SELECT * FROM watchlists ORDER BY list_name, address LIMIT 12").fetchall()
+            rows = db.execute("SELECT * FROM watchlists WHERE owner_wallet = ? ORDER BY list_name, address LIMIT 12", (owner,)).fetchall()
         for row in rows:
             addr = row["address"]
             try:
@@ -437,3 +473,39 @@ def claim_local_threads(owner_wallet, *, thread_ids=None, store=None):
         else:
             cur = db.execute("UPDATE threads SET owner_wallet = ? WHERE owner_wallet = 'local'", (owner,))
     return {"wallet": owner, "claimed": cur.rowcount}
+
+
+def claim_local_workspace(owner_wallet, *, store=None):
+    """Migrate unsaved 'local' threads, cases, labels, and watchlists into a signed-in Solana wallet."""
+    owner = _clean_owner(owner_wallet)
+    if owner == "local":
+        raise ValueError("Connect a Solana wallet to claim local workspace data.")
+    counts = {}
+    with closing(_connect(store)) as db, db:
+        for table in ("threads", "cases", "labels", "watchlists"):
+            cur = db.execute(f"UPDATE {table} SET owner_wallet = ? WHERE owner_wallet = 'local'", (owner,))
+            counts[table] = cur.rowcount
+    return {"wallet": owner, "claimed": counts}
+
+
+def get_workspace_summary(*, owner_wallet="local", store=None):
+    """Return the analyst's complete wallet-scoped dashboard overview."""
+    owner = _clean_owner(owner_wallet)
+    threads = list_threads(owner_wallet=owner, limit=12, store=store)["threads"]
+    cases = list_cases(owner_wallet=owner, store=store)["cases"]
+    labels = list_labels(owner_wallet=owner, store=store)["labels"]
+    watchlists = list_watchlists(owner_wallet=owner, store=store)["watchlists"]
+    return {
+        "wallet": owner,
+        "authenticated": owner != "local",
+        "counts": {
+            "threads": len(threads),
+            "cases": len(cases),
+            "labels": len(labels),
+            "watchlists": len(watchlists),
+        },
+        "recent_threads": threads[:8],
+        "recent_cases": cases[:8],
+        "labels": labels[:12],
+        "watchlists": watchlists[:12],
+    }
