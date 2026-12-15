@@ -1,0 +1,148 @@
+"""Unit tests for Track C: Law-Enforcement Freeze Dossier, Proof Bundle integration, and Solana Inscription."""
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import inscribe_agent  # noqa: E402
+import proof_bundle  # noqa: E402
+import report_gen  # noqa: E402
+
+
+BINANCE_SOL = "5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9"
+BINANCE_EVM = "0x28c6c06298d514db089934071355e5743bf21d60"
+ATTACKER_SOL = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg"
+DEPOSIT_SOL = "DRpbCBMxVnDK7maPM5tGv6MvB3v1sRMC86PZ8okm21hy"
+
+
+class LawEnforcementDossierTests(unittest.TestCase):
+    def test_report_extracts_cex_freeze_targets_and_builds_le_brief(self):
+        observations = [
+            {
+                "evidence": "E1",
+                "request": {"tool": "multichain", "key": "0x" + "a" * 64, "chain": "ethereum"},
+                "result": {
+                    "kind": "tx",
+                    "chain": "ethereum",
+                    "block": 26617463,
+                    "timestamp": "2026-12-14T21:15:00Z",
+                    "from": "0x1111111111111111111111111111111111111111",
+                    "to": BINANCE_EVM,
+                    "token_transfers": [
+                        {
+                            "from": "0x1111111111111111111111111111111111111111",
+                            "to": BINANCE_EVM,
+                            "symbol": "WBTC",
+                            "amount_ui": "6.30",
+                        }
+                    ],
+                    "usd_estimate_total": 302000,
+                },
+            },
+            {
+                "evidence": "E2",
+                "request": {"tool": "auto_trace", "key": ATTACKER_SOL, "chain": "solana"},
+                "result": {
+                    "seed": ATTACKER_SOL,
+                    "edges": [
+                        {
+                            "source": ATTACKER_SOL,
+                            "target": DEPOSIT_SOL,
+                            "asset": "SOL",
+                            "chain": "solana",
+                            "amount": 500.0,
+                            "signatures": ["4" * 87],
+                        },
+                        {
+                            "source": DEPOSIT_SOL,
+                            "target": BINANCE_SOL,
+                            "asset": "SOL",
+                            "chain": "solana",
+                            "amount": 499.9,
+                            "signatures": ["3" * 87],
+                        },
+                    ],
+                },
+            },
+        ]
+        proofs = [
+            {
+                "kind": "signed_sum",
+                "terms": [630000000, 640170000],
+                "value": 1270170000,
+                "status": "verified",
+                "theorem": "Casebook.signedSumVerifiedIff",
+            }
+        ]
+        rep = report_gen.build_investigation_report(
+            "Trace exploit cashout to CEX",
+            "Confirmed WBTC and SOL cashouts into Binance hot wallets.",
+            observations,
+            proofs=proofs,
+        )
+        self.assertGreaterEqual(len(rep["cex_freeze_targets"]), 2)
+        self.assertGreaterEqual(rep["metrics"]["freeze_target_count"], 2)
+        le = rep["law_enforcement_brief"]
+        self.assertIn("Law-Enforcement & Exchange Freeze Dossier", le)
+        self.assertIn("Binance", le)
+        self.assertIn("Casebook.signedSumVerifiedIff", le)
+        self.assertIn("Epistemic Boundary", le)
+
+        # Ensure proof_bundle preserves LE brief & freeze targets end-to-end
+        prep = proof_bundle.prepare_bundle({
+            "title": "LE Freeze Test Case",
+            "question": "Trace exploit cashout",
+            "answer": "Confirmed cashout.",
+            "observations": observations,
+            "proofs": proofs,
+            "report": rep,
+        })
+        bundle = prep["bundle"]
+        self.assertIn("law_enforcement_brief", bundle["payload"]["report"])
+        self.assertEqual(len(bundle["payload"]["report"]["cex_freeze_targets"]), len(rep["cex_freeze_targets"]))
+        verif = proof_bundle.verify_bundle(bundle, run_lean=False)
+        self.assertEqual(verif["verdict"], "verified_unsigned")
+
+
+class SolanaInscriptionTests(unittest.TestCase):
+    def test_tier2_and_tier3_manifest_and_roundtrip(self):
+        manifest = inscribe_agent.build_inscription_manifest(adapter_sha256="deadbeef" * 8, adapter_size_mb=180.0)
+        self.assertEqual(manifest["memo_program"], inscribe_agent.MEMO_V2_PROGRAM)
+        self.assertTrue(manifest["tier3_solana_memo_raw"]["roundtrip_verified"])
+
+        lean_t3 = manifest["tier3_solana_memo_raw"]["lean_kernel"]
+        brain_t3 = manifest["tier3_solana_memo_raw"]["brain_spec"]
+        self.assertGreaterEqual(lean_t3["chunk_count"], 1)
+        self.assertGreaterEqual(brain_t3["chunk_count"], 1)
+
+        # Every single Solana Memo v2 frame must be <= 500 UTF-8 bytes
+        for chunk in lean_t3["chunks"] + brain_t3["chunks"]:
+            self.assertLessEqual(len(chunk["memo_utf8"].encode("utf-8")), inscribe_agent.MAX_MEMO_BYTES)
+
+        # Reassemble Lean kernel and confirm byte-identical SHA-256
+        reassembled = inscribe_agent.verify_and_reassemble_memo_chunks(
+            lean_t3["chunks"],
+            expected_sha256=manifest["artifacts"]["lean_kernel"]["sha256"],
+        )
+        self.assertTrue(reassembled["verified"])
+        self.assertIn("theorem signedSumVerifiedIff", reassembled["content_utf8"])
+
+        # Tampering or dropping a chunk must fail cleanly
+        if len(lean_t3["chunks"]) > 1:
+            with self.assertRaises(ValueError):
+                inscribe_agent.verify_and_reassemble_memo_chunks(lean_t3["chunks"][:-1])
+        tampered = list(lean_t3["chunks"])
+        bad = dict(tampered[0])
+        bad["memo_utf8"] = bad["memo_utf8"][:-2] + ("AA" if not bad["memo_utf8"].endswith("AA") else "BB")
+        tampered[0] = bad
+        with self.assertRaises(Exception):
+            inscribe_agent.verify_and_reassemble_memo_chunks(
+                tampered, expected_sha256=manifest["artifacts"]["lean_kernel"]["sha256"]
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

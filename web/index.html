@@ -20,10 +20,10 @@
   <script src="app.js?v=20261215m" defer></script>
   <script src="wallet-auth.js?v=20261215a" defer></script>
   <script src="investigate.js?v=20261215k" defer></script>
-  <script src="protocols.js?v=20261215m" defer></script>
+  <script src="protocols.js?v=20261215p" defer></script>
   <script src="cases-graph.js?v=20261215k" defer></script>
-  <script src="proof-bundles.js?v=20261215a" defer></script>
-  <script src="intel-tools.js?v=20261215k" defer></script>
+  <script src="proof-bundles.js?v=20261215p" defer></script>
+  <script src="intel-tools.js?v=20261215p" defer></script>
   <script src="experience.js?v=20261215k" defer></script>
 </head>
 <body>
@@ -56,6 +56,7 @@
                 <button type="button" data-jump-view="explorer" data-jump-section="traces"><strong>CPI Tracer &amp; Exploit Scorecard</strong><span>Nested calls &amp; Lean 4 net-flow proofs</span></button>
                 <button type="button" data-jump-view="explorer" data-jump-section="programs"><strong>Programs &amp; PDA Decoder</strong><span>Anchor IDLs, upgrades &amp; Token-2022</span></button>
                 <button type="button" data-jump-view="explorer" data-jump-section="bridges"><strong>Bridges &amp; Entity Clustering</strong><span>5 bridge protocols &amp; authority links</span></button>
+                <button type="button" data-jump-view="explorer" data-jump-section="trench"><strong>Trench &amp; Rugger Scanner</strong><span>Pump.fun slot-0 bundles, mint traps &amp; CEX links</span></button>
               </div>
               <div class="tools-pop-col">
                 <div class="tools-pop-head">Operations &amp; Intelligence</div>
@@ -746,14 +747,14 @@
             <div class="anadu-composer-wrap">
               <form id="anadu-chat-form" class="composer-box" novalidate>
                 <div id="anadu-attached-files" class="composer-attachments" hidden></div>
-                <input id="anadu-case-file-input" type="file" accept=".json,.casebook.json,.csv,.txt,application/json" hidden>
+                <input id="anadu-case-file-input" type="file" accept=".json,.casebook.json,.canvas,.csv,.tsv,.md,.txt,.log,.pdf,.docx,.xlsx,.html,.htm,.png,.jpg,.jpeg,.webp,application/json,application/pdf,text/csv,text/plain,text/markdown,text/html" hidden>
                 <input id="anadu-image-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
                 <textarea id="anadu-chat-input" name="question" rows="2" spellcheck="true"
                           aria-label="Prompt Anadu"
-                          placeholder="Ask Anadu to trace a wallet, paste a screenshot or tweet URL, or attach a case file…"></textarea>
+                          placeholder="Ask Anadu to trace a wallet, paste a screenshot or tweet URL, or attach any case file (PDF, DOCX, XLSX, CSV, MD, JSON)…"></textarea>
                 <div class="composer-footer">
                   <div class="composer-left-tools">
-                    <button type="button" id="anadu-attach-btn" class="btn ghost xs attach-case-btn" data-tip="Add a case file (.casebook.json, .json, .csv, .txt) to this session">
+                    <button type="button" id="anadu-attach-btn" class="btn ghost xs attach-case-btn" data-tip="Attach a case file (.pdf, .docx, .xlsx, .csv, .tsv, .md, .txt, .log, .html, .canvas, .json, .casebook.json, or image)">
                       <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M13.2 7.2L7.7 12.7a3.2 3.2 0 01-4.5-4.5l6.1-6.1a2.1 2.1 0 013 3L6.2 11.2a1 1 0 01-1.4-1.4L10.3 4.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                       <span>Attach Case</span>
                     </button>
@@ -851,6 +852,7 @@
             <button type="button" role="tab" data-exp-tab="traces" aria-selected="false">CPI &amp; Scorecard</button>
             <button type="button" role="tab" data-exp-tab="programs" aria-selected="false">Programs &amp; PDAs</button>
             <button type="button" role="tab" data-exp-tab="bridges" aria-selected="false">Bridges &amp; Clusters</button>
+            <button type="button" role="tab" data-exp-tab="trench" aria-selected="false">Trench &amp; Rugger</button>
           </div>
         </div>
 
@@ -1221,6 +1223,28 @@
             </div>
           </details>
         </div>
+
+        <!-- 2E. TRENCH & RUGGER SCANNER -->
+        <div id="exp-trench" class="stack" hidden>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Solana Trench &amp; Team-Bundle Scanner</h2>
+                <p>Paste any Pump.fun, PumpSwap, Raydium, or SPL token mint (CA) to detect slot-0 team-wallet bundling, Jito snipe clusters, shared SOL funders, Token-2022 traps, CEX links, and Lean 4 verified bundled supply sums.</p>
+              </div>
+            </div>
+            <form id="trench-form" class="form-grid">
+              <div class="form-row">
+                <label>Token Mint Address (CA)
+                  <input id="trench-mint-input" name="mint" required spellcheck="false" placeholder="Paste any Solana SPL or Pump.fun token mint address…">
+                </label>
+                <button type="submit" class="btn primary compact">Scan Mint</button>
+              </div>
+            </form>
+            <p id="trench-status" class="status-line" role="status" hidden></p>
+            <div id="trench-result" class="panel-body" hidden></div>
+          </section>
+        </div>
       </section>
 
       <!-- ==================================================================
@@ -1555,13 +1579,26 @@
             <div class="kpi-card"><span class="kpi-label">Active Agent</span><strong class="kpi-value mono">Anadu</strong><span class="kpi-sub">Qwen4-35B-A3B · Rank-16 LoRA</span></div>
             <div class="kpi-card"><span class="kpi-label">Live Mainnet Benchmark</span><strong class="kpi-value mono accent-text">14 / 14 (100%)</strong><span class="kpi-sub">All grounded · 21 tool reads</span></div>
             <div class="kpi-card"><span class="kpi-label">Protocol Regressions</span><strong class="kpi-value mono accent-text">4 / 5</strong><span class="kpi-sub">Stake Pool &amp; Privacy Cash</span></div>
-            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">101 / 101 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">111 / 111 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
           </div>
           <section class="panel">
             <div class="panel-head"><div><h2>Anadu Training Ledger</h2><p>Verified progression across NVIDIA T4 (16 GB) and NVIDIA L40S (48 GB) runs.</p></div></div>
             <div id="anadu-ledger" class="ledger-body"></div>
           </section>
           <div class="panel" id="training-summary"></div>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Solana Agent Inscription (Tier 2 &amp; Tier 3)</h2>
+                <p>Package Anadu's brain specification and Lean 4 kernel (<code>proofs/Casebook.lean</code>) for Arweave/Irys permanent storage paid in SOL (Tier 2) or direct chunked Solana Memo v2 raw-bytes inscription (Tier 3).</p>
+              </div>
+              <div class="head-actions">
+                <button type="button" id="inscribe-build-btn" class="btn primary compact">Build Manifest</button>
+              </div>
+            </div>
+            <p id="inscribe-status" class="status-line" role="status" hidden></p>
+            <div id="inscribe-result" class="panel-body" hidden></div>
+          </section>
           <section class="panel">
             <div class="panel-head"><div><h2>System Capabilities</h2><p>Native analytical engines and verification status.</p></div></div>
             <div class="table-scroll">

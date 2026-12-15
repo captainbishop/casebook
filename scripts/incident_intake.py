@@ -1,8 +1,12 @@
 """Off-chain incident intake: screenshot OCR lead extraction, social post resolution, and protocol discovery."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import csv
 from datetime import datetime, timezone
 from hashlib import sha256
+from html.parser import HTMLParser
+import io
 import json
 import os
 from pathlib import Path
@@ -10,15 +14,21 @@ import re
 import shutil
 import subprocess
 from tempfile import NamedTemporaryFile
+import threading
 import time
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
 
 from evidence import valid_key
 
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_DOC_BYTES = 10 * 1024 * 1024
 _DEFILLAMA_CACHE = {"fetched_at": 0.0, "protocols": None}
+_DEFILLAMA_LOCK = threading.Lock()
 _DEFILLAMA_TTL = 600.0
 
 _BOILERPLATE_SOLANA_IDS = {
@@ -344,16 +354,263 @@ def _extract_addresses_from_text(blob, source_tag, sol_out, evm_out):
             evm_out[low] = {"address": addr, "source": source_tag, "status": "offchain_candidate_requires_onchain_verification"}
 
 
+class _HtmlTextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self._skip = 0
+        self._chunks = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in ("script", "style", "noscript"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() in ("script", "style", "noscript") and self._skip > 0:
+            self._skip -= 1
+        elif tag.lower() in ("p", "div", "tr", "li", "br", "h1", "h2", "h3", "h4"):
+            self._chunks.append("\n")
+
+    def handle_data(self, data):
+        if self._skip == 0 and data.strip():
+            self._chunks.append(data.strip())
+
+    def text(self):
+        return "\n".join(line for line in " ".join(self._chunks).splitlines() if line.strip())
+
+
+def _extract_docx_text(raw_bytes):
+    with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+        if "word/document.xml" not in zf.namelist():
+            raise ValueError("Invalid DOCX archive (missing word/document.xml).")
+        root = ET.fromstring(zf.read("word/document.xml"))
+    paras = []
+    for p in root.iter():
+        if p.tag.endswith("}p") or p.tag == "p":
+            parts = [el.text for el in p.iter() if (el.tag.endswith("}t") or el.tag == "t") and el.text]
+            if parts:
+                paras.append("".join(parts))
+    return "\n".join(paras)
+
+
+def _extract_xlsx_text(raw_bytes):
+    with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+        names = set(zf.namelist())
+        shared = []
+        if "xl/sharedStrings.xml" in names:
+            sroot = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in sroot.iter():
+                if si.tag.endswith("}si") or si.tag == "si":
+                    shared.append("".join(t.text or "" for t in si.iter() if t.tag.endswith("}t") or t.tag == "t"))
+        sheets = sorted(n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
+        if not sheets:
+            raise ValueError("Invalid XLSX archive (no worksheet XML found).")
+        lines = []
+        for sname in sheets[:4]:
+            root = ET.fromstring(zf.read(sname))
+            for row in root.iter():
+                if not (row.tag.endswith("}row") or row.tag == "row"):
+                    continue
+                vals = []
+                for c in row:
+                    if not (c.tag.endswith("}c") or c.tag == "c"):
+                        continue
+                    ctype = c.attrib.get("t", "")
+                    v_el = next((ch for ch in c if ch.tag.endswith("}v") or ch.tag == "v"), None)
+                    if ctype == "inlineStr":
+                        txt = "".join(t.text or "" for t in c.iter() if t.tag.endswith("}t") or t.tag == "t")
+                        vals.append(txt)
+                    elif v_el is not None and v_el.text is not None:
+                        if ctype == "s":
+                            idx = int(v_el.text)
+                            vals.append(shared[idx] if 0 <= idx < len(shared) else v_el.text)
+                        else:
+                            vals.append(v_el.text)
+                if any(v.strip() for v in vals):
+                    lines.append(" | ".join(vals))
+                if len(lines) >= 400:
+                    break
+    return "\n".join(lines)
+
+
+def _extract_pdf_text(raw_bytes):
+    try:
+        from pypdf import PdfReader  # type: ignore
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        pages = [(pg.extract_text() or "").strip() for pg in reader.pages[:40]]
+        joined = "\n\n".join(p for p in pages if p)
+        if joined:
+            return joined
+    except Exception:
+        pass
+    # Pure-Python fallback: decompress FlateDecode streams and extract PDF literal text operators
+    chunks = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_bytes, flags=re.S):
+        blob = m.group(1)
+        try:
+            blob = zlib.decompress(blob)
+        except Exception:
+            pass
+        for sm in re.finditer(rb"\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[(.*?)\]\s*TJ", blob, flags=re.S):
+            raw_txt = sm.group(1) or sm.group(2) or b""
+            if sm.group(2):
+                parts = re.findall(rb"\(([^()\\]*(?:\\.[^()\\]*)*)\)", raw_txt)
+                raw_txt = b"".join(parts)
+            cleaned = raw_txt.replace(rb"\(", b"(").replace(rb"\)", b")").replace(rb"\\", b"\\")
+            decoded = cleaned.decode("latin-1", errors="ignore").strip()
+            if decoded:
+                chunks.append(decoded)
+    if not chunks:
+        # Fallback: scan ASCII printable runs (captures uncompressed PDF strings/addresses)
+        runs = re.findall(rb"[ -~]{6,}", raw_bytes)
+        chunks = [r.decode("ascii", errors="ignore") for r in runs[:400] if not r.startswith((b"/Type", b"endobj", b"xref"))]
+    return "\n".join(chunks)
+
+
+def extract_document_leads(raw_bytes, filename=""):
+    """Extract text, optional graph, SHA-256 digest, and structured forensic leads from multi-format case files."""
+    if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
+        raise ValueError("Provide non-empty file bytes.")
+    data = bytes(raw_bytes)
+    if len(data) > MAX_DOC_BYTES:
+        raise ValueError("Case file exceeds 10 MB upload limit.")
+
+    fname = str(filename or "case-file.txt").strip() or "case-file.txt"
+    low = fname.lower()
+    ext = Path(low).suffix
+    digest = sha256(data).hexdigest()
+
+    if _detect_image_ext(data):
+        img = extract_image_leads(data, filename=fname)
+        return {
+            "filename": fname,
+            "format": img["format"],
+            "file_sha256": digest,
+            "byte_length": len(data),
+            "summary": f"Image OCR ({img['ocr_status']})",
+            "text_excerpt": (img.get("ocr_text") or "")[:3200],
+            "leads": img.get("leads") or {},
+            "graph": None,
+            "corroboration_status": img["corroboration_status"],
+        }
+
+    text = ""
+    graph = None
+    summary = ""
+    fmt = ext.lstrip(".") or "txt"
+
+    if ext in (".json", ".canvas") or low.endswith(".casebook.json"):
+        parsed = json.loads(data.decode("utf-8", errors="replace"))
+        bundle = parsed.get("bundle") if isinstance(parsed, dict) and isinstance(parsed.get("bundle"), dict) else parsed
+        payload = bundle.get("payload") if isinstance(bundle, dict) and isinstance(bundle.get("payload"), dict) else bundle
+        if isinstance(payload, dict) and isinstance(payload.get("graph"), dict):
+            graph = payload["graph"]
+        elif isinstance(bundle, dict) and isinstance(bundle.get("graph"), dict):
+            graph = bundle["graph"]
+        elif isinstance(parsed, dict) and isinstance(parsed.get("nodes"), list) and isinstance(parsed.get("edges"), list):
+            # Obsidian JSON Canvas v1.0 or bare graph format
+            graph = {
+                "nodes": [
+                    {
+                        "id": str(n.get("id") or f"n{i}"),
+                        "label": str(n.get("label") or n.get("text") or n.get("id") or f"Node {i}")[:64],
+                        "chain": str(n.get("chain") or "solana"),
+                        "category": str(n.get("category") or "wallet"),
+                        "x": int(n.get("x") or (60 + (i % 4) * 260)),
+                        "y": int(n.get("y") or (60 + (i // 4) * 140)),
+                    }
+                    for i, n in enumerate(parsed.get("nodes") or []) if isinstance(n, dict)
+                ],
+                "edges": [
+                    {
+                        "id": str(e.get("id") or f"e{i}"),
+                        "source": str(e.get("source") or e.get("fromNode") or ""),
+                        "target": str(e.get("target") or e.get("toNode") or ""),
+                        "label": str(e.get("label") or e.get("asset") or ""),
+                        "asset": str(e.get("asset") or ""),
+                        "chain": str(e.get("chain") or "solana"),
+                    }
+                    for i, e in enumerate(parsed.get("edges") or []) if isinstance(e, dict)
+                ],
+                "memos": [],
+            }
+        text = json.dumps(parsed, ensure_ascii=True)[:24000]
+        nodes_n = len((graph or {}).get("nodes") or [])
+        edges_n = len((graph or {}).get("edges") or [])
+        receipts_n = len((payload.get("receipts") if isinstance(payload, dict) else None) or [])
+        proofs_n = len((payload.get("proofs") if isinstance(payload, dict) else None) or [])
+        summary = f"{nodes_n} nodes · {edges_n} edges" + (f" · {receipts_n} receipts · {proofs_n} proofs" if (receipts_n or proofs_n) else "")
+    elif ext == ".docx":
+        text = _extract_docx_text(data)
+        summary = f"DOCX · {len(text.splitlines())} paragraphs"
+    elif ext == ".xlsx":
+        text = _extract_xlsx_text(data)
+        summary = f"XLSX · {len(text.splitlines())} rows"
+    elif ext == ".pdf" or data.startswith(b"%PDF"):
+        fmt = "pdf"
+        text = _extract_pdf_text(data)
+        summary = f"PDF · {len(text.splitlines())} lines extracted"
+    elif ext in (".html", ".htm"):
+        parser = _HtmlTextExtractor()
+        parser.feed(data.decode("utf-8", errors="replace"))
+        text = parser.text()
+        summary = f"HTML · {len(text.splitlines())} lines"
+    elif ext in (".csv", ".tsv"):
+        raw_str = data.decode("utf-8", errors="replace")
+        delim = "\t" if ext == ".tsv" else ","
+        rows = list(csv.reader(io.StringIO(raw_str), delimiter=delim))
+        headers = rows[0] if rows else []
+        text = "\n".join(" | ".join(r) for r in rows[:400])
+        summary = f"{fmt.upper()} · {max(0, len(rows) - 1)} rows · {len(headers)} cols"
+    else:
+        text = data.decode("utf-8", errors="replace")
+        line_n = len([ln for ln in text.splitlines() if ln.strip()])
+        summary = f"{fmt.upper()} · {line_n} lines"
+
+    leads = parse_text_leads(text[:60000])
+    lead_hits = (
+        len(leads.get("solana_addresses") or [])
+        + len(leads.get("solana_signatures") or [])
+        + len(leads.get("evm_addresses") or [])
+        + len(leads.get("evm_txs") or [])
+    )
+    if lead_hits:
+        summary = f"{summary} · {lead_hits} on-chain leads"
+
+    return {
+        "filename": fname,
+        "format": fmt,
+        "file_sha256": digest,
+        "byte_length": len(data),
+        "summary": summary,
+        "text_excerpt": text[:3200].strip(),
+        "leads": leads,
+        "graph": graph,
+        "corroboration_status": "user_supplied_case_file",
+    }
+
+
 def _get_defillama_catalog(getter):
     now = time.monotonic()
-    if _DEFILLAMA_CACHE["protocols"] is not None and (now - _DEFILLAMA_CACHE["fetched_at"]) < _DEFILLAMA_TTL:
-        return _DEFILLAMA_CACHE["protocols"]
+    with _DEFILLAMA_LOCK:
+        if _DEFILLAMA_CACHE["protocols"] is not None and (now - _DEFILLAMA_CACHE["fetched_at"]) < _DEFILLAMA_TTL:
+            return _DEFILLAMA_CACHE["protocols"]
     data = getter("https://api.llama.fi/protocols")
     if isinstance(data, list):
-        _DEFILLAMA_CACHE["protocols"] = data
-        _DEFILLAMA_CACHE["fetched_at"] = now
+        with _DEFILLAMA_LOCK:
+            _DEFILLAMA_CACHE["protocols"] = data
+            _DEFILLAMA_CACHE["fetched_at"] = time.monotonic()
         return data
     return []
+
+
+def warm_defillama_catalog_async():
+    """Pre-warm the DefiLlama protocol catalog in a background daemon thread at server boot."""
+    def _warm():
+        try:
+            _get_defillama_catalog(_default_get_json)
+        except Exception:
+            pass
+    threading.Thread(target=_warm, daemon=True, name="defillama-warm").start()
 
 
 def discover_protocol(query, *, fetch_json=None, fetch_text=None):
@@ -367,6 +624,7 @@ def discover_protocol(query, *, fetch_json=None, fetch_text=None):
 
     getter = fetch_json or _default_get_json
     text_getter = fetch_text or _default_get_text
+    use_parallel = fetch_json is None and fetch_text is None
 
     matches = []
     official_urls = []
@@ -375,116 +633,174 @@ def discover_protocol(query, *, fetch_json=None, fetch_text=None):
     evm_candidates = {}
     errors = []
 
-    # 1. DefiLlama public catalog + protocol metadata + DefiLlama adapter JS
-    try:
-        catalog = _get_defillama_catalog(getter)
-        scored = []
-        for item in catalog:
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name") or "")
-            slug = str(item.get("slug") or "")
-            tw = str(item.get("twitter") or "")
-            hay = f"{name} {slug} {tw}".lower()
-            score = 0
-            for t in terms:
-                if slug.lower() == t or name.lower() == t or tw.lower() == clean_q.lower():
-                    score += 10
-                elif t in hay:
-                    score += 3
-            if score > 0:
-                chains = item.get("chains") or []
-                if "Solana" in chains:
-                    score += 2
-                scored.append((score, item))
-        scored.sort(key=lambda pair: (-pair[0], -(pair[1].get("tvl") or 0)))
-        for _, item in scored[:2]:
-            slug = str(item.get("slug") or "")
-            detail = item
-            try:
-                if slug:
-                    fetched = getter(f"https://api.llama.fi/protocol/{slug}")
-                    if isinstance(fetched, dict):
-                        detail = {**item, **fetched}
-            except Exception as exc:
-                errors.append(f"defillama_detail({slug}): {exc}")
-            module = str(detail.get("module") or "")
-            url = str(detail.get("url") or "")
-            if url and url not in official_urls:
-                official_urls.append(url)
-            raw_tvl = detail.get("tvl")
-            tvl_latest = None
-            tvl_recent = None
-            if isinstance(raw_tvl, list) and raw_tvl:
-                tvl_recent = raw_tvl[-7:]
-                last_pt = raw_tvl[-1]
-                if isinstance(last_pt, dict):
-                    tvl_latest = last_pt.get("totalLiquidityUSD")
-            elif isinstance(raw_tvl, (int, float)):
-                tvl_latest = raw_tvl
-            matches.append({
-                "source": "defillama",
-                "name": detail.get("name"),
-                "slug": slug,
-                "url": url,
-                "twitter": detail.get("twitter"),
-                "chains": (detail.get("chains") or [])[:8],
-                "latest_tvl_usd": tvl_latest,
-                "recent_tvl_7d": tvl_recent,
-                "github": detail.get("github"),
-                "module": module or None,
-            })
-            _extract_addresses_from_text(str(detail.get("address") or ""), f"defillama_meta:{slug}", sol_candidates, evm_candidates)
-            if module and not module.lower().startswith("dummy"):
-                mod_clean = module.lstrip("/")
-                cand_urls = (
-                    f"https://raw.githubusercontent.com/DefiLlama/DefiLlama-Adapters/main/projects/{mod_clean}",
-                    f"https://raw.githubusercontent.com/DefiLlama/DefiLlama-Adapters/main/projects/{mod_clean}/index.js",
-                )
-                for raw_url in cand_urls:
-                    try:
-                        code = text_getter(raw_url)
-                        if code:
-                            _extract_addresses_from_text(code, f"defillama_adapter:{mod_clean}", sol_candidates, evm_candidates)
-                            break
-                    except Exception:
-                        continue
-    except Exception as exc:
-        errors.append(f"defillama_catalog: {exc}")
-
-    # 2. GitHub public repository search + README/IDL scan
-    search_term = root_q if len(root_q) >= 3 else clean_q
-    for suffix in ("+solana", ""):
-        if github_repos:
-            break
+    def _run_defillama():
+        local_matches, local_urls, local_errs = [], [], []
+        local_sol, local_evm = {}, {}
         try:
-            gh = getter(f"https://api.github.com/search/repositories?q={quote(search_term)}{suffix}&per_page=5")
-            for repo in (gh.get("items") or [])[:5]:
-                full_name = str(repo.get("full_name") or "")
-                branch = str(repo.get("default_branch") or "main")
-                if not full_name:
+            catalog = _get_defillama_catalog(getter)
+            scored = []
+            for item in catalog:
+                if not isinstance(item, dict):
                     continue
-                github_repos.append({
-                    "full_name": full_name,
-                    "html_url": repo.get("html_url"),
-                    "description": repo.get("description"),
-                    "stars": repo.get("stargazers_count"),
-                    "updated_at": repo.get("updated_at"),
-                })
-                hp = str(repo.get("homepage") or "").strip()
-                if hp.startswith("http") and hp not in official_urls:
-                    official_urls.append(hp)
-                _extract_addresses_from_text(str(repo.get("description") or ""), f"github_desc:{full_name}", sol_candidates, evm_candidates)
-                if len(github_repos) <= 3:
-                    for fname in ("README.md", "Anchor.toml"):
+                name = str(item.get("name") or "")
+                slug = str(item.get("slug") or "")
+                tw = str(item.get("twitter") or "")
+                hay = f"{name} {slug} {tw}".lower()
+                score = 0
+                for t in terms:
+                    if slug.lower() == t or name.lower() == t or tw.lower() == clean_q.lower():
+                        score += 10
+                    elif t in hay:
+                        score += 3
+                if score > 0:
+                    chains = item.get("chains") or []
+                    if "Solana" in chains:
+                        score += 2
+                    scored.append((score, item))
+            scored.sort(key=lambda pair: (-pair[0], -(pair[1].get("tvl") or 0)))
+
+            def _fetch_proto(item):
+                slug = str(item.get("slug") or "")
+                detail = item
+                err_msg = None
+                if slug:
+                    try:
+                        fetched = getter(f"https://api.llama.fi/protocol/{slug}")
+                        if isinstance(fetched, dict):
+                            detail = {**item, **fetched}
+                    except Exception as exc:
+                        err_msg = f"defillama_detail({slug}): {exc}"
+                module = str(detail.get("module") or "")
+                adapter_code = ""
+                if module and not module.lower().startswith("dummy"):
+                    mod_clean = module.lstrip("/")
+                    for raw_url in (
+                        f"https://raw.githubusercontent.com/DefiLlama/DefiLlama-Adapters/main/projects/{mod_clean}",
+                        f"https://raw.githubusercontent.com/DefiLlama/DefiLlama-Adapters/main/projects/{mod_clean}/index.js",
+                    ):
                         try:
-                            txt = text_getter(f"https://raw.githubusercontent.com/{full_name}/{branch}/{fname}")
-                            if txt:
-                                _extract_addresses_from_text(txt, f"github:{full_name}/{fname}", sol_candidates, evm_candidates)
+                            code = text_getter(raw_url)
+                            if code:
+                                adapter_code = code
+                                break
                         except Exception:
                             continue
+                return slug, detail, module, adapter_code, err_msg
+
+            top_items = [it for _, it in scored[:2]]
+            if use_parallel and len(top_items) > 1:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    proto_results = list(pool.map(_fetch_proto, top_items))
+            else:
+                proto_results = [_fetch_proto(it) for it in top_items]
+
+            for slug, detail, module, adapter_code, err_msg in proto_results:
+                if err_msg:
+                    local_errs.append(err_msg)
+                url = str(detail.get("url") or "")
+                if url and url not in local_urls:
+                    local_urls.append(url)
+                raw_tvl = detail.get("tvl")
+                tvl_latest = None
+                tvl_recent = None
+                if isinstance(raw_tvl, list) and raw_tvl:
+                    tvl_recent = raw_tvl[-7:]
+                    last_pt = raw_tvl[-1]
+                    if isinstance(last_pt, dict):
+                        tvl_latest = last_pt.get("totalLiquidityUSD")
+                elif isinstance(raw_tvl, (int, float)):
+                    tvl_latest = raw_tvl
+                local_matches.append({
+                    "source": "defillama",
+                    "name": detail.get("name"),
+                    "slug": slug,
+                    "url": url,
+                    "twitter": detail.get("twitter"),
+                    "chains": (detail.get("chains") or [])[:8],
+                    "latest_tvl_usd": tvl_latest,
+                    "recent_tvl_7d": tvl_recent,
+                    "github": detail.get("github"),
+                    "module": module or None,
+                })
+                _extract_addresses_from_text(str(detail.get("address") or ""), f"defillama_meta:{slug}", local_sol, local_evm)
+                if adapter_code:
+                    _extract_addresses_from_text(adapter_code, f"defillama_adapter:{module.lstrip('/')}", local_sol, local_evm)
         except Exception as exc:
-            errors.append(f"github_search: {exc}")
+            local_errs.append(f"defillama_catalog: {exc}")
+        return local_matches, local_urls, local_sol, local_evm, local_errs
+
+    def _run_github():
+        local_repos, local_urls, local_errs = [], [], []
+        local_sol, local_evm = {}, {}
+        search_term = root_q if len(root_q) >= 3 else clean_q
+        raw_repos = []
+        for suffix in ("+solana", ""):
+            if raw_repos:
+                break
+            try:
+                gh = getter(f"https://api.github.com/search/repositories?q={quote(search_term)}{suffix}&per_page=5")
+                raw_repos = (gh.get("items") or [])[:5]
+            except Exception as exc:
+                local_errs.append(f"github_search: {exc}")
+
+        readme_jobs = []
+        for repo in raw_repos:
+            full_name = str(repo.get("full_name") or "")
+            branch = str(repo.get("default_branch") or "main")
+            if not full_name:
+                continue
+            local_repos.append({
+                "full_name": full_name,
+                "html_url": repo.get("html_url"),
+                "description": repo.get("description"),
+                "stars": repo.get("stargazers_count"),
+                "updated_at": repo.get("updated_at"),
+            })
+            hp = str(repo.get("homepage") or "").strip()
+            if hp.startswith("http") and hp not in local_urls:
+                local_urls.append(hp)
+            _extract_addresses_from_text(str(repo.get("description") or ""), f"github_desc:{full_name}", local_sol, local_evm)
+            if len(local_repos) <= 3:
+                for fname in ("README.md", "Anchor.toml"):
+                    readme_jobs.append((full_name, branch, fname))
+
+        def _fetch_doc(job):
+            fn, br, doc = job
+            try:
+                return fn, doc, text_getter(f"https://raw.githubusercontent.com/{fn}/{br}/{doc}") or ""
+            except Exception:
+                return fn, doc, ""
+
+        if use_parallel and len(readme_jobs) > 1:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                docs = list(pool.map(_fetch_doc, readme_jobs))
+        else:
+            docs = [_fetch_doc(j) for j in readme_jobs]
+        for fn, doc, txt in docs:
+            if txt:
+                _extract_addresses_from_text(txt, f"github:{fn}/{doc}", local_sol, local_evm)
+        return local_repos, local_urls, local_sol, local_evm, local_errs
+
+    if use_parallel:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            dl_fut = pool.submit(_run_defillama)
+            gh_fut = pool.submit(_run_github)
+            dl_m, dl_u, dl_s, dl_e, dl_err = dl_fut.result()
+            gh_r, gh_u, gh_s, gh_e, gh_err = gh_fut.result()
+    else:
+        dl_m, dl_u, dl_s, dl_e, dl_err = _run_defillama()
+        gh_r, gh_u, gh_s, gh_e, gh_err = _run_github()
+
+    matches.extend(dl_m)
+    github_repos.extend(gh_r)
+    for u in dl_u + gh_u:
+        if u not in official_urls:
+            official_urls.append(u)
+    sol_candidates.update(dl_s)
+    sol_candidates.update(gh_s)
+    evm_candidates.update(dl_e)
+    evm_candidates.update(gh_e)
+    errors.extend(dl_err + gh_err)
 
     return {
         "query": raw_q,

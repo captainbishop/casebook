@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
-from attribution import attribute_address
+from attribution import attribute_address, lookup_entity_fast
 from bridge_agg import aggregate_bridge
 from cctp import pair_bridge
 from clustering import analyze_cluster
@@ -32,6 +32,7 @@ from programs import inspect_program, read_build_registry, reject_nonfinite
 from solana_accounts import inspect_account
 from solana_trace import trace_transaction
 from sql_studio import run_local_sql
+from trench_scan import trench_scan_mint
 from verification import check_claims, check_with_lean
 from wallet import wallet_history, wallet_history_window
 from wallet_archive import wallet_archive
@@ -54,7 +55,7 @@ Tools:
 {"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
 {"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
 {"tool":"multichain","key":"EVM/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
-{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"trench_scan","key":"Solana mint CA"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
 {"tool":"auto_trace","key":"Solana/EVM addr","direction":"in|out|both","max_hops":2,"min_amount":1}
 {"tool":"cluster","key":"addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"sig1,sig2..."}
 {"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"addr"}
@@ -69,7 +70,7 @@ Rules: Use {"tool":"program","key":"...","instruction":"name"} directly instead 
 TOOL_FIELDS = {"program": {"instruction", "offset"}, "history": {"before", "around_utc", "window_minutes"},
                "trace": {"path", "offset"}, "source": {"path", "offset"},
                "account": set(), "archive": {"offset"}, "portfolio": {"offset"},
-               "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"},
+               "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"}, "trench_scan": set(),
                "bridge_agg": {"protocol", "destination"}, "multichain": {"chain"},
                "pnl": {"method"}, "auto_trace": {"direction", "max_hops", "min_amount", "chain"},
                "cluster": {"min_confidence"}, "scorecard": set(),
@@ -157,7 +158,7 @@ def read_tool(request, profiles, traces):
     elif tool in ("account", "history", "attribution"):
         if not (valid_key(key, 32) or _is_evm_addr(key)):
             raise ValueError("Use a Solana or 0x EVM address for account, history, or attribution reads.")
-    elif tool in ("program", "source", "archive", "portfolio", "launch", "pnl"):
+    elif tool in ("program", "source", "archive", "portfolio", "launch", "trench_scan", "pnl"):
         if not valid_key(key, 32):
             raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
     elif not isinstance(key, str) or not key.strip():
@@ -300,14 +301,41 @@ def read_tool(request, profiles, traces):
             from multichain import KNOWN_EVM_TOKENS
             private = [lb for lb in list_labels().get("labels", []) if (lb.get("address") or "").lower() == clean_k.lower()]
             known = KNOWN_EVM_TOKENS.get(clean_k.lower())
+            entity = lookup_entity_fast(clean_k, include_custom=False)
             return {
                 "address": clean_k, "chain": "ethereum",
-                "status": "matched" if (known or private) else "unlabeled",
+                "status": "matched" if (entity or known or private) else "unlabeled",
+                "entity": entity,
                 "known_token_contract": {"symbol": known[0], "name": known[1], "decimals": known[2]} if known else None,
                 "private_labels": private,
-                "note": "Checked Casebook canonical EVM token registry and local private labels.",
+                "note": "Checked Casebook CEX/protocol/mixer entity registry, canonical EVM tokens, and local private labels.",
             }
         return attribute_address(clean_k)
+    if tool == "trench_scan":
+        res = trench_scan_mint(key.strip())
+        return {
+            "mint": res["mint"],
+            "venue": res["venue"],
+            "observed_slot": res["observed_slot"],
+            "bonding_curve": res["bonding_curve"],
+            "token_program": res["token_program"],
+            "safety": res["safety"],
+            "launch": res["launch"],
+            "bundling": {
+                "slot_0_buyer_count": res["bundling"]["slot_0_buyer_count"],
+                "bundled_wallet_count": res["bundling"]["bundled_wallet_count"],
+                "bundled_tokens_atomic": res["bundling"]["bundled_tokens_atomic"],
+                "bundled_supply_pct": res["bundling"]["bundled_supply_pct"],
+                "shared_funder_rings": res["bundling"]["shared_funder_rings"][:6],
+                "deployer_funded_buyers": res["bundling"]["deployer_funded_buyers"][:8],
+                "bundled_wallets": res["bundling"]["bundled_wallets"][:8],
+                "lean_sum_proof": res["bundling"]["lean_sum_proof"],
+            },
+            "cex_links": res["cex_links"],
+            "verdict": res["verdict"],
+            "graph": res["graph"],
+            "evidence_note": res["evidence_note"],
+        }
     if tool == "account":
         if key.strip().startswith("0x"):
             return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
@@ -606,7 +634,16 @@ def _summarize_observations_fallback(observations):
                 f"{res.get('node_count', 0)} nodes, {res.get('edge_count', 0)} edges [{eid}]."
             )
         elif tool == "attribution":
-            lines.append(f"Attribution check on {key[:14]}…: status {res.get('status', 'checked')} [{eid}].")
+            ent = (res.get("entity") or {}).get("entity") or (res.get("known_label") or {}).get("entity")
+            lines.append(f"Attribution check on {key[:14]}…: {ent or res.get('status', 'checked')} [{eid}].")
+        elif tool == "trench_scan":
+            verdict = res.get("verdict") or {}
+            bund = res.get("bundling") or {}
+            lines.append(
+                f"Trench scan on {key[:14]}… ({res.get('venue', 'Solana')}): {verdict.get('risk_level', 'CHECKED')} "
+                f"({verdict.get('risk_score', 0)}/100) — {bund.get('bundled_wallet_count', 0)} bundled wallet(s) "
+                f"holding {bund.get('bundled_supply_pct', 0)}% supply [{eid}]."
+            )
         else:
             lines.append(f"Completed {tool} check on {str(key)[:20]} [{eid}].")
     return "\n".join(lines) if lines else "Collected live on-chain observations; click Write Full Report for the structured breakdown."
@@ -687,7 +724,7 @@ Solana-specific (base58 addresses, programs & signatures ONLY — do NOT pass 0x
 {"tool":"account","key":"Solana addr or mint"} | {"tool":"attribution","key":"Solana or 0x addr"}
 {"tool":"history","key":"Solana or 0x addr","before":"cursor"} | {"tool":"history","key":"Solana addr","around_utc":"YYYY-MM-DDTHH:MM:SSZ","window_minutes":90} | {"tool":"archive","key":"Solana addr","offset":0} | {"tool":"portfolio","key":"Solana addr","offset":0}
 {"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
-{"tool":"launch","key":"Solana mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"launch","key":"Solana mint","anchor":"sig","before":"cursor"} | {"tool":"trench_scan","key":"Solana mint CA"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
 {"tool":"cluster","key":"Solana addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"Solana sig1,sig2..."}
 {"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"Solana addr"}
 Lean 4 verification after reading receipts (exact integer atomic units only; never pass floats):
@@ -696,10 +733,12 @@ Lean 4 verification after reading receipts (exact integer atomic units only; nev
 Rules:
 - For greetings, casual chat, conceptual questions, or follow-up clarifications, reply directly in natural plain text (do NOT wrap conversational replies in JSON).
 - When calling a tool or Lean 4 check, output ONLY the bare JSON object with NO preface or prose before/after it.
+- First-principles protocol & exploit intelligence: Do NOT just list raw hashes. Read the actual transaction path, CPI/contract calls, mint/authority state, and fund flows so you understand and clearly explain *how* the event happened — whether it is a Pump.fun/PumpSwap slot-0 team-wallet bundle or serial rug (use trench_scan + cluster + attribution), a DeFi flash-loan/oracle/vault exploit (use program + trace + scorecard), a malicious upgrade, a zero-ETH EVM approval/permit drain (use multichain + spoof filtering), a cross-chain bridge exit (use bridge_agg), or a CEX deposit sweep (use auto_trace + attribution). Compose tools freely based on what the live evidence reveals.
+- Conversational co-investigator style: Explain findings clearly so both a newcomer and a seasoned analyst can follow — lead with the plain-English bottom line, walk through the confirmed tx mechanics and Lean 4 verified totals citing [E1], [E2]…, flag any CEX/freeze leads, and end with 1-2 focused follow-up options the user might want to dig into next.
 - Tool efficiency: NEVER re-call identity if [Detected context] already provides the resolved evm_address or address. Use {"tool":"program","key":"...","instruction":"name"} directly instead of paging offsets to check an instruction.
 - Per-turn Lean 4 checks: Cite lean_checks returned in Tool result; inspect the raw tx via multichain/trace if auto_trace edges look rounded rather than inferring missing atomic units by subtraction. Never pass floats to verify or call balance_delta before reading the receipt.
-- When asked about a specific wallet, .sol/.eth name, tx, program, bridge, domain, tweet URL, or incident screenshot without on-chain addresses: call social_post (if a tweet URL) and/or protocol_discovery (using the protocol name/handle) first to find candidate program/vault IDs, verify them on-chain with program/account, scan incident UTC timestamps via history(around_utc=...), trace drains, and verify accounting with Lean 4 — never fabricate balances, hashes, or attributions.
-- After reading live evidence, answer in clear natural prose citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
+- When asked about a specific wallet, .sol/.eth name, token CA, tx, program, bridge, domain, tweet URL, or incident screenshot without on-chain addresses: call social_post (if a tweet URL) and/or protocol_discovery (using the protocol name/handle) first to find candidate program/vault IDs, verify them on-chain with program/account/trench_scan, scan incident UTC timestamps via history(around_utc=...), trace drains, and verify accounting with Lean 4 — never fabricate balances, hashes, or attributions.
+- Always separate confirmed cryptographic on-chain proof (and Lean 4 theorems) from behavioral clustering leads, off-chain OSINT, and address-poisoning spam."""
 
 
 def verify_turn_evidence(decision, result, traces, observations, verify_fn, emit, step_idx):
@@ -843,6 +882,16 @@ def verify_turn_evidence(decision, result, traces, observations, verify_fn, emit
                     "status": "verified" if lp["status"] in ("reconciled", "verified") else "contradicted",
                     "checker": lp.get("checker") or "Lean 4",
                 })
+    elif tool == "trench_scan" and isinstance((result.get("bundling") or {}).get("lean_sum_proof"), dict):
+        lp = result["bundling"]["lean_sum_proof"]
+        if lp.get("status") in ("reconciled", "verified", "contradicted"):
+            _record({
+                **lp,
+                "kind": "signed_sum",
+                "status": "verified" if lp["status"] in ("reconciled", "verified") else "contradicted",
+                "checker": lp.get("checker") or "Lean 4",
+                "mint": result.get("mint") or key,
+            })
     return added
 
 

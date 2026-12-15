@@ -1243,11 +1243,238 @@
     } catch (err) { showStatus("#social-post-status", err.message); }
   });
 
+  /* ========================================================================
+     10. SOLANA TRENCH & TEAM-BUNDLE SCANNER (/api/trench-scan)
+     ======================================================================== */
+  async function runTrenchScan(mint) {
+    const clean = String(mint || "").trim();
+    if (!clean) return;
+    const inp = el("trench-mint-input");
+    if (inp) inp.value = clean;
+    if (!localServer) { showStatus("#trench-status", "Start scripts/serve.py locally."); return; }
+    const out = el("trench-result");
+    out.hidden = true;
+    showStatus("#trench-status", "Scanning mint authorities, bonding curve, slot-0 team bundles, shared SOL funders, CEX links, and Lean 4 sum proof…");
+    try {
+      const data = await query("/api/trench-scan", { mint: clean });
+      out.replaceChildren();
+      const v = data.verdict || {};
+      const s = data.safety || {};
+      const l = data.launch || {};
+      const b = data.bundling || {};
+      const tone = v.risk_level === "CRITICAL" ? "bad" : (v.risk_level === "HIGH" ? "bad" : (v.risk_level === "MODERATE" ? "warn" : "ok"));
+
+      const head = element("div", undefined, "panel-head");
+      head.style.padding = "0 0 12px 0";
+      const left = element("div");
+      const titleRow = element("div", undefined, "head-actions");
+      titleRow.append(
+        badge(`${v.risk_level || "CHECKED"} · ${v.risk_score ?? 0}/100`, tone),
+        badge(data.venue || "Solana", "info"),
+        badge(data.token_program || "SPL Token", data.token_program === "Token-2022" ? "warn" : "neutral"),
+      );
+      left.append(titleRow, element("p", v.plain_summary || "", "small"));
+      const actions = element("div", undefined, "head-actions");
+      const graphBtn = element("button", "Load onto Flow Canvas", "btn secondary xs");
+      graphBtn.type = "button";
+      graphBtn.addEventListener("click", () => {
+        if (window.CasebookGraph?.loadCase) {
+          window.CasebookGraph.loadCase({
+            title: `Trench Scan · ${short(clean)}`,
+            graph: data.graph || { nodes: [], edges: [], memos: [] },
+            items: [],
+          });
+          selectView("investigate");
+          window.Casebook?.toast?.("Loaded Trench bundle graph onto Live Flow Canvas");
+        }
+      });
+      const askBtn = element("button", "Ask Anadu", "btn primary xs");
+      askBtn.type = "button";
+      askBtn.addEventListener("click", () => window.Casebook.askAnadu(
+        `Analyze Solana token CA ${clean}: explain whether team wallets bundled slot-0 buys, trace the deployer and shared SOL funders, check CEX links, and verify bundled supply in Lean 4.`
+      ));
+      actions.append(graphBtn, askBtn);
+      head.append(left, actions);
+      out.append(head);
+
+      const kpis = element("div", undefined, "kpi-strip");
+      kpis.append(
+        metricCard("Bundled Supply", `${b.bundled_supply_pct ?? 0}%`, `${b.bundled_wallet_count ?? 0} bundled · ${b.slot_0_buyer_count ?? 0} slot-0`),
+        metricCard("Top-10 Non-Curve", `${s.top10_non_curve_supply_pct ?? 0}%`, s.mint_authority ? "Mint Active ⚠" : "Mint Revoked"),
+        metricCard("Shared Funder Rings", String((b.shared_funder_rings || []).length), `${l.jito_tipped_early_txs ?? 0} Jito early tx(s)`),
+        metricCard("Lean 4 Bundle Sum", b.lean_sum_proof?.status || "none", b.lean_sum_proof?.theorem || "Casebook.signedSumVerifiedIff"),
+      );
+      out.append(kpis);
+
+      const safetyGrid = element("div", undefined, "intel-kv-grid");
+      safetyGrid.append(
+        kvCard("Mint Authority", s.mint_authority ? short(s.mint_authority) + " (ACTIVE)" : "Revoked"),
+        kvCard("Freeze Authority", s.freeze_authority ? short(s.freeze_authority) + " (ACTIVE)" : "Revoked"),
+        kvCard("Token-2022 Traps", (s.risky_token2022_extensions || []).length ? s.risky_token2022_extensions.join(", ") : "None detected"),
+        kvCard("Deployer", l.deployer ? short(l.deployer) : "Not in scanned window"),
+        kvCard("Creation Slot / UTC", l.creation_slot ? `${l.creation_slot} · ${l.creation_time_utc || ""}` : "—"),
+        kvCard("Bonding Curve", data.bonding_curve ? short(data.bonding_curve) : "None / Non-Pump.fun"),
+      );
+      out.append(safetyGrid);
+
+      if ((v.red_flags || []).length) {
+        out.append(element("h4", `Detected Risk Signals (${v.red_flags.length})`, "small-heading"));
+        const ul = element("ul", undefined, "bullet-list");
+        for (const rf of v.red_flags) ul.append(element("li", rf, "small"));
+        out.append(ul);
+      }
+
+      if ((b.bundled_wallets || []).length) {
+        const { container, body } = makeTable(["Wallet", "Slot +", "Supply %", "SOL Spent", "Jito", "Signals"]);
+        for (const bw of b.bundled_wallets) {
+          const tr = element("tr");
+          cell(tr, addressChip(bw.wallet, "solana"));
+          cell(tr, `+${bw.slot_offset}`, "mono numeric");
+          cell(tr, `${bw.supply_pct}%`, "mono numeric");
+          cell(tr, `${bw.sol_spent} SOL`, "mono numeric");
+          cell(tr, bw.jito_tipped ? badge("Jito", "warn") : "—");
+          cell(tr, (bw.reasons || []).join(", "), "mono xs");
+          body.append(tr);
+        }
+        out.append(element("h4", `Bundled / Early Coordinated Wallets (${b.bundled_wallets.length})`, "small-heading"), container);
+      }
+
+      if ((b.shared_funder_rings || []).length) {
+        const { container, body } = makeTable(["Shared SOL Funder", "Funded Wallets", "Count"]);
+        for (const r of b.shared_funder_rings) {
+          const tr = element("tr");
+          cell(tr, addressChip(r.funder, "solana"));
+          const wrap = element("div", undefined, "intel-chip-row");
+          for (const fw of r.funded_wallets || []) wrap.append(addressChip(fw, "solana"));
+          cell(tr, wrap);
+          cell(tr, String(r.count), "mono numeric");
+          body.append(tr);
+        }
+        out.append(element("h4", "Shared SOL Funder Rings", "small-heading"), container);
+      }
+
+      const cexFunding = data.cex_links?.funding_sources || [];
+      if (cexFunding.length) {
+        const { container, body } = makeTable(["Exchange", "Role", "Funded Wallet", "Funder Address"]);
+        for (const cf of cexFunding) {
+          const tr = element("tr");
+          cell(tr, badge(cf.exchange, "info"));
+          cell(tr, cf.is_deployer ? "Deployer Funding" : (cf.role || "Hot Wallet"));
+          cell(tr, addressChip(cf.wallet, "solana"));
+          cell(tr, addressChip(cf.funder, "solana"));
+          body.append(tr);
+        }
+        out.append(element("h4", "CEX Funding Links", "small-heading"), container);
+      }
+
+      out.append(element("p", data.evidence_note || "", "muted xs"), rawDetails(data));
+      out.hidden = false;
+      showStatus("#trench-status", "");
+    } catch (err) {
+      showStatus("#trench-status", err.message);
+    }
+  }
+
+  el("trench-form")?.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const mint = String(new FormData(ev.currentTarget).get("mint") || "").trim();
+    runTrenchScan(mint);
+  });
+
+  /* ========================================================================
+     11. SOLANA AGENT INSCRIPTION PACKAGER (Tier 2 Arweave/Irys + Tier 3 Memo v2)
+     ======================================================================== */
+  async function loadInscriptionManifest() {
+    if (!localServer) { showStatus("#inscribe-status", "Start scripts/serve.py locally."); return; }
+    const out = el("inscribe-result");
+    showStatus("#inscribe-status", "Computing SHA-256 digests, Tier 2 Irys/Arweave manifest, and Tier 3 Solana Memo v2 chunks…");
+    try {
+      const data = await query("/api/agent/inscription-manifest");
+      out.replaceChildren();
+      const t2 = data.tier2_arweave_irys || {};
+      const t3 = data.tier3_solana_memo_raw || {};
+      const arts = data.artifacts || {};
+
+      const kpis = element("div", undefined, "kpi-strip");
+      kpis.append(
+        metricCard("Tier 2 · Irys / Arweave (SOL)", `~$${t2.estimated_storage_usd ?? 1.8}`, "LoRA weights + Lean kernel + Memo pointer"),
+        metricCard("Tier 3 · Solana Memo v2 Raw", `${t3.total_transactions ?? 0} txs`, `~${t3.estimated_base_fee_sol ?? 0} SOL base fees`),
+        metricCard("Lossless Round-Trip", t3.roundtrip_verified ? "VERIFIED ✓" : "CHECK", "zlib + Base64 + SHA-256"),
+        metricCard("Lean 4 Kernel", `${arts.lean_kernel?.size_bytes ?? 0} B`, `sha256:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}…`),
+      );
+      out.append(kpis);
+
+      const kvGrid = element("div", undefined, "intel-kv-grid");
+      kvGrid.append(
+        kvCard("Manifest SHA-256", short(data.manifest_sha256 || "")),
+        kvCard("Memo v2 Program", short(data.memo_program || "")),
+        kvCard("Lean Kernel Chunks", `${t3.lean_kernel?.chunk_count ?? 0} tx (${t3.lean_kernel?.compressed_bytes ?? 0} B zlib)`),
+        kvCard("Anadu Brain Spec Chunks", `${t3.brain_spec?.chunk_count ?? 0} tx (${arts.brain_spec?.tool_count ?? 0} tools)`),
+      );
+      out.append(kvGrid);
+
+      const actions = element("div", undefined, "head-actions");
+      actions.style.marginTop = "10px";
+      const dlT2 = element("button", "Download Tier 2 Manifest (.json)", "btn primary xs");
+      dlT2.type = "button";
+      dlT2.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(t2, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "anadu-tier2-irys-manifest.json";
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        window.Casebook?.toast?.("Downloaded Tier 2 Irys/Arweave manifest");
+      });
+      const cpT3 = element("button", "Copy Tier 3 Memo Frames", "btn secondary xs");
+      cpT3.type = "button";
+      cpT3.addEventListener("click", () => {
+        const allFrames = [
+          ...(t3.lean_kernel?.chunks || []).map(c => c.memo_utf8),
+          ...(t3.brain_spec?.chunks || []).map(c => c.memo_utf8),
+        ].join("\n");
+        window.Casebook?.copyText?.(allFrames, `Copied ${t3.total_transactions} Solana Memo v2 frames`);
+      });
+      const cpPtr = element("button", "Copy Tier 2 Pointer Memo", "btn ghost xs");
+      cpPtr.type = "button";
+      cpPtr.addEventListener("click", () => window.Casebook?.copyText?.(t2.pointer_memo_template || "", "Copied Tier 2 Solana Memo pointer"));
+      actions.append(dlT2, cpT3, cpPtr);
+      out.append(actions);
+
+      const previewFrames = (t3.lean_kernel?.chunks || []).slice(0, 3);
+      if (previewFrames.length) {
+        const { container, body } = makeTable(["Frame", "Kind", "Bytes", "Memo UTF-8 Preview"]);
+        for (const fr of previewFrames) {
+          const tr = element("tr");
+          cell(tr, `${fr.index}/${fr.total}`, "mono numeric");
+          cell(tr, badge(fr.kind, "info"));
+          cell(tr, `${fr.bytes} B`, "mono numeric");
+          cell(tr, String(fr.memo_utf8 || "").slice(0, 76) + "…", "mono xs");
+          body.append(tr);
+        }
+        out.append(element("h4", "Tier 3 Solana Memo v2 Frame Preview (Lean 4 Kernel)", "small-heading"), container);
+      }
+
+      out.append(element("p", data.note || "", "muted xs"), rawDetails(data));
+      out.hidden = false;
+      showStatus("#inscribe-status", "");
+    } catch (err) {
+      showStatus("#inscribe-status", err.message);
+    }
+  }
+
+  el("inscribe-build-btn")?.addEventListener("click", () => loadInscriptionManifest());
+
   window.CasebookIntel = {
     runMultichain,
     runBridgeAgg,
     runScorecard,
     runCluster,
+    runTrenchScan,
+    loadInscriptionManifest,
     ensureMonitorsLoaded: refreshMonitors,
     ensureSqlLoaded: loadSqlPresets,
     ensureOsintLoaded() {

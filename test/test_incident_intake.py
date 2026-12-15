@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from anadu_chat import extract_seed, investigate
 from anadu_study import read_tool
-from incident_intake import discover_protocol, extract_image_leads, fetch_social_post, parse_text_leads
+from incident_intake import discover_protocol, extract_document_leads, extract_image_leads, fetch_social_post, parse_text_leads
 from wallet import wallet_history_window
 
 
@@ -144,6 +144,86 @@ class IncidentIntakeTests(unittest.TestCase):
         with patch("anadu_study.discover_protocol", return_value={"query": "Lavarage", "matches": []}):
             res = read_tool({"tool": "protocol_discovery", "key": "Lavarage"}, {}, {})
         self.assertEqual(res["query"], "Lavarage")
+
+    def test_extract_document_leads_multi_format(self):
+        import io
+        import json
+        import zipfile
+
+        # 1. CSV export with Solana address & UTC time
+        csv_bytes = f"time,wallet,amount\n2026-12-14T21:12:00Z,{SAMPLE_PROG},125.5\n".encode("utf-8")
+        c_res = extract_document_leads(csv_bytes, filename="transfers.csv")
+        self.assertEqual(c_res["format"], "csv")
+        self.assertIn(SAMPLE_PROG, c_res["leads"]["solana_addresses"])
+
+        # 2. HTML saved explorer page
+        html_bytes = f"<html><body><script>ignore</script><p>Drainer {SAMPLE_PROG} tx {SAMPLE_SIG}</p></body></html>".encode("utf-8")
+        h_res = extract_document_leads(html_bytes, filename="page.html")
+        self.assertIn(SAMPLE_PROG, h_res["leads"]["solana_addresses"])
+        self.assertIn(SAMPLE_SIG, h_res["leads"]["solana_signatures"])
+
+        # 3. DOCX archive
+        docx_buf = io.BytesIO()
+        with zipfile.ZipFile(docx_buf, "w") as zf:
+            zf.writestr(
+                "word/document.xml",
+                f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Incident brief for {SAMPLE_PROG}</w:t></w:r></w:p></w:body></w:document>',
+            )
+        d_res = extract_document_leads(docx_buf.getvalue(), filename="brief.docx")
+        self.assertEqual(d_res["format"], "docx")
+        self.assertIn(SAMPLE_PROG, d_res["leads"]["solana_addresses"])
+
+        # 4. XLSX archive
+        xlsx_buf = io.BytesIO()
+        with zipfile.ZipFile(xlsx_buf, "w") as zf:
+            zf.writestr("xl/sharedStrings.xml", f'<sst><si><t>{SAMPLE_PROG}</t></si></sst>')
+            zf.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row><c t="s"><v>0</v></c></row></sheetData></worksheet>')
+        x_res = extract_document_leads(xlsx_buf.getvalue(), filename="ledger.xlsx")
+        self.assertEqual(x_res["format"], "xlsx")
+        self.assertIn(SAMPLE_PROG, x_res["leads"]["solana_addresses"])
+
+        # 5. Minimal PDF with literal text
+        pdf_bytes = f"%PDF-1.4\n1 0 obj\n<< /Length 64 >>\nstream\nBT ({SAMPLE_PROG}) Tj ET\nendstream\nendobj\n%%EOF".encode("latin-1")
+        p_res = extract_document_leads(pdf_bytes, filename="report.pdf")
+        self.assertEqual(p_res["format"], "pdf")
+        self.assertIn(SAMPLE_PROG, p_res["leads"]["solana_addresses"])
+
+        # 6. Obsidian JSON Canvas v1.0
+        canvas_bytes = json.dumps({
+            "nodes": [{"id": SAMPLE_PROG, "text": "Drainer"}],
+            "edges": [],
+        }).encode("utf-8")
+        cv_res = extract_document_leads(canvas_bytes, filename="trace.canvas")
+        self.assertEqual(len(cv_res["graph"]["nodes"]), 1)
+        self.assertEqual(cv_res["graph"]["nodes"][0]["id"], SAMPLE_PROG)
+
+    def test_clustering_time_budget_returns_partial_cleanly(self):
+        import time
+        from clustering import analyze_cluster
+
+        def slow_hist(_addr):
+            time.sleep(0.05)
+            return {"events": []}
+
+        def slow_prog(_addr):
+            time.sleep(0.05)
+            return {"deployment": {}}
+
+        def slow_fund(_addr):
+            time.sleep(0.05)
+            return {"edges": []}
+
+        # With tight budget and 2 subjects, still returns clean schema without throwing
+        res = analyze_cluster(
+            [SAMPLE_PROG, "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"],
+            time_budget_s=2.0,
+            history_fn=slow_hist,
+            program_fn=slow_prog,
+            funding_fn=slow_fund,
+        )
+        self.assertIn("partial", res)
+        self.assertIn("scanned_subjects", res)
+        self.assertGreaterEqual(res["scanned_subjects"], 1)
 
 
 if __name__ == "__main__":

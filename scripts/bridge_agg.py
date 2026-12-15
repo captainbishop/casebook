@@ -1,6 +1,7 @@
 """Unified cross-chain bridge tracker: Circle CCTP V2, Relay Depository, Mayan/Wormhole, deBridge DLN, and Socket V3."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -223,29 +224,38 @@ def aggregate_bridge(tx_hash, *, protocol="auto", destination=None, blocks=None,
         raise ValueError("Enter a finalized Solana signature or 0x EVM transaction hash.")
 
     proto = (protocol or "auto").strip().lower()
-    results = []
+    tasks = []
     if proto in ("auto", "cctp") and is_sol:
-        try:
-            cctp_res = pair_bridge(cleaned, destination=destination, blocks=blocks)
-            results.append({"protocol": "Circle CCTP V2", "status": "matched", **cctp_res})
-        except ValueError:
-            results.append({"protocol": "Circle CCTP V2", "status": "not_found"})
-        except Exception as err:
-            results.append({"protocol": "Circle CCTP V2", "status": "error", "error": str(err)})
+        def _run_cctp():
+            try:
+                cctp_res = pair_bridge(cleaned, destination=destination, blocks=blocks)
+                return {"protocol": "Circle CCTP V2", "status": "matched", **cctp_res}
+            except ValueError:
+                return {"protocol": "Circle CCTP V2", "status": "not_found"}
+            except Exception as err:
+                return {"protocol": "Circle CCTP V2", "status": "error", "error": str(err)}
+        tasks.append(_run_cctp)
 
     if proto in ("auto", "mayan", "wormhole"):
-        results.append(check_mayan(cleaned, fetch_fn=fetch_fn))
+        tasks.append(lambda: check_mayan(cleaned, fetch_fn=fetch_fn))
         if proto == "wormhole":
-            results.append(check_wormholescan(cleaned, fetch_fn=fetch_fn))
+            tasks.append(lambda: check_wormholescan(cleaned, fetch_fn=fetch_fn))
 
     if proto in ("auto", "relay"):
-        results.append(check_relay(cleaned, trace_fn=trace_fn, fetch_fn=fetch_fn))
+        tasks.append(lambda: check_relay(cleaned, trace_fn=trace_fn, fetch_fn=fetch_fn))
 
     if proto in ("auto", "debridge"):
-        results.append(check_debridge(cleaned, fetch_fn=fetch_fn))
+        tasks.append(lambda: check_debridge(cleaned, fetch_fn=fetch_fn))
 
     if proto in ("auto", "socket"):
-        results.append(check_socket(cleaned, fetch_fn=fetch_fn))
+        tasks.append(lambda: check_socket(cleaned, fetch_fn=fetch_fn))
+
+    if len(tasks) > 1 and fetch_fn is None and trace_fn is None:
+        with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+            futs = [pool.submit(fn) for fn in tasks]
+            results = [f.result() for f in futs]
+    else:
+        results = [fn() for fn in tasks]
 
     matched = [r for r in results if r.get("status") in ("matched", "onchain_deposit_decoded")]
     return {

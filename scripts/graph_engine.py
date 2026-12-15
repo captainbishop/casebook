@@ -547,6 +547,27 @@ def assemble_graph_from_observations(question, seed, observations):
                 add_node(res["ethereum_address"], label=res.get("domain") or "ENS Owner", chain="ethereum", category="wallet")
                 item_entry["note"] = f"{res.get('domain')} -> {res.get('ethereum_address')}"
 
+        elif tool == "trench_scan":
+            tg = res.get("graph") or {}
+            for n in tg.get("nodes") or []:
+                add_node(n.get("id"), label=n.get("label"), chain=n.get("chain", "solana"),
+                         category=n.get("category", "wallet"), note=n.get("note", ""))
+            for e in tg.get("edges") or []:
+                add_edge(e.get("source"), e.get("target"), asset=e.get("asset", "SOL"),
+                         chain=e.get("chain", "solana"), amount=e.get("amount", 0),
+                         tx_count=e.get("tx_count", 1), label=e.get("label", ""),
+                         sig=(e.get("signatures") or [None])[0], slot=e.get("slot"))
+            verdict = res.get("verdict") or {}
+            bund = res.get("bundling") or {}
+            lp = bund.get("lean_sum_proof")
+            if isinstance(lp, dict) and lp.get("status"):
+                memos.append({
+                    "title": f"Lean 4 Bundle Sum ({verdict.get('risk_level', 'CHECKED')})",
+                    "text": f"{lp.get('status')} · {bund.get('bundled_supply_pct', 0)}% across {bund.get('bundled_wallet_count', 0)} wallet(s)",
+                    "x": 40 + len(memos) * 340, "y": -200,
+                })
+            item_entry["note"] = f"{res.get('venue', 'Solana')} · {verdict.get('risk_level', 'CHECKED')} ({verdict.get('risk_score', 0)}/100)"
+
         items.append(item_entry)
 
     edges = list(edges_map.values())

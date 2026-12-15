@@ -113,7 +113,7 @@ class AnaduStudyTests(unittest.TestCase):
         if shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean"):
             rows, keys = build_live_demonstrations(per_family=1)
             verify_disjoint_from_live_benchmark(keys)
-            self.assertEqual(len(rows), 25)
+            self.assertEqual(len(rows), 30)
 
     @unittest.skipUnless(shutil.which(os.environ.get("CASEBOOK_LEAN") or "lean"), "Lean 4 is unavailable")
     def test_verify_live_claim_supports_native_balance_and_evm_tx_checks(self):

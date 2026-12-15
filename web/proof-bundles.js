@@ -242,7 +242,7 @@
     if (rep.posts?.length || bundle.payload?.answer) {
       const repPanel = element("section", undefined, "panel");
       const repHead = element("div", undefined, "panel-head");
-      let showingSocial = false;
+      let viewMode = "full";
       repHead.append(element("div", undefined, ""));
       repHead.firstChild.append(
         element("h3", "Forensic Dossier"),
@@ -253,11 +253,24 @@
         const togBtn = element("button", `280-Char Thread (${rep.social_posts.length})`, "btn ghost xs");
         togBtn.type = "button";
         togBtn.addEventListener("click", () => {
-          showingSocial = !showingSocial;
-          togBtn.textContent = showingSocial ? "View Full Dossier" : `280-Char Thread (${rep.social_posts.length})`;
+          viewMode = viewMode === "social" ? "full" : "social";
+          togBtn.textContent = viewMode === "social" ? "View Full Dossier" : `280-Char Thread (${rep.social_posts.length})`;
           renderPosts();
         });
         rActs.append(togBtn);
+      }
+      if (rep.law_enforcement_brief) {
+        const leBtn = element("button", "LE / Freeze Brief", "btn secondary xs");
+        leBtn.type = "button";
+        leBtn.addEventListener("click", () => {
+          viewMode = viewMode === "le" ? "full" : "le";
+          leBtn.textContent = viewMode === "le" ? "View Full Dossier" : "LE / Freeze Brief";
+          renderPosts();
+        });
+        const copyLeBtn = element("button", "Copy LE Brief", "btn ghost xs");
+        copyLeBtn.type = "button";
+        copyLeBtn.addEventListener("click", () => window.Casebook?.copyText?.(rep.law_enforcement_brief, "Copied Law-Enforcement / Freeze Brief"));
+        rActs.append(leBtn, copyLeBtn);
       }
       if (rep.markdown) {
         const mdBtn = element("button", "Copy Markdown", "btn secondary xs");
@@ -270,7 +283,11 @@
       const postList = element("div", undefined, "ledger-body");
       function renderPosts() {
         postList.replaceChildren();
-        const list = (showingSocial && rep.social_posts?.length)
+        if (viewMode === "le" && rep.law_enforcement_brief) {
+          postList.append(element("div", rep.law_enforcement_brief, "report-post"));
+          return;
+        }
+        const list = (viewMode === "social" && rep.social_posts?.length)
           ? rep.social_posts
           : (rep.posts?.length ? rep.posts : [bundle.payload.answer]);
         for (const text of list) {
@@ -280,6 +297,34 @@
       renderPosts();
       repPanel.append(repHead, postList);
       bodyEl.append(repPanel);
+    }
+
+    // Exchange Freeze & Subpoena Targets Table (when present)
+    const freezeTargets = rep.cex_freeze_targets || [];
+    if (freezeTargets.length) {
+      const ftPanel = element("section", undefined, "panel");
+      const ftHead = element("div", undefined, "panel-head");
+      const ftTitle = element("div");
+      ftTitle.append(
+        element("h3", `Exchange Freeze & Subpoena Targets (${freezeTargets.length})`),
+        element("p", "Direct exchange hot-wallet deposits, 1-hop deposit sweeps, and CEX-funded launch links.", "muted xs"),
+      );
+      ftHead.append(ftTitle);
+      ftPanel.append(ftHead);
+      const { container, body } = makeTable(["Exchange", "Pattern", "Subject / Deposit", "Hot Wallet", "Chain", "Amount", "Tx"]);
+      for (const ft of freezeTargets) {
+        const tr = element("tr");
+        cell(tr, badge(ft.exchange || "Venue", ft.venue_kind === "mixer" ? "bad" : "warn"));
+        cell(tr, ft.pattern || "—", "mono xs");
+        cell(tr, short(ft.deposit_or_sender_address || "—"), "mono xs");
+        cell(tr, short(ft.hot_wallet || "—"), "mono xs");
+        cell(tr, String(ft.chain || "—").toUpperCase(), "mono xs");
+        cell(tr, `${ft.amount || ""} ${ft.asset || ""}`.trim() || "—", "mono numeric");
+        cell(tr, ft.tx_hash ? short(ft.tx_hash) : "—", "mono xs");
+        body.append(tr);
+      }
+      ftPanel.append(container);
+      bodyEl.append(ftPanel);
     }
 
     // Receipts & Lean 4 Proof Tables

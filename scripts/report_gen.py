@@ -5,6 +5,8 @@ from hashlib import sha256
 import json
 import textwrap
 
+from attribution import detect_cex_freeze_targets
+
 
 def _short(val):
     s = str(val or "")
@@ -183,6 +185,8 @@ def build_investigation_report(
     poisoning = []
     archives = []
     attributions = []
+    trench_scans = []
+    raw_flow_edges = []
     receipts = []
     timeline = []
     chains_seen = set()
@@ -271,6 +275,15 @@ def build_investigation_report(
                             "url": url or "",
                             "evidence": eid,
                         })
+                        raw_flow_edges.append({
+                            "source": tt.get("from") or res.get("from"),
+                            "destination": tt.get("to") or res.get("to"),
+                            "amount": tt.get("amount_ui") or tt.get("amount") or tt.get("value") or "",
+                            "asset": tt.get("symbol") or tt.get("token") or "ERC20",
+                            "chain": str(res.get("chain") or req.get("chain") or "ethereum").lower(),
+                            "tx_hash": key,
+                            "timestamp": str(res.get("timestamp") or ""),
+                        })
                 else:
                     amt = f"{res.get('value_native', 0)} {res.get('symbol') or 'ETH'}"
                     if usd_est:
@@ -286,6 +299,25 @@ def build_investigation_report(
                         "url": url or "",
                         "evidence": eid,
                     })
+                    raw_flow_edges.append({
+                        "source": res.get("from"),
+                        "destination": res.get("to"),
+                        "amount": res.get("value_native") or "",
+                        "asset": res.get("symbol") or "ETH",
+                        "chain": str(res.get("chain") or req.get("chain") or "ethereum").lower(),
+                        "tx_hash": key,
+                        "timestamp": str(res.get("timestamp") or ""),
+                    })
+        elif tool in ("auto_trace", "graph"):
+            for edge in res.get("edges") or []:
+                if isinstance(edge, dict):
+                    raw_flow_edges.append(edge)
+        elif tool == "trench_scan":
+            chains_seen.add("Solana")
+            trench_scans.append((eid, key, res))
+            for edge in (res.get("graph") or {}).get("edges") or []:
+                if isinstance(edge, dict):
+                    raw_flow_edges.append(edge)
         elif tool == "scorecard":
             chains_seen.add("Solana")
             scorecards.append((eid, res))
@@ -298,6 +330,39 @@ def build_investigation_report(
     graph_obj = (assembled_case or {}).get("graph") or {}
     graph_nodes = graph_obj.get("nodes") or []
     graph_edges = graph_obj.get("edges") or []
+    for edge in graph_edges:
+        if isinstance(edge, dict):
+            raw_flow_edges.append(edge)
+
+    cex_freeze_targets = detect_cex_freeze_targets(raw_flow_edges)
+    seen_ft = {
+        (t.get("exchange"), t.get("deposit_or_sender_address"), t.get("hot_wallet"), t.get("tx_hash"))
+        for t in cex_freeze_targets
+    }
+    for _eid, _key, tres in trench_scans:
+        for ft in (tres.get("cex_links") or {}).get("freeze_targets") or []:
+            k_ft = (ft.get("exchange"), ft.get("deposit_or_sender_address"), ft.get("hot_wallet"), ft.get("tx_hash"))
+            if k_ft not in seen_ft:
+                seen_ft.add(k_ft)
+                cex_freeze_targets.append(ft)
+        for cf in (tres.get("cex_links") or {}).get("funding_sources") or []:
+            k_ft = (cf.get("exchange"), cf.get("wallet"), cf.get("funder"), cf.get("signature"))
+            if k_ft not in seen_ft:
+                seen_ft.add(k_ft)
+                cex_freeze_targets.append({
+                    "exchange": cf.get("exchange"),
+                    "venue_kind": "cex",
+                    "hot_wallet": cf.get("funder"),
+                    "hot_wallet_role": cf.get("role") or "CEX Hot Wallet",
+                    "deposit_or_sender_address": cf.get("wallet"),
+                    "pattern": "cex_funded_deployer" if cf.get("is_deployer") else "cex_funded_bundle_wallet",
+                    "chain": "solana",
+                    "asset": "SOL",
+                    "amount": "",
+                    "tx_hash": cf.get("signature") or "",
+                    "timestamp_utc": "",
+                    "confidence": "high_onchain_registry",
+                })
     node_labels = {
         str(n.get("id")): (n.get("label") or _short(n.get("id")))
         for n in graph_nodes if isinstance(n, dict) and n.get("id")
@@ -444,6 +509,17 @@ def build_investigation_report(
                 f"- {ch} wallet `{res.get('address')}` holds `{res.get('balance_native')} {res.get('symbol')}` "
                 f"(nonce `{res.get('nonce')}`) [{eid}]."
             )
+    for eid, key, res in trench_scans:
+        v = res.get("verdict") or {}
+        b = res.get("bundling") or {}
+        l = res.get("launch") or {}
+        sec_mech.append(
+            f"- Trench scan `{_short(key)}` ({res.get('venue', 'Solana')} · {res.get('token_program', 'SPL')}): "
+            f"**{v.get('risk_level', 'CHECKED')} ({v.get('risk_score', 0)}/100)** — "
+            f"`{b.get('bundled_wallet_count', 0)}` bundled wallet(s) acquired `{b.get('bundled_supply_pct', 0)}%` supply "
+            f"(`{b.get('slot_0_buyer_count', 0)}` slot-0, `{len(b.get('shared_funder_rings') or [])}` shared-funder ring(s), "
+            f"deployer `{l.get('deployer') or 'unknown'}`) [{eid}]."
+        )
     for eid, res in scorecards:
         tots = res.get("totals") or {}
         sec_mech.append(
@@ -464,6 +540,17 @@ def build_investigation_report(
         )
     if sec_mech:
         posts.append(f"{len(posts) + 1}/ Cross-Chain Exits, Mechanics & Lean 4 Verification\n" + "\n".join(sec_mech))
+
+    if cex_freeze_targets:
+        ft_lines = []
+        for ft in cex_freeze_targets[:12]:
+            ft_lines.append(
+                f"- **{ft.get('exchange')}** (`{ft.get('pattern')}`, {str(ft.get('chain') or '').upper()}): "
+                f"subject/deposit `{ft.get('deposit_or_sender_address')}` ↔ hot wallet `{ft.get('hot_wallet')}`"
+                + (f" · `{ft.get('amount')} {ft.get('asset')}`" if ft.get("amount") else "")
+                + (f" · tx `{_short(ft.get('tx_hash'))}`" if ft.get("tx_hash") else "")
+            )
+        posts.append(f"{len(posts) + 1}/ Exchange Freeze & Subpoena Targets\n" + "\n".join(ft_lines))
 
     # 5/ Source Receipts & Reproducibility Appendix
     app_lines = []
@@ -508,6 +595,78 @@ def build_investigation_report(
         md_lines.extend([p, ""])
 
     markdown = "\n".join(md_lines)
+
+    # Dedicated ZachXBT / Law-Enforcement & Exchange Freeze Dossier
+    le_lines = [
+        "# Law-Enforcement & Exchange Freeze Dossier",
+        "",
+        f"- **Generated (UTC)**: {now_iso}",
+        f"- **Verification Engine**: Casebook ({model or 'Anadu'}) + Lean 4 (`proofs/Casebook.lean`)",
+        f"- **Case Subject**: {lead_q}",
+        f"- **Scope**: {scope_bar}",
+        f"- **Actionable Exchange / Mixer Leads**: {len(cex_freeze_targets)}",
+        "",
+        "## 1. Executive Summary & Exploit / Rug Mechanics",
+        "",
+        lead_summary,
+        "",
+        "## 2. Exchange Freeze & Subpoena Target Table",
+        "",
+    ]
+    if cex_freeze_targets:
+        le_lines.extend([
+            "| Exchange / Venue | Pattern | Deposit / Subject Address | Hot Wallet | Chain | Asset & Amount | Tx Hash | UTC Time |",
+            "|---|---|---|---|---|---|---|---|",
+        ])
+        for ft in cex_freeze_targets:
+            amt_str = f"{ft.get('amount')} {ft.get('asset')}".strip() or "—"
+            le_lines.append(
+                f"| {ft.get('exchange') or '—'} | `{ft.get('pattern') or '—'}` | "
+                f"`{ft.get('deposit_or_sender_address') or '—'}` | `{ft.get('hot_wallet') or '—'}` | "
+                f"{str(ft.get('chain') or '—').upper()} | {amt_str} | "
+                f"`{ft.get('tx_hash') or '—'}` | {ft.get('timestamp_utc') or '—'} |"
+            )
+    else:
+        le_lines.append(
+            "_No direct known CEX hot-wallet or 1-hop deposit-sweep matches were observed in the current hops. "
+            "Run additional outgoing trace hops or check bridge destination wallets to reach exchange off-ramps._"
+        )
+    le_lines.extend(["", "## 3. Lean 4 Formally Verified Accounting Ledger", ""])
+    if proof_list:
+        le_lines.extend([
+            "| Claim | Status | Lean 4 Theorem | Target / Exact Atomic Inputs |",
+            "|---|---|---|---|",
+        ])
+        for p in proof_list:
+            inp_str = (
+                f"terms={p['terms']} -> {p.get('value')}"
+                if p.get("terms") is not None
+                else (str(p.get("signature") or p.get("tx") or p.get("mint") or "—"))
+            )
+            le_lines.append(
+                f"| `{p.get('kind') or p.get('claim') or 'proof'}` | **{p.get('status') or 'unresolved'}** | "
+                f"`{p.get('theorem') or 'Casebook.lean'}` | `{inp_str}` |"
+            )
+    else:
+        le_lines.append("_No formal Lean 4 claims were recorded in this session._")
+
+    le_lines.extend([
+        "",
+        "## 4. Epistemic Boundary (Cryptographic Proof vs Behavioral & Off-Chain Leads)",
+        "",
+        "- **Confirmed On-Chain & Lean 4 Proof**: Finalized transaction signatures, slot/block ordering, exact integer atomic balance deltas, mint/freeze/upgrade authorities, and verified Lean 4 theorems.",
+        "- **Behavioral & Off-Chain Leads (Requires Subpoena / KYC Corroboration)**: Shared SOL funder rings, Jito-tipped same-slot bundling, archived web captures, social handles, and Discord/GitHub selectors.",
+        f"- **Filtered Spoof / Address-Poisoning Decoys**: {len(poisoning)} lookalike dust transfer(s) excluded from loss totals.",
+        "",
+        "## 5. SHA-256 Reproducibility & Raw Receipt Appendix",
+        "",
+    ])
+    for r in receipts:
+        le_lines.append(f"- `[{r['evidence']}]` `{r['tool']}` `{r['key']}` — sha256: `{r['sha256']}`")
+    if not receipts:
+        le_lines.append("- No raw receipts recorded.")
+    law_enforcement_brief = "\n".join(le_lines)
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "post_count": len(posts),
@@ -517,6 +676,8 @@ def build_investigation_report(
         "social_posts": social_posts,
         "social_thread_text": social_thread_text,
         "timeline": timeline,
+        "cex_freeze_targets": cex_freeze_targets,
+        "law_enforcement_brief": law_enforcement_brief,
         "markdown": markdown,
         "receipt_count": len(receipts),
         "proof_count": len(proof_list),
@@ -527,6 +688,7 @@ def build_investigation_report(
             "receipt_count": len(receipts),
             "proof_count": len(proof_list),
             "spoof_count": len(poisoning),
+            "freeze_target_count": len(cex_freeze_targets),
             "node_count": len(graph_nodes),
             "edge_count": len(graph_edges),
         },

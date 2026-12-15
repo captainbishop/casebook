@@ -648,6 +648,7 @@
     bridge: { label: "CCTP Bridge", tone: "amber", icon: "bridge" },
     bridge_agg: { label: "5-Bridge Agg", tone: "amber", icon: "bridge" },
     launch: { label: "Launch Cohort", tone: "rose", icon: "rocket" },
+    trench_scan: { label: "Trench Scanner", tone: "rose", icon: "radar" },
     multichain: { label: "Multi-Chain", tone: "cyan", icon: "globe" },
     pnl: { label: "Cost-Basis PnL", tone: "emerald", icon: "chart" },
     auto_trace: { label: "Auto-Trace BFS", tone: "cyan", icon: "git" },
@@ -1031,6 +1032,12 @@
       prefill: "Audit Solana program ",
     },
     {
+      tool: "trench_scan",
+      title: "Trench · Rug & Bundle",
+      desc: "Slot-0 team bundles, mint traps & CEX links",
+      prefill: "Scan Solana token CA for team-wallet bundling, deployer history, mint traps, and CEX links: ",
+    },
+    {
       tool: "bridge_agg",
       title: "Cross-Chain Bridge",
       desc: "CCTP, Relay, Mayan, deBridge, Socket",
@@ -1039,7 +1046,7 @@
   ];
 
   const TOOL_DOCK_KEYS = [
-    "trace", "multichain", "auto_trace", "bridge_agg", "program",
+    "trace", "multichain", "auto_trace", "trench_scan", "bridge_agg", "program",
     "cluster", "scorecard", "identity", "pnl", "lean4",
   ];
 
@@ -1151,43 +1158,64 @@
 
   async function handleCaseFileSelected(file) {
     if (!file) return;
+    const lowName = (file.name || "").toLowerCase();
+    if (/\.(png|jpe?g|webp)$/i.test(lowName) || (file.type || "").startsWith("image/")) {
+      return handleImageFileSelected(file);
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showStatus("#anadu-status", "Case file exceeds 10 MB upload limit.");
+      return;
+    }
+    showStatus("#anadu-status", `Parsing ${file.name}…`);
     try {
-      const rawText = await file.text();
-      let summary = `${Math.max(1, Math.round(rawText.length / 1024))} KB`;
+      let summary = "";
       let promptContext = "";
       let graph = null;
 
-      if (file.name.toLowerCase().endsWith(".json")) {
-        const parsed = JSON.parse(rawText);
-        const bundle = parsed?.bundle || parsed;
-        const payload = bundle?.payload || bundle;
-        graph = payload?.graph || bundle?.graph || parsed?.graph || null;
-        const receipts = Array.isArray(payload?.receipts) ? payload.receipts : [];
-        const proofs = Array.isArray(payload?.proofs) ? payload.proofs : [];
-        const title = bundle?.title || parsed?.title || file.name;
-        const nodeCount = graph?.nodes?.length || 0;
-        const edgeCount = graph?.edges?.length || 0;
-        summary = `${nodeCount} nodes · ${receipts.length} receipts · ${proofs.length} proofs`;
-        if (nodeCount) {
-          window.CasebookGraph?.loadCaseObject({ title, graph, items: parsed?.items || [] });
+      if (localServer) {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result || ""));
+          fr.onerror = () => reject(new Error("Could not read file."));
+          fr.readAsDataURL(file);
+        });
+        const resp = await fetch("/api/anadu-intake-file", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ data_url: dataUrl, filename: file.name }),
+        });
+        const intake = await resp.json();
+        if (!resp.ok) throw new Error(intake.error || "Could not parse case file.");
+        graph = intake.graph || null;
+        if (graph?.nodes?.length) {
+          window.CasebookGraph?.loadCaseObject({ title: file.name, graph, items: [] });
         }
-        const nodePreview = (graph?.nodes || []).slice(0, 10).map(n => n.id).filter(Boolean).join(", ");
-        const rcptPreview = receipts.slice(0, 6).map(r => `${r.evidence || "E?"}:${r.tool}:${r.request?.key || ""}`).join("; ");
+        summary = intake.summary || intake.format || "Attached";
+        const leads = intake.leads || {};
+        const leadParts = [];
+        if (leads.solana_addresses?.length) leadParts.push(`Solana addresses: ${leads.solana_addresses.join(", ")}`);
+        if (leads.solana_signatures?.length) leadParts.push(`Solana txs: ${leads.solana_signatures.join(", ")}`);
+        if (leads.evm_addresses?.length) leadParts.push(`EVM addresses: ${leads.evm_addresses.join(", ")}`);
+        if (leads.evm_txs?.length) leadParts.push(`EVM txs: ${leads.evm_txs.join(", ")}`);
+        if (leads.around_utc_guess) leadParts.push(`UTC time: ${leads.around_utc_guess}`);
+        if (leads.candidate_protocols?.length) leadParts.push(`Protocols: ${leads.candidate_protocols.join(", ")}`);
         promptContext = [
-          `[Attached case file: ${file.name} | Title: ${title} | Nodes(${nodeCount}): ${nodePreview || "none"} | Edges(${edgeCount}) | Receipts(${receipts.length}): ${rcptPreview || "none"}]`,
-          bundle?.summary ? `Summary: ${bundle.summary}` : "",
+          `[Attached case file: ${intake.filename} (${intake.format.toUpperCase()}, SHA-256 ${intake.file_sha256.slice(0, 16)}…) | ${summary}]`,
+          leadParts.length ? `Extracted leads: ${leadParts.join(" | ")}` : "",
+          intake.text_excerpt ? `Excerpt:\n${intake.text_excerpt.slice(0, 1800)}` : "",
         ].filter(Boolean).join("\n");
       } else {
-        const snippet = rawText.slice(0, 1200).trim();
+        const rawText = await file.text();
         const lineCount = rawText.split(/\r?\n/).filter(Boolean).length;
         summary = `${lineCount} lines`;
-        promptContext = `[Attached case notes (${file.name}, ${lineCount} lines):\n${snippet}]`;
+        promptContext = `[Attached case notes (${file.name}, ${lineCount} lines):\n${rawText.slice(0, 1400).trim()}]`;
       }
 
       attachedCaseFile = { name: file.name, summary, promptContext, graph };
       renderAttachmentStrip();
+      showStatus("#anadu-status", "");
       try { localStorage.setItem(VISITED_KEY, "1"); } catch {}
-      window.Casebook?.toast?.(`Added ${file.name} to environment`);
+      window.Casebook?.toast?.(`Added ${file.name} (${summary}) to environment`);
       el("anadu-chat-input")?.focus();
     } catch (err) {
       showStatus("#anadu-status", `Could not read ${file.name}: ${err.message}`);
@@ -1426,6 +1454,10 @@
               else if (t === "program") window.Casebook.openProgram(k);
               else if (t === "account") { window.Casebook.openProgram(); runAccountDecode(k); }
               else if (t === "bridge" || t === "bridge_agg") window.Casebook.openBridge(k);
+              else if (t === "trench_scan") {
+                selectView("explorer", new URLSearchParams({ section: "trench" }));
+                window.CasebookIntel?.runTrenchScan?.(k);
+              }
               else if (t === "multichain") window.Casebook.openMultichain(k, obs.request.chain || "ethereum");
               else if (k && k.length >= 32) window.Casebook.openWallet(k);
             });
@@ -1475,13 +1507,14 @@
           if (m.total_usd > 0) chips.append(badge(`~$${Number(m.total_usd).toLocaleString()}`, "info"));
           if (m.hop_count) chips.append(badge(`${m.hop_count} hops`, "neutral"));
           if (m.proof_count) chips.append(badge(`${m.proof_count} Lean 4`, "ok"));
+          if (m.freeze_target_count) chips.append(badge(`${m.freeze_target_count} CEX freeze lead${m.freeze_target_count > 1 ? "s" : ""}`, "warn"));
           if (m.spoof_count) chips.append(badge(`${m.spoof_count} spoofs filtered`, "bad"));
           if (chips.childNodes.length) headTitle.append(chips);
           repHead.append(headTitle);
 
           const repActs = element("div", undefined, "head-actions");
+          const viewMode = msg.reportView || "sections";
           if (rep.social_posts?.length) {
-            const viewMode = msg.reportView || "sections";
             const toggleBtn = element("button", viewMode === "social" ? "View Dossier" : `280-Char Thread (${rep.social_posts.length})`, "btn ghost xs");
             toggleBtn.type = "button";
             toggleBtn.addEventListener("click", () => {
@@ -1492,6 +1525,18 @@
             cpSocialBtn.type = "button";
             cpSocialBtn.addEventListener("click", () => window.Casebook.copyText(rep.social_thread_text, `Copied ${rep.social_posts.length}-post 280-char thread`));
             repActs.append(toggleBtn, cpSocialBtn);
+          }
+          if (rep.law_enforcement_brief) {
+            const leBtn = element("button", viewMode === "le" ? "View Dossier" : "LE / Freeze Brief", "btn secondary xs");
+            leBtn.type = "button";
+            leBtn.addEventListener("click", () => {
+              msg.reportView = viewMode === "le" ? "sections" : "le";
+              renderChatLog();
+            });
+            const dlLeBtn = element("button", "Download LE .md", "btn ghost xs");
+            dlLeBtn.type = "button";
+            dlLeBtn.addEventListener("click", () => downloadText("casebook-le-freeze-dossier.md", rep.law_enforcement_brief, "text/markdown;charset=utf-8"));
+            repActs.append(leBtn, dlLeBtn);
           }
           const cpBtn = element("button", "Copy Full", "btn secondary xs"); cpBtn.type = "button";
           cpBtn.addEventListener("click", () => window.Casebook.copyText(rep.thread_text, "Copied full investigative thread"));
@@ -1550,14 +1595,20 @@
             repCard.append(shareBar);
           }
 
-          const itemsToShow = (msg.reportView === "social" && rep.social_posts?.length) ? rep.social_posts : rep.posts;
-          for (const post of itemsToShow) {
+          if (msg.reportView === "le" && rep.law_enforcement_brief) {
             const postEl = element("div", undefined, "report-post");
-            postEl.append(element("div", post, "report-post-body"));
-            if (msg.reportView === "social") {
-              postEl.append(element("div", `${post.length}/280`, "mono xs muted report-char-count"));
-            }
+            postEl.append(element("div", rep.law_enforcement_brief, "report-post-body"));
             repCard.append(postEl);
+          } else {
+            const itemsToShow = (msg.reportView === "social" && rep.social_posts?.length) ? rep.social_posts : rep.posts;
+            for (const post of itemsToShow) {
+              const postEl = element("div", undefined, "report-post");
+              postEl.append(element("div", post, "report-post-body"));
+              if (msg.reportView === "social") {
+                postEl.append(element("div", `${post.length}/280`, "mono xs muted report-char-count"));
+              }
+              repCard.append(postEl);
+            }
           }
           box.append(repCard);
         }

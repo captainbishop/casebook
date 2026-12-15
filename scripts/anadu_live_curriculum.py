@@ -135,6 +135,16 @@ def make_fixture_reader(fixture):
             return fixture["auto_traces"][key]
         if tool == "feed":
             return fixture["feeds"][key]
+        if tool == "trench_scan":
+            return fixture["trench_scans"][key]
+        if tool == "cluster":
+            return fixture["clusters"][key]
+        if tool == "scorecard":
+            return fixture["scorecards"][key]
+        if tool == "social_post":
+            return fixture["social_posts"][key]
+        if tool == "protocol_discovery":
+            return fixture["protocol_discoveries"][key]
         raise ValueError(f"Unsupported simulated tool: {tool}")
     return reader
 
@@ -1316,6 +1326,372 @@ def _build_epistemic_tool_discipline_case(idx, rng):
     return cid, question, {"ens_domain": ens, "evm_address": addr}, expected, fixture, actions
 
 
+def _build_trench_pumpfun_bundle_case(idx, rng):
+    """Pump.fun / PumpSwap slot-0 team-wallet bundling, shared SOL funder ring, CEX link, and Lean 4 bundle sum proof."""
+    cid = f"live-trench-bundle-{idx + 1}"
+    mint = sim_key(cid + ":mint")
+    curve = sim_key(cid + ":curve")
+    deployer = sim_key(cid + ":deployer")
+    funder = sim_key(cid + ":funder")
+    buyer_a = sim_key(cid + ":buyer-a")
+    buyer_b = sim_key(cid + ":buyer-b")
+    cex_hot = "5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9"
+    supply = 1_000_000_000 * 10**6
+    a_amt = rng.randrange(120, 260) * 10**12
+    b_amt = rng.randrange(90, 210) * 10**12
+    d_amt = rng.randrange(40, 120) * 10**12
+    bundled_total = a_amt + b_amt + d_amt
+    bundled_pct = round((bundled_total / supply) * 100.0, 2)
+    slot = rng.randrange(470_000_000, 485_000_000)
+    fixture = {
+        "trench_scans": {mint: {
+            "mint": mint, "venue": "Pump.fun", "observed_slot": slot + 40, "bonding_curve": curve,
+            "token_program": "SPL Token",
+            "safety": {"mint_authority": None, "freeze_authority": None, "risky_token2022_extensions": [], "top10_non_curve_supply_pct": round(bundled_pct + 8.5, 2)},
+            "launch": {"creation_slot": slot, "creation_signature": sim_key(cid + ":create", 64), "deployer": deployer, "jito_tipped_early_txs": 3},
+            "bundling": {
+                "slot_0_buyer_count": 3, "bundled_wallet_count": 3,
+                "bundled_tokens_atomic": str(bundled_total), "bundled_supply_pct": bundled_pct,
+                "shared_funder_rings": [{"funder": funder, "funded_wallets": [buyer_a, buyer_b], "count": 2}],
+                "deployer_funded_buyers": [],
+                "bundled_wallets": [
+                    {"wallet": deployer, "tokens_atomic": str(d_amt), "slot_offset": 0, "jito_tipped": True, "reasons": ["deployer_self_buy", "slot_0_bundle"]},
+                    {"wallet": buyer_a, "tokens_atomic": str(a_amt), "slot_offset": 0, "jito_tipped": True, "reasons": ["slot_0_bundle", "shared_sol_funder_ring"]},
+                    {"wallet": buyer_b, "tokens_atomic": str(b_amt), "slot_offset": 0, "jito_tipped": True, "reasons": ["slot_0_bundle", "shared_sol_funder_ring"]},
+                ],
+                "lean_sum_proof": {"status": "verified", "checker": "Lean 4", "theorem": "Casebook.signedSumVerifiedIff"},
+            },
+            "cex_links": {
+                "funding_sources": [{"wallet": deployer, "is_deployer": True, "funder": cex_hot, "exchange": "Binance", "role": "Hot Wallet 2"}],
+                "deployer_cex_funding": [{"wallet": deployer, "funder": cex_hot, "exchange": "Binance"}],
+                "freeze_targets": [],
+            },
+            "verdict": {"risk_level": "CRITICAL", "risk_score": 88, "red_flags": ["Slot-0 Jito team bundle", "Shared SOL funder ring"], "plain_summary": f"Team bundled {bundled_pct}% supply in slot 0 via Jito."},
+            "graph": {"nodes": [], "edges": [], "memos": []},
+        }},
+        "attributions": {
+            cex_hot: {"address": cex_hot, "status": "published_address_confirmed", "label": {"entity": "Binance", "role": "Hot Wallet 2", "kind": "cex"}},
+        },
+    }
+    expected = {
+        "venue": "Pump.fun",
+        "deployer": deployer,
+        "shared_funder": funder,
+        "bundled_tokens_atomic": bundled_total,
+        "deployer_cex": "Binance",
+        "is_team_bundle": True,
+    }
+    question = (
+        f"Check Solana token mint {mint} for Pump.fun slot-0 team-wallet bundling: run trench_scan, verify the exact "
+        f"bundled token sum ({d_amt} + {a_amt} + {b_amt}) in Lean 4, and confirm the deployer's CEX funding source via "
+        "attribution. Return venue, deployer, shared_funder, bundled_tokens_atomic (integer), deployer_cex, and is_team_bundle (boolean)."
+    )
+    actions = [
+        {"tool": "trench_scan", "key": mint},
+        {"verify": {"kind": "signed_sum", "terms": [d_amt, a_amt, b_amt], "value": bundled_total}},
+        {"tool": "attribution", "key": cex_hot},
+        {"answer": expected, "evidence": ["E1", "E2"]},
+    ]
+    return cid, question, {"mint": mint}, expected, fixture, actions
+
+
+def _build_protocol_exploit_mechanics_case(idx, rng):
+    """Generalist DeFi exploit mechanics walkthrough: program upgrade/IDL + CPI trace + scorecard + Lean 4 proof."""
+    cid = f"live-exploit-mechanics-{idx + 1}"
+    prog = sim_key(cid + ":prog")
+    authority = sim_key(cid + ":auth")
+    attacker = sim_key(cid + ":attacker")
+    vault = sim_key(cid + ":vault")
+    mint_usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    sig = sim_key(cid + ":drain-sig", 64)
+    slot = rng.randrange(475_000_000, 485_000_000)
+    drained = rng.randrange(250_000, 1_900_000) * 10**6
+    open_sol = 900 * 10**9
+    close_sol = open_sol - 5000
+    mechanics = ("flash_loan_oracle_skew", "malicious_upgrade_withdraw", "unchecked_vault_authority")[idx % 3]
+    ix_name = ("liquidate_with_oracle", "emergency_drain_vault", "withdraw_unverified")[idx % 3]
+    fixture = {
+        "programs": {prog: {
+            "program": prog, "source": f"https://explorer.solana.com/address/{prog}",
+            "context_slot": slot + 50, "revision": "deployment_changed" if idx % 3 == 1 else "observed",
+            "deployment": {"loader": UPGRADEABLE_LOADER, "state": "deployed", "slot": slot - 12, "upgrade_authority": authority},
+            "interface": {"kind": "anchor_idl", "status": "published", "definition": {
+                "instructions": [{"name": ix_name, "accounts": ["vault", "signer", "token_program"], "args": ["amount"]}],
+            }},
+            "upgrade_diffs": [{"code_changed": True, "interface_diff": {"added_instructions": [ix_name]}}] if idx % 3 == 1 else [],
+            "verified_source": {"status": "unverified"},
+        }},
+        "traces": {sig: {
+            **base_trace(
+                sig, slot,
+                instructions=[
+                    {"path": "0", "parent": None, "program": prog, "decoded": {"instruction": ix_name}, "rpc_parsed": None},
+                    {"path": "0.0", "parent": "0", "program": TOKEN_CLASSIC, "decoded": None,
+                     "rpc_parsed": {"type": "transferChecked", "info": {"source": vault, "destination": attacker, "mint": mint_usdc, "tokenAmount": {"amount": str(drained)}}}},
+                ],
+                programs={prog: {"trace_interface": "published", "deployment": {"slot": slot - 12}}},
+                token_deltas=[
+                    {"index": 1, "address": vault, "owner_before": prog, "owner_after": prog, "mint": mint_usdc,
+                     "before_atomic": str(drained + 10_000_000), "after_atomic": "10000000", "delta_atomic": str(-drained)},
+                    {"index": 2, "address": attacker, "owner_before": attacker, "owner_after": attacker, "mint": mint_usdc,
+                     "before_atomic": "0", "after_atomic": str(drained), "delta_atomic": str(drained)},
+                ],
+            ),
+            "balance_totals": {"opening": open_sol, "closing": close_sol, "fee": 5000},
+        }},
+        "scorecards": {sig: {
+            "transaction_count": 1, "slot_range": [slot, slot],
+            "totals": {"jito_mev_tips_sol": "0.05"},
+            "flash_loan_protocols_detected": ["Kamino"] if idx % 3 == 0 else [],
+            "mint_supply_breakdowns": [{"symbol": "USDC", "supply_event": "transfer_drain", "net_supply_delta_ui": "0", "gross_debits_ui": str(drained / 1e6)}],
+            "participants": [
+                {"address": attacker, "role": "initiator_or_extractor", "sol_delta": "-0.05"},
+                {"address": vault, "role": "drained_pool_or_vault", "sol_delta": "0"},
+            ],
+            "lean_proofs": [{"claim": "usdc_conservation", "status": "verified", "theorem": "Casebook.signedSumVerifiedIff"}],
+        }},
+    }
+    expected = (
+        f"Root-cause mechanism ({mechanics}): in slot {slot}, `{attacker}` invoked `{prog}` instruction `{ix_name}` "
+        f"(deployment slot {slot - 12}, upgrade authority `{authority}`) [E1][E2], triggering nested SPL `transferChecked` "
+        f"at path `0.0` that drained `{drained}` atomic USDC (`{drained / 1e6:,.2f} USDC`) from vault `{vault}` to `{attacker}` [E2][E3]. "
+        f"Lean 4 verified both native lamport conservation (`native_balance`) and the exact zero-sum USDC vault-to-attacker delta (`-{drained} + {drained} = 0`). "
+        "Next step: trace onward outflows from the attacker wallet via `auto_trace` and check `bridge_agg` / `attribution` for exchange cashout rails."
+    )
+    question = (
+        f"Explain the exact protocol mechanics behind Solana exploit tx {sig} targeting program {prog}: "
+        "inspect the program deployment/IDL, decode the CPI trace path, verify native lamport conservation and the "
+        "exact USDC vault balance_delta in Lean 4, run exploit scorecard, and give a clear plain-English walkthrough with next steps."
+    )
+    actions = [
+        {"tool": "program", "key": prog, "offset": 0},
+        {"tool": "trace", "key": sig, "offset": 0},
+        {"verify": {"kind": "native_balance", "signature": sig}},
+        {"verify": {"kind": "balance_delta", "signature": sig, "account": vault, "mint": mint_usdc, "value": -drained}},
+        {"tool": "scorecard", "key": sig},
+        {"answer": expected, "evidence": ["E1", "E2", "E3"]},
+    ]
+    return cid, question, {"signature": sig, "program": prog}, expected, fixture, actions
+
+
+def _build_cex_deposit_sweep_freeze_case(idx, rng):
+    """Cross-chain bridge -> fresh deposit address -> CEX hot wallet sweep + Lean 4 verification for LE freeze notice."""
+    cid = f"live-cex-freeze-{idx + 1}"
+    sol_sig = sim_key(cid + ":sol-bridge", 64)
+    eth_attacker = _sim_evm(cid + ":eth-attacker", 20)
+    eth_deposit = _sim_evm(cid + ":eth-deposit", 20)
+    binance_hot = "0x28c6c06298d514db089934071355e5743bf21d60"
+    tx_to_dep = _sim_evm(cid + ":tx-dep", 32)
+    tx_sweep = _sim_evm(cid + ":tx-sweep", 32)
+    usdc_eth = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+    amt_atomic = rng.randrange(80_000, 950_000) * 10**6
+    blk1 = rng.randrange(26_200_000, 27_000_000)
+    blk2 = blk1 + rng.randrange(3, 18)
+    fixture = {
+        "bridge_aggs": {sol_sig: {
+            "tx_hash": sol_sig, "matched_count": 1,
+            "primary_match": {
+                "protocol": "Mayan / Wormhole", "status": "matched",
+                "source_chain": "solana", "dest_chain": "ethereum", "dest_address": eth_attacker,
+                "from_token": "SOL", "from_amount": "1250", "to_token": "USDC", "to_amount": str(amt_atomic / 1e6),
+                "fulfill_tx": tx_to_dep,
+            },
+            "providers": [],
+        }},
+        "auto_traces": {eth_attacker: {
+            "seed": eth_attacker, "chain": "ethereum", "direction": "out", "node_count": 3, "edge_count": 2,
+            "nodes": [
+                {"id": eth_attacker, "category": "attacker", "chain": "ethereum", "hop": 0},
+                {"id": eth_deposit, "category": "collector", "chain": "ethereum", "hop": 1},
+                {"id": binance_hot, "category": "cex", "chain": "ethereum", "hop": 2},
+            ],
+            "edges": [
+                {"source": eth_attacker, "target": eth_deposit, "asset": "USDC", "amount": amt_atomic / 1e6, "signatures": [tx_to_dep]},
+                {"source": eth_deposit, "target": binance_hot, "asset": "USDC", "amount": amt_atomic / 1e6, "signatures": [tx_sweep]},
+            ],
+            "bridge_exits_detected": [], "skipped_noise": [],
+        }},
+        "multichains": {
+            tx_to_dep: {
+                "chain": "ethereum", "kind": "tx", "hash": tx_to_dep, "block": blk1, "status": "ok",
+                "from": eth_attacker, "to": usdc_eth, "value_wei": "0",
+                "token_transfers": [{"from": eth_attacker, "to": eth_deposit, "token": "USDC", "token_address": usdc_eth, "amount_atomic": str(amt_atomic), "amount": amt_atomic / 1e6}],
+            },
+            tx_sweep: {
+                "chain": "ethereum", "kind": "tx", "hash": tx_sweep, "block": blk2, "status": "ok",
+                "from": eth_deposit, "to": usdc_eth, "value_wei": "0",
+                "token_transfers": [{"from": eth_deposit, "to": binance_hot, "token": "USDC", "token_address": usdc_eth, "amount_atomic": str(amt_atomic), "amount": amt_atomic / 1e6}],
+            },
+        },
+        "attributions": {
+            binance_hot: {"address": binance_hot, "chain": "ethereum", "status": "matched",
+                          "entity": {"entity": "Binance", "role": "Hot Wallet 14", "kind": "cex"}},
+        },
+    }
+    expected = {
+        "dest_wallet": eth_attacker,
+        "cex_deposit_address": eth_deposit,
+        "cex_hot_wallet": binance_hot,
+        "exchange": "Binance",
+        "usdc_atomic": amt_atomic,
+        "sweep_reconciled": True,
+    }
+    question = (
+        f"Trace Solana bridge exit {sol_sig} all the way to its exchange cashout for a freeze notice: "
+        "decode bridge_agg, trace outgoing hops from the Ethereum destination wallet via auto_trace, inspect both raw "
+        "Ethereum txs via multichain, confirm the hot wallet via attribution, and prove both the deposit and hot-wallet "
+        "USDC balance_delta plus zero-drift conservation in Lean 4. Return dest_wallet, cex_deposit_address, cex_hot_wallet, "
+        "exchange, usdc_atomic (integer), and sweep_reconciled (boolean)."
+    )
+    actions = [
+        {"tool": "bridge_agg", "key": sol_sig, "protocol": "auto"},
+        {"tool": "auto_trace", "key": eth_attacker, "chain": "ethereum", "direction": "out", "max_hops": 2, "min_amount": 1},
+        {"tool": "multichain", "key": tx_to_dep, "chain": "ethereum"},
+        {"tool": "multichain", "key": tx_sweep, "chain": "ethereum"},
+        {"tool": "attribution", "key": binance_hot},
+        {"verify": {"kind": "balance_delta", "signature": tx_to_dep, "account": eth_deposit, "mint": usdc_eth, "value": amt_atomic}},
+        {"verify": {"kind": "balance_delta", "signature": tx_sweep, "account": binance_hot, "mint": usdc_eth, "value": amt_atomic}},
+        {"verify": {"kind": "signed_sum", "terms": [amt_atomic, -amt_atomic], "value": 0}},
+        {"answer": expected, "evidence": ["E1", "E2", "E3", "E4", "E5"]},
+    ]
+    return cid, question, {"signature": sol_sig}, expected, fixture, actions
+
+
+def _build_social_incident_intake_case(idx, rng):
+    """Start from a tweet URL without addresses: social_post -> protocol_discovery -> program -> history(around_utc)."""
+    cid = f"live-incident-intake-{idx + 1}"
+    proto_name = ("Lavarage", "VoltFi", "AegisPool", "DriftVault", "SolLendX", "HeliosPool")[idx % 6]
+    handle = f"@{proto_name.lower()}xyz"
+    tweet_url = f"https://x.com/{proto_name.lower()}xyz/status/{1990000000000000000 + idx}"
+    prog = sim_key(cid + ":prog")
+    vault = sim_key(cid + ":vault")
+    drain_sig = sim_key(cid + ":drain-sig", 64)
+    around_utc = "2026-12-14T21:12:00Z"
+    slot = rng.randrange(478_000_000, 485_000_000)
+    fixture = {
+        "social_posts": {tweet_url: {
+            "url": tweet_url, "author": proto_name, "handle": handle,
+            "text": f"At 21:12 UTC on Dec 14 our SOL lending vault was exploited. Paused while investigating.",
+            "leads": {"around_utc_guess": around_utc, "candidate_protocols": [proto_name], "handles": [handle]},
+            "caveat": "Off-chain social post lead; verify on-chain.",
+        }},
+        "protocol_discoveries": {proto_name: {
+            "query": proto_name,
+            "defillama_matches": [{"name": proto_name, "chains": ["Solana"]}],
+            "candidate_solana_addresses": [prog, vault],
+            "caveat": "Candidate addresses must be verified on-chain via program/account.",
+        }},
+        "programs": {prog: {
+            "program": prog, "source": f"https://explorer.solana.com/address/{prog}",
+            "context_slot": slot + 100, "revision": "observed",
+            "deployment": {"loader": UPGRADEABLE_LOADER, "state": "deployed", "slot": slot - 80000, "upgrade_authority": sim_key(cid + ":auth")},
+            "interface": {"kind": "anchor_idl", "status": "published", "definition": {"instructions": [{"name": "borrow"}, {"name": "withdraw"}]}},
+            "verified_source": {"status": "unverified"},
+        }},
+        "histories": {vault: {
+            "address": vault, "around_utc": around_utc, "window_minutes": 90,
+            "events": [{"signature": drain_sig, "slot": slot, "state": "finalized", "source": f"https://explorer.solana.com/tx/{drain_sig}"}],
+        }},
+    }
+    expected = {
+        "protocol": proto_name,
+        "around_utc": around_utc,
+        "verified_program": prog,
+        "incident_signature": drain_sig,
+        "offchain_post_proves_exploit_alone": False,
+    }
+    question = (
+        f"Investigate incident post {tweet_url} with no on-chain addresses provided: fetch the social post, discover "
+        f"candidate protocol addresses for {proto_name}, verify the program on-chain, scan the vault history around "
+        "the reported UTC timestamp, and confirm whether the tweet alone proves on-chain loss. Return protocol, "
+        "around_utc, verified_program, incident_signature, and offchain_post_proves_exploit_alone (boolean)."
+    )
+    actions = [
+        {"tool": "social_post", "key": tweet_url},
+        {"tool": "protocol_discovery", "key": proto_name},
+        {"tool": "program", "key": prog, "offset": 0},
+        {"tool": "history", "key": vault, "around_utc": around_utc, "window_minutes": 90},
+        {"answer": expected, "evidence": ["E1", "E2", "E3", "E4"]},
+    ]
+    return cid, question, {"social_url": tweet_url}, expected, fixture, actions
+
+
+def _build_conversational_beginner_trench_case(idx, rng):
+    """Plain-English conversational co-investigator response for beginners/degens checking a CA or rugger."""
+    cid = f"live-conversational-co-{idx + 1}"
+    mint = sim_key(cid + ":mint")
+    deployer = sim_key(cid + ":deployer")
+    buyer_a = sim_key(cid + ":buyer-a")
+    supply = 1_000_000_000 * 10**6
+    a_amt = rng.randrange(150, 320) * 10**12
+    d_amt = rng.randrange(60, 140) * 10**12
+    total_b = a_amt + d_amt
+    pct = round((total_b / supply) * 100.0, 2)
+    slot = rng.randrange(475_000_000, 485_000_000)
+    is_rug = idx % 2 == 0
+    fixture = {
+        "trench_scans": {mint: {
+            "mint": mint, "venue": "Pump.fun", "observed_slot": slot + 25, "bonding_curve": sim_key(cid + ":curve"),
+            "token_program": "Token-2022" if is_rug else "SPL Token",
+            "safety": {
+                "mint_authority": deployer if is_rug else None,
+                "freeze_authority": None,
+                "risky_token2022_extensions": ["permanentDelegate"] if is_rug else [],
+                "top10_non_curve_supply_pct": pct if is_rug else 14.2,
+            },
+            "launch": {"creation_slot": slot, "deployer": deployer, "jito_tipped_early_txs": 2 if is_rug else 0},
+            "bundling": {
+                "slot_0_buyer_count": 2 if is_rug else 1,
+                "bundled_wallet_count": 2 if is_rug else 0,
+                "bundled_tokens_atomic": str(total_b if is_rug else 0),
+                "bundled_supply_pct": pct if is_rug else 0.0,
+                "shared_funder_rings": [{"funder": sim_key(cid + ":ring"), "funded_wallets": [deployer, buyer_a], "count": 2}] if is_rug else [],
+                "deployer_funded_buyers": [buyer_a] if is_rug else [],
+                "bundled_wallets": (
+                    [
+                        {"wallet": deployer, "tokens_atomic": str(d_amt), "slot_offset": 0, "jito_tipped": True, "reasons": ["deployer_self_buy", "slot_0_bundle"]},
+                        {"wallet": buyer_a, "tokens_atomic": str(a_amt), "slot_offset": 0, "jito_tipped": True, "reasons": ["slot_0_bundle", "funded_by_deployer"]},
+                    ] if is_rug else []
+                ),
+                "lean_sum_proof": {"status": "verified", "checker": "Lean 4", "theorem": "Casebook.signedSumVerifiedIff"} if is_rug else None,
+            },
+            "cex_links": {"funding_sources": [], "deployer_cex_funding": [], "freeze_targets": []},
+            "verdict": {
+                "risk_level": "CRITICAL" if is_rug else "LOW_SIGNAL",
+                "risk_score": 92 if is_rug else 12,
+                "red_flags": ["Active mint authority", "Token-2022 permanentDelegate", "Slot-0 team bundle"] if is_rug else [],
+                "plain_summary": f"High rug risk ({pct}% slot-0 bundle + mint trap)." if is_rug else "No slot-0 team bundle or mint traps detected.",
+            },
+            "graph": {"nodes": [], "edges": [], "memos": []},
+        }},
+    }
+    if is_rug:
+        expected = (
+            f"Bottom line: avoid this token (`{mint}`) — it shows **CRITICAL rug & team-bundle signals (92/100)** [E1].\n"
+            f"- **How the launch worked**: Deployer `{deployer}` launched on Pump.fun at slot `{slot}` and bundled slot-0 buys with `{buyer_a}` using Jito tips, locking `{pct}%` of supply (`{total_b}` atomic units, verified in Lean 4 via `signedSumVerifiedIff`) [E1].\n"
+            f"- **Contract traps**: Mint authority is still active (`{deployer}`) and Token-2022 `permanentDelegate` is enabled — meaning the team can mint infinite supply or drain holders at any time [E1].\n"
+            "Want me to trace the deployer's prior launches or follow where their SOL came from (`auto_trace` / `attribution`)?"
+        )
+        actions = [
+            {"tool": "trench_scan", "key": mint},
+            {"verify": {"kind": "signed_sum", "terms": [d_amt, a_amt], "value": total_b}},
+            {"answer": expected, "evidence": ["E1"]},
+        ]
+    else:
+        expected = (
+            f"Bottom line: `{mint}` looks **clean on initial trench checks (LOW_SIGNAL · 12/100)** [E1].\n"
+            f"- **Contract safety**: Standard SPL Token, both mint and freeze authorities are revoked, and top-10 non-curve holders hold `14.2%` [E1].\n"
+            f"- **Launch behavior**: Launched on Pump.fun at slot `{slot}` by `{deployer}` with `0` detected slot-0 bundle rings or deployer-funded snipers [E1].\n"
+            "Note that clean launch checks never guarantee price safety — want me to inspect the deployer's past wallet history (`history`) or top holders next?"
+        )
+        actions = [
+            {"tool": "trench_scan", "key": mint},
+            {"answer": expected, "evidence": ["E1"]},
+        ]
+    question = f"yo check this solana CA {mint} before I ape — is the team bundling or is it a rug? explain simply"
+    return cid, question, {"mint": mint}, expected, fixture, actions
+
+
 BUILDERS = (
     _build_upgrade_case,
     _build_nested_cpi_case,
@@ -1342,6 +1718,11 @@ BUILDERS = (
     _build_lean_every_turn_evm_split_case,
     _build_lean_bridge_atomic_case,
     _build_epistemic_tool_discipline_case,
+    _build_trench_pumpfun_bundle_case,
+    _build_protocol_exploit_mechanics_case,
+    _build_cex_deposit_sweep_freeze_case,
+    _build_social_incident_intake_case,
+    _build_conversational_beginner_trench_case,
 )
 
 

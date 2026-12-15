@@ -170,13 +170,15 @@ def _normalize_report(report):
     if not isinstance(report, dict):
         return {}
     out = {}
-    for key in ("title", "thread_text", "social_thread_text", "markdown", "receipt_count", "proof_count", "post_count", "social_post_count"):
+    for key in ("title", "thread_text", "social_thread_text", "markdown", "law_enforcement_brief", "receipt_count", "proof_count", "post_count", "social_post_count"):
         if key in report and report[key] is not None:
             out[key] = report[key]
     if isinstance(report.get("posts"), list):
         out["posts"] = report["posts"]
     if isinstance(report.get("social_posts"), list):
         out["social_posts"] = report["social_posts"]
+    if isinstance(report.get("cex_freeze_targets"), list):
+        out["cex_freeze_targets"] = report["cex_freeze_targets"]
     if isinstance(report.get("metrics"), dict):
         out["metrics"] = report["metrics"]
     if isinstance(report.get("timeline"), list):

@@ -13,6 +13,7 @@ import argparse
 from collections import defaultdict
 from datetime import datetime, timezone
 import json
+import time
 
 from evidence import recent_funding, valid_key
 from graph_engine import BRIDGE_EXIT_PROGRAMS, JITO_TIP_ACCOUNTS
@@ -52,7 +53,7 @@ class _UnionFind:
             self.parent[rb] = ra
 
 
-def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8,
+def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8, time_budget_s=14.0,
                     history_fn=None, program_fn=None, funding_fn=None, trace_fn=None):
     """Cluster a seed Solana address or cohort of addresses with explicit proof vs lead tiers."""
     if isinstance(addresses, str):
@@ -96,7 +97,10 @@ def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8,
         for peer, _ in sorted(peer_counts.items(), key=lambda kv: -kv[1])[:min(max_peers, 6)]:
             subjects.append(peer)
 
-    # Fetch bounded history, funding, and program authority metadata for each subject
+    # Fetch bounded history, funding, and program authority metadata for each subject within time budget
+    deadline = time.monotonic() + max(2.0, float(time_budget_s or 14.0))
+    partial = False
+    scanned_subjects = 0
     funders_by_subject = {}
     fee_payers_by_subject = defaultdict(set)
     slots_by_subject = defaultdict(set)
@@ -105,7 +109,11 @@ def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8,
     authority_of = {}  # program -> upgrade_authority
     direct_edges = []
 
-    for addr in subjects:
+    for idx_s, addr in enumerate(subjects):
+        if idx_s > 0 and time.monotonic() >= deadline:
+            partial = True
+            break
+        scanned_subjects += 1
         # Check first if address is an executable program with an on-chain upgrade authority
         is_executable = False
         try:
@@ -126,21 +134,28 @@ def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8,
             continue
 
         if addr not in histories:
+            if time.monotonic() >= deadline:
+                partial = True
+                break
             try:
                 histories[addr] = (hist(addr) or {}).get("events") or []
             except Exception:
                 histories[addr] = []
 
         # Inbound SOL funders (1-hop, run for non-executable wallets)
-        try:
-            fres = fund_lookup(addr)
-            edges = fres.get("edges") or []
-            funders_by_subject[addr] = {
-                e["source"] for e in edges
-                if e.get("destination") == addr and e.get("source") and e["source"] not in PUBLIC_INFRASTRUCTURE
-            }
-        except Exception:
+        if time.monotonic() < deadline:
+            try:
+                fres = fund_lookup(addr)
+                edges = fres.get("edges") or []
+                funders_by_subject[addr] = {
+                    e["source"] for e in edges
+                    if e.get("destination") == addr and e.get("source") and e["source"] not in PUBLIC_INFRASTRUCTURE
+                }
+            except Exception:
+                funders_by_subject[addr] = set()
+        else:
             funders_by_subject[addr] = set()
+            partial = True
 
         # Scan loaded events for fee payers, slots, Jito tips, and counterparties
         for ev in histories[addr][:15]:
@@ -161,8 +176,8 @@ def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8,
                         funders_by_subject[addr].add(src)
             if ev.get("fee_payer") and ev["fee_payer"] != addr:
                 fee_payers_by_subject[addr].add(ev["fee_payer"])
-            elif sig and len(fee_payers_by_subject[addr]) < 2:
-                # Sample up to 1 receipt per subject to check independent fee payer if not already present
+            elif sig and len(fee_payers_by_subject[addr]) < 1 and time.monotonic() + 2.5 < deadline:
+                # Sample up to 1 receipt per subject to check independent fee payer if time permits
                 try:
                     tr_full = tracer(sig)
                     accts = tr_full.get("accounts") or []
@@ -296,6 +311,8 @@ def analyze_cluster(addresses, *, min_confidence=0.45, max_peers=8,
         "analyzed_at": datetime.now(timezone.utc).isoformat(),
         "seed_count": len(raw_list),
         "cohort_size": len(subjects),
+        "scanned_subjects": scanned_subjects,
+        "partial": partial,
         "expanded_from_single_seed": expanded_from_seed,
         "min_confidence": float(min_confidence),
         "clusters": clusters,

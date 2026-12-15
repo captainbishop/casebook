@@ -18,7 +18,7 @@ from anadu_chat import (
     investigate as anadu_investigate,
     warmup_remote_engine as anadu_warmup_remote,
 )
-from attribution import attribute_address
+from attribution import attribute_address, lookup_entity_fast
 from bridge_agg import aggregate_bridge
 from cases import (
     check_watchlist, claim_local_threads, claim_local_workspace, delete_case, delete_label, delete_thread, delete_watch,
@@ -32,7 +32,14 @@ from evidence import ROOT, recent_funding
 from exploit_scorecard import score_exploit
 from graph_engine import auto_trace, build_hylo_case, expand_node_graph, export_mermaid, export_obsidian_canvas
 from impersonator import inspect_view_as, simulate_solana_tx
-from incident_intake import discover_protocol, extract_image_leads, fetch_social_post
+from inscribe_agent import build_inscription_manifest
+from incident_intake import (
+    discover_protocol,
+    extract_document_leads,
+    extract_image_leads,
+    fetch_social_post,
+    warm_defillama_catalog_async,
+)
 from launch_cohorts import launch_cohorts
 from market import address_activity
 from monitor import DAEMON as MONITOR_DAEMON, delete_monitor, list_alerts, list_monitors, poll_monitors, upsert_monitor
@@ -51,6 +58,7 @@ from report_gen import build_investigation_report
 from solana_accounts import inspect_account
 from solana_trace import trace_transaction
 from sql_studio import list_presets as sql_presets, query_dune, run_local_sql
+from trench_scan import trench_scan_mint
 from verification import check_funding_timing, inspect_receipt
 from web_archive import archive_url
 from workflow import review
@@ -205,7 +213,33 @@ class Handler(SimpleHTTPRequestHandler):
                 data = wallet_archive(query.get("address", ""), pages=pages, receipts=receipts,
                                       offset=int(query.get("offset", "0")))
             elif path.path == "/api/attribution":
-                data = attribute_address(query.get("address", ""))
+                addr = (query.get("address") or "").strip()
+                if addr.startswith("0x") and len(addr) == 42:
+                    ent = lookup_entity_fast(addr)
+                    data = {
+                        "address": addr,
+                        "chain": "evm",
+                        "status": "matched" if ent else "unlabeled",
+                        "entity": ent,
+                    }
+                else:
+                    data = attribute_address(addr)
+            elif path.path == "/api/entity":
+                addr = (query.get("address") or "").strip()
+                if not addr:
+                    raise ValueError("Supply an address to inspect.")
+                ent = lookup_entity_fast(addr)
+                data = {"address": addr, "matched": bool(ent), "entity": ent}
+            elif path.path == "/api/trench-scan":
+                data = trench_scan_mint(
+                    query.get("mint", ""),
+                    time_budget_s=min(max(float(query.get("budget", "14") or "14"), 4.0), 22.0),
+                )
+            elif path.path == "/api/agent/inscription-manifest":
+                data = build_inscription_manifest(
+                    adapter_sha256=(query.get("adapter_sha256") or "").strip() or None,
+                    adapter_size_mb=float(query.get("adapter_mb", "180") or "180"),
+                )
             elif path.path == "/api/bridge":
                 blocks = None
                 if "first" in query or "last" in query:
@@ -358,23 +392,26 @@ class Handler(SimpleHTTPRequestHandler):
         ):
             return self.json_response({"error": "Rate limit reached for Anadu requests. Wait a minute and try again."}, 429)
         try:
-            if path.path == "/api/anadu-intake-image":
-                body_limit = 12 * 1024 * 1024
+            if path.path in ("/api/anadu-intake-image", "/api/anadu-intake-file"):
+                body_limit = 14 * 1024 * 1024
             elif path.path.startswith("/api/threads") or path.path.startswith("/api/bundles"):
                 body_limit = 2 * 1024 * 1024
             else:
                 body_limit = 512 * 1024
             body = self._read_json_body(limit=body_limit)
-            if path.path == "/api/anadu-intake-image":
+            if path.path in ("/api/anadu-intake-image", "/api/anadu-intake-file"):
                 import base64
-                raw_b64 = str(body.get("data_url") or body.get("image_base64") or "").strip()
+                raw_b64 = str(body.get("data_url") or body.get("file_base64") or body.get("image_base64") or "").strip()
                 if "," in raw_b64 and raw_b64.startswith("data:"):
                     raw_b64 = raw_b64.split(",", 1)[1]
                 try:
                     raw_bytes = base64.b64decode(raw_b64, validate=True)
                 except ValueError:
-                    return self.json_response({"error": "Invalid base64 image payload."}, 400)
-                data = extract_image_leads(raw_bytes, filename=str(body.get("filename") or ""))
+                    return self.json_response({"error": "Invalid base64 file payload."}, 400)
+                if path.path == "/api/anadu-intake-image":
+                    data = extract_image_leads(raw_bytes, filename=str(body.get("filename") or ""))
+                else:
+                    data = extract_document_leads(raw_bytes, filename=str(body.get("filename") or ""))
                 return self.json_response(data)
             if path.path == "/api/anadu-stream":
                 self.send_response(200)
@@ -586,6 +623,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8787))
     args = parser.parse_args()
     warm_network_pulse_async()
+    warm_defillama_catalog_async()
     with ThreadingHTTPServer((args.host, args.port), Handler) as server:
         print(f"Casebook listening on http://{args.host}:{server.server_port}", flush=True)
         server.serve_forever()
