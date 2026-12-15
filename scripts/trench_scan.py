@@ -15,6 +15,7 @@ import time
 from attribution import detect_cex_freeze_targets, lookup_entity_fast
 from evidence import recent_funding, rpc, valid_key
 from graph_engine import JITO_TIP_ACCOUNTS
+from portfolio import coingecko_token_intel
 from verification import check_claims
 
 try:
@@ -563,10 +564,23 @@ def trench_scan_mint(mint, *, rpc_fn=None, funding_fn=None, verify_lean=True,
 
     cex_targets = detect_cex_freeze_targets(early_edges)
 
+    # 8. Live CoinGecko Onchain market, FDV & DEX pool liquidity check (best-effort within budget)
+    cg_market = None
+    if rpc_fn is None and time.monotonic() < deadline - 1.0:
+        try:
+            cg_market = coingecko_token_intel(mint_str)
+            if cg_market.get("status") == "ok":
+                for mf in cg_market.get("market_risk_flags") or []:
+                    if mf not in red_flags:
+                        red_flags.append(mf)
+        except Exception:
+            cg_market = None
+
     return {
         "mint": mint_str,
         "venue": venue,
         "observed_slot": ctx_slot,
+        "coingecko_market": cg_market,
         "bonding_curve": bonding_curve if curve_exists else None,
         "token_program": "Token-2022" if owner_prog == TOKEN_2022_PROGRAM else "SPL Token",
         "decimals": decimals,

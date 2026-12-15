@@ -27,7 +27,7 @@ from multichain import inspect_multichain
 from native_osint import capture_local_snapshot, inspect_ip_or_domain, resolve_identity
 from osint_hub import query_osint
 from pnl_engine import compute_pnl
-from portfolio import portfolio
+from portfolio import coingecko_token_intel, portfolio
 from programs import inspect_program, read_build_registry, reject_nonfinite
 from solana_accounts import inspect_account
 from solana_trace import trace_transaction
@@ -55,7 +55,7 @@ Tools:
 {"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
 {"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
 {"tool":"multichain","key":"EVM/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
-{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"trench_scan","key":"Solana mint CA"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"launch","key":"mint","anchor":"sig","before":"cursor"} | {"tool":"trench_scan","key":"Solana mint CA"} | {"tool":"coingecko_token","key":"Solana mint CA"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
 {"tool":"auto_trace","key":"Solana/EVM addr","direction":"in|out|both","max_hops":2,"min_amount":1}
 {"tool":"cluster","key":"addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"sig1,sig2..."}
 {"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"addr"}
@@ -70,7 +70,7 @@ Rules: Use {"tool":"program","key":"...","instruction":"name"} directly instead 
 TOOL_FIELDS = {"program": {"instruction", "offset"}, "history": {"before", "around_utc", "window_minutes"},
                "trace": {"path", "offset"}, "source": {"path", "offset"},
                "account": set(), "archive": {"offset"}, "portfolio": {"offset"},
-               "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"}, "trench_scan": set(),
+               "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"}, "trench_scan": set(), "coingecko_token": set(),
                "bridge_agg": {"protocol", "destination"}, "multichain": {"chain"},
                "pnl": {"method"}, "auto_trace": {"direction", "max_hops", "min_amount", "chain"},
                "cluster": {"min_confidence"}, "scorecard": set(),
@@ -158,7 +158,7 @@ def read_tool(request, profiles, traces):
     elif tool in ("account", "history", "attribution"):
         if not (valid_key(key, 32) or _is_evm_addr(key)):
             raise ValueError("Use a Solana or 0x EVM address for account, history, or attribution reads.")
-    elif tool in ("program", "source", "archive", "portfolio", "launch", "trench_scan", "pnl"):
+    elif tool in ("program", "source", "archive", "portfolio", "launch", "trench_scan", "coingecko_token", "pnl"):
         if not valid_key(key, 32):
             raise ValueError("Use a signature for trace or bridge reads and an address for other reads.")
     elif not isinstance(key, str) or not key.strip():
@@ -311,12 +311,15 @@ def read_tool(request, profiles, traces):
                 "note": "Checked Casebook CEX/protocol/mixer entity registry, canonical EVM tokens, and local private labels.",
             }
         return attribute_address(clean_k)
+    if tool == "coingecko_token":
+        return coingecko_token_intel(key.strip())
     if tool == "trench_scan":
         res = trench_scan_mint(key.strip())
         return {
             "mint": res["mint"],
             "venue": res["venue"],
             "observed_slot": res["observed_slot"],
+            "coingecko_market": res.get("coingecko_market"),
             "bonding_curve": res["bonding_curve"],
             "token_program": res["token_program"],
             "safety": res["safety"],
@@ -636,6 +639,17 @@ def _summarize_observations_fallback(observations):
         elif tool == "attribution":
             ent = (res.get("entity") or {}).get("entity") or (res.get("known_label") or {}).get("entity")
             lines.append(f"Attribution check on {key[:14]}…: {ent or res.get('status', 'checked')} [{eid}].")
+        elif tool == "coingecko_token":
+            sym = res.get("symbol") or key[:10]
+            px = res.get("price_usd")
+            liq = res.get("total_reserve_usd")
+            fdv = res.get("fdv_usd")
+            px_s = f"${px:.6g}" if px is not None else "n/a"
+            liq_s = f"${liq:,.0f}" if liq is not None else "n/a"
+            fdv_s = f"${fdv:,.0f}" if fdv is not None else "n/a"
+            lines.append(
+                f"CoinGecko Onchain intel for {sym} ({key[:12]}…): price {px_s}, pool liquidity {liq_s}, FDV {fdv_s} [{eid}]."
+            )
         elif tool == "trench_scan":
             verdict = res.get("verdict") or {}
             bund = res.get("bundling") or {}
@@ -724,7 +738,7 @@ Solana-specific (base58 addresses, programs & signatures ONLY — do NOT pass 0x
 {"tool":"account","key":"Solana addr or mint"} | {"tool":"attribution","key":"Solana or 0x addr"}
 {"tool":"history","key":"Solana or 0x addr","before":"cursor"} | {"tool":"history","key":"Solana addr","around_utc":"YYYY-MM-DDTHH:MM:SSZ","window_minutes":90} | {"tool":"archive","key":"Solana addr","offset":0} | {"tool":"portfolio","key":"Solana addr","offset":0}
 {"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
-{"tool":"launch","key":"Solana mint","anchor":"sig","before":"cursor"} | {"tool":"trench_scan","key":"Solana mint CA"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
+{"tool":"launch","key":"Solana mint","anchor":"sig","before":"cursor"} | {"tool":"trench_scan","key":"Solana mint CA"} | {"tool":"coingecko_token","key":"Solana mint CA"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
 {"tool":"cluster","key":"Solana addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"Solana sig1,sig2..."}
 {"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"Solana addr"}
 Lean 4 verification after reading receipts (exact integer atomic units only; never pass floats):

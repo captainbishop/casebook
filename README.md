@@ -4,13 +4,13 @@
 
 <p align="center">
   <a href="https://casebook.up.railway.app"><img src="https://img.shields.io/badge/Live%20App-Casebook-246047?style=flat-square" alt="Casebook live preview"></a>
-  <a href="#why-solana"><img src="https://img.shields.io/badge/Solana-Mainnet-593d8c?style=flat-square&amp;logo=solana" alt="Solana Mainnet"></a>
+  <a href="#how-solana-is-used"><img src="https://img.shields.io/badge/Solana-Mainnet-593d8c?style=flat-square&amp;logo=solana" alt="Solana Mainnet"></a>
   <a href="#anadu-and-verified-forensics"><img src="https://img.shields.io/badge/Anadu-Qwen4--35B--A3B%20LoRA-394149?style=flat-square" alt="Anadu fine-tuned Qwen4-35B-A3B LoRA"></a>
   <a href="#formal-math-checks-in-lean-4"><img src="https://img.shields.io/badge/Proofs-Lean%204.36.0-246047?style=flat-square" alt="Lean 4.36.0 formal proofs"></a>
   <a href="#what-you-can-do-today"><img src="https://img.shields.io/badge/Multi--chain-SOL%20%2B%20EVM%20%2B%20BTC%20%2B%20Tron-394149?style=flat-square" alt="Multi-chain Solana, EVM, Bitcoin, and Tron"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Bridges-CCTP%20%2B%20Relay%20%2B%20Mayan%20%2B%20deBridge%20%2B%20Socket-394149?style=flat-square" alt="Five bridge protocols"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Pricing-CoinGecko%20%2B%20GeckoTerminal-246047?style=flat-square" alt="CoinGecko and GeckoTerminal pricing"></a>
-  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-113%20passing-246047?style=flat-square" alt="113 passing tests"></a>
+  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-114%20passing-246047?style=flat-square" alt="114 passing tests"></a>
 </p>
 
 <p align="center">
@@ -20,8 +20,8 @@
   <a href="#on-chain-agent-and-lean-4-kernel-inscription">Inscription</a> ·
   <a href="#what-you-can-do-today">Capabilities</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#why-solana">Why Solana</a> ·
-  <a href="#what-each-integration-does">Integrations</a> ·
+  <a href="#how-coingecko-api-is-used">CoinGecko API</a> ·
+  <a href="#how-solana-is-used">How Solana is used</a> ·
   <a href="#run-locally">Local setup</a> ·
   <a href="#test-and-verify">Testing</a> ·
   <a href="#scope-and-limits">Scope</a>
@@ -31,7 +31,7 @@
 
 Solana sees relentless daily volume across token launches, DEXs, and DeFi protocols, yet the ecosystem has almost no dedicated onchain investigators. High-profile independent sleuths in crypto have openly declined to take on Solana cases, leaving traders in the trenches and smaller protocol teams with nowhere to turn when a wallet gets drained, a launch is bundled by insiders, or a pool is exploited.
 
-Casebook exists to put forensic capability into every trader's hands. Its autonomous agent, **Anadu**, pairs a fine-tuned Qwen4-35B-A3B model with 28 live read-only tools across Solana CPI trees, Trench team-bundle & rug scans, EVM token drains, five cross-chain bridges, multi-hop flow graphs, clustering, cost-basis PnL, local SQL, incident intake, and off-chain identity checks. You do not need to decode Anchor discriminators by hand or spot spoofed ERC-20 poisoning contracts yourself to follow stolen funds or check a wallet before trading.
+Casebook exists to put forensic capability into every trader's hands. Its autonomous agent, **Anadu**, pairs a fine-tuned Qwen4-35B-A3B model with 29 live read-only tools across Solana CPI trees, Trench team-bundle & rug scans, CoinGecko Onchain liquidity/FDV intelligence, EVM token drains, five cross-chain bridges, multi-hop flow graphs, clustering, cost-basis PnL, local SQL, incident intake, and off-chain identity checks. You do not need to decode Anchor discriminators by hand or spot spoofed ERC-20 poisoning contracts yourself to follow stolen funds or check a wallet before trading.
 
 Every calculation and timeline check runs through **Lean 4** (`proofs/Casebook.lean`), verifying native lamport conservation, multi-transaction exploit sums, cost-basis totals, and funding slot order directly against finalized receipts. Every run builds a SHA-256 evidence locker, a navigable flow graph, and a numbered report structured for protocol war rooms and white-hat recovery claims. [Formal math checks in Lean 4](#formal-math-checks-in-lean-4)
 
@@ -130,11 +130,27 @@ Anadu uses a rank-16 LoRA adapter (`14,254,080` trainable parameters, verified R
 
 `scripts/serve.py` runs locally on `127.0.0.1` with a strict `Host` header check, auto-loads `.env`, pre-warms live Solana and Ethereum blocks at boot, and coordinates both the Anadu SSE stream and 45+ read-only forensic endpoints. Numerical and slot-order claims route to `proofs/Casebook.lean`, while cases, published proof bundles, wallet archives, program upgrade snapshots, and monitor alerts persist locally under `~/.casebook/`. [Server routes](scripts/serve.py) · [Graph engine](scripts/graph_engine.py) · [SQL studio](scripts/sql_studio.py)
 
-## Why Solana
+## How CoinGecko API is used
+
+CoinGecko API data is a core pillar of Casebook's live market telemetry, token due diligence, portfolio valuation, and autonomous agent reasoning — attributed to [CoinGecko API](https://www.coingecko.com/en/api) everywhere it appears:
+
+- **Anadu Autonomous Agent (`coingecko_token` tool & `/api/coingecko/token`):** Queries CoinGecko Pro Onchain API (`/onchain/networks/solana/tokens/{mint}?include=top_pools`, cascading cleanly to CoinGecko's public Onchain API) to pull live Solana token USD price, FDV, market cap, 24h volume, total DEX pool reserve liquidity, top Raydium/PumpSwap/Orca/Meteora pools, and automated thin-liquidity / liquidity-to-FDV rug-risk flags. [portfolio.py](scripts/portfolio.py) · [anadu_study.py](scripts/anadu_study.py)
+- **Solana Trench & Rugger Scanner (`trench_scan.py`):** Enriches every Pump.fun / PumpSwap / SPL launch scan with live CoinGecko Onchain price, pool liquidity, FDV, and 24h DEX volume alongside slot-0 team-bundle detection and Lean 4 bundle sum verification. [trench_scan.py](scripts/trench_scan.py)
+- **Live Network Pulse (`network_pulse.py`):** Powers real-time SOL, ETH, and BTC USD prices and 24h changes in the Explorer terminal via CoinGecko `/simple/price` with stale-while-revalidate caching. [network_pulse.py](scripts/network_pulse.py)
+- **Solana Portfolio & Cost-Basis Valuation (`portfolio.py`, `pnl_engine.py`):** Values observed native SOL, SPL, and Token-2022 balances across `/simple/price` and `/onchain/simple/networks/solana/token_price/{mints}` (cascading `COINGECKO_PRO_API_KEY` → `COINGECKO_DEMO_API_KEY` → public CoinGecko Onchain) for exact USD drain sizing and Lean 4 cent-reconciled PnL. [portfolio.py](scripts/portfolio.py) · [pnl_engine.py](scripts/pnl_engine.py)
+- **Historical Spot Replay Benchmarks (`collect.py`):** Uses CoinGecko historical market charts to benchmark token-versus-SOL performance across captured Spot market replays. [collect.py](scripts/collect.py)
+
+## How Solana is used
 
 Solana investigations break on tools built for simple account-to-account transfers. A single Solana exploit transaction routinely packs dozens of nested CPI calls across multiple programs, address lookup tables, temporary token accounts, Token-2022 extensions, and upgradeable BPF loaders whose published Anchor IDL may have changed after the incident slot.
 
-Casebook reads finalized Solana receipts directly from RPC, binds Anchor IDLs to observed deployment slots in `~/.casebook/programs.sqlite3` so pre-upgrade receipts are flagged instead of misdecoded, resolves `.sol` SNS owners directly from on-chain PDAs, indexes closed and active token accounts in `~/.casebook/wallets.sqlite3`, and checks native lamport conservation and multi-tx exploit sums in Lean 4. When funds exit Solana through CCTP V2, Relay, Mayan, deBridge, or Socket, Casebook carries the exact same flow graph directly onto Ethereum, Arbitrum, and Base. [CPI tracer](scripts/solana_trace.py) · [Program tracker](scripts/programs.py) · [Exploit scorecard](scripts/exploit_scorecard.py)
+Casebook integrates deeply with Solana mainnet across both read and verifiable on-chain write workflows:
+
+- **Finalized Solana RPC Forensics & Anchor IDL Binding:** Decodes outer and nested CPI execution trees, resolves Address Lookup Tables, binds Anchor IDLs to historical deployment slots in `~/.casebook/programs.sqlite3`, resolves `.sol` SNS owners directly from on-chain PDAs, indexes closed/active token accounts in `~/.casebook/wallets.sqlite3`, and proves lamport conservation and multi-tx exploit sums in Lean 4 (`proofs/Casebook.lean`). [solana_trace.py](scripts/solana_trace.py) · [programs.py](scripts/programs.py) · [exploit_scorecard.py](scripts/exploit_scorecard.py)
+- **Solana Trench & Launch Bundling Scanner:** Derives Pump.fun bonding-curve PDAs, decodes slot-0 launch buyers, flags Jito tips, shared SOL funders, and Token-2022 traps, and proves bundled supply sums in Lean 4. [trench_scan.py](scripts/trench_scan.py)
+- **Non-Custodial Solana Wallet Auth & Analyst Profile (`#profile`):** Connects Phantom, Solflare, Jupiter, Backpack, OKX, or any Wallet Standard provider via off-chain Ed25519 challenge-response (`wallet_auth.py`) to persist wallet-scoped threads, flow canvases, watchlists, and Ed25519-signed `#case/<id>` proof bundles. [wallet_auth.py](scripts/wallet_auth.py)
+- **Tamper-Proof On-Chain Inscription (SPL Memo v2):** Builds non-custodial unsigned Solana transactions targeting Solana Labs' official SPL Memo v2 program (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) so investigators can permanently inscribe Anadu's SHA-256 fingerprint (`~0.000005 SOL`) and raw compressed `proofs/Casebook.lean` chunks directly onto Solana mainnet — and verify finalized inscription signatures live over Solana RPC (`GET /api/agent/inscription-verify`). [inscribe_agent.py](scripts/inscribe_agent.py)
+- **Cross-Chain Solana Bridge Exit Tracking:** Follows proceeds leaving Solana via Circle CCTP V2, Relay Depository (`deposit_native` IDL), Mayan Swift, deBridge DLN, and Socket V3 directly onto Ethereum, Arbitrum, and Base. [bridge_agg.py](scripts/bridge_agg.py)
 
 ## Technology stack
 
@@ -186,7 +202,7 @@ Run the automated test suite from the repository root (works without deployment 
 .\.venv\Scripts\python.exe -m unittest discover -s test
 ```
 
-All 113 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
+All 114 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/train_qwen4.py verify-data
@@ -208,7 +224,7 @@ All 113 unit tests pass with Lean 4 enabled. You can also verify the pinned trai
 | [scripts/](scripts/) | Local API server, Anadu agent, forensic engines, training and benchmark CLI |
 | [proofs/](proofs/) | Pinned Lean 4.36.0 toolchain and formal verification theorems (`Casebook.lean`) |
 | [model/](model/) | Frozen market replay fills, protocol benchmarks, case artifacts, and Qwen4 training records |
-| [test/](test/) | 113 unit and Lean 4 integration tests covering every engine |
+| [test/](test/) | 114 unit and Lean 4 integration tests covering every engine |
 | [docs/](docs/) | Banner, architecture diagrams, live UI captures, architecture spec, and product design |
 
 ## License

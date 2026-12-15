@@ -179,6 +179,48 @@ class SolanaInscriptionTests(unittest.TestCase):
                 tampered, expected_sha256=manifest["artifacts"]["lean_kernel"]["sha256"]
             )
 
+    def test_coingecko_token_intel_and_risk_flags(self):
+        import portfolio
+
+        mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+
+        def fake_market(url, headers=None):
+            self.assertIn(mint, url)
+            return {
+                "data": {
+                    "attributes": {
+                        "name": "Bonk",
+                        "symbol": "BONK",
+                        "price_usd": "0.0000185",
+                        "fdv_usd": "1850000000",
+                        "market_cap_usd": "1400000000",
+                        "total_reserve_in_usd": "12000",
+                        "volume_usd": {"h24": "95000000"},
+                        "coingecko_coin_id": "bonk",
+                    }
+                },
+                "included": [
+                    {
+                        "type": "pool",
+                        "attributes": {
+                            "name": "BONK / SOL",
+                            "address": "pool1",
+                            "reserve_in_usd": "12000",
+                            "volume_usd": {"h24": "50000000"},
+                            "price_change_percentage": {"h24": "-3.2"},
+                        },
+                        "relationships": {"dex": {"data": {"id": "raydium"}}},
+                    }
+                ],
+            }
+
+        res = portfolio.coingecko_token_intel(mint, market_fn=fake_market)
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["symbol"], "BONK")
+        self.assertEqual(res["attribution"]["provider"], "CoinGecko API")
+        self.assertEqual(len(res["top_pools"]), 1)
+        self.assertGreaterEqual(len(res["market_risk_flags"]), 1)
+
     def test_build_unsigned_and_validate_broadcast_memo_tx(self):
         import base64
         from solders.hash import Hash

@@ -48,7 +48,7 @@ from native_osint import capture_local_snapshot, inspect_ip_or_domain, list_loca
 from network_pulse import get_network_pulse, warm_network_pulse_async
 from osint_hub import list_osint_records, provider_catalog, query_osint, save_osint_record
 from pnl_engine import compute_pnl, export_pnl_csv
-from portfolio import portfolio
+from portfolio import coingecko_token_intel, portfolio
 from programs import inspect_program, read_build_registry
 from proof_bundle import (
     delete_published_bundle, get_published_bundle, list_published_bundles,
@@ -230,6 +230,8 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("Supply an address to inspect.")
                 ent = lookup_entity_fast(addr)
                 data = {"address": addr, "matched": bool(ent), "entity": ent}
+            elif path.path == "/api/coingecko/token":
+                data = coingecko_token_intel(query.get("mint", ""))
             elif path.path == "/api/trench-scan":
                 data = trench_scan_mint(
                     query.get("mint", ""),

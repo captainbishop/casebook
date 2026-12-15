@@ -253,6 +253,117 @@ def portfolio(address, *, quote_limit=60, analytics=False, positions=True, read=
     return report
 
 
+def _to_float(val):
+    try:
+        f = float(val)
+        return f if f == f and abs(f) < 1e18 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def coingecko_token_intel(mint, *, market_fn=None):
+    """Fetch live Solana onchain market, FDV, 24h volume & DEX pool liquidity from CoinGecko Onchain API."""
+    mint_str = str(mint or "").strip()
+    if not valid_key(mint_str, 32):
+        raise ValueError("Provide a valid Base58 Solana token mint address.")
+
+    tier, _, headers = _coingecko_auth()
+    call_market = market_fn or fetch
+    attempts = []
+    if tier == "pro" and headers:
+        attempts.append((
+            "coingecko_pro_onchain",
+            f"{GECKO_PRO}/networks/solana/tokens/{mint_str}?include=top_pools",
+            headers,
+        ))
+    attempts.append((
+        "coingecko_onchain",
+        f"{GECKO}/networks/solana/tokens/{mint_str}?include=top_pools",
+        None,
+    ))
+
+    payload = None
+    source_used = None
+    last_err = None
+    for src_name, url, hdrs in attempts:
+        try:
+            resp = call_market(url, headers=hdrs) if hdrs else call_market(url)
+            if isinstance(resp, dict) and isinstance(resp.get("data"), dict):
+                payload = resp
+                source_used = src_name
+                break
+        except READ_ERRORS as err:
+            last_err = str(err)
+
+    if not payload:
+        return {
+            "status": "unavailable",
+            "mint": mint_str,
+            "error": last_err or "CoinGecko onchain token lookup returned no data.",
+            "attribution": {"provider": "CoinGecko API", "url": "https://www.coingecko.com/en/api"},
+        }
+
+    attrs = (payload.get("data") or {}).get("attributes") or {}
+    price_usd = _to_float(attrs.get("price_usd"))
+    fdv_usd = _to_float(attrs.get("fdv_usd"))
+    mcap_usd = _to_float(attrs.get("market_cap_usd"))
+    reserve_usd = _to_float(attrs.get("total_reserve_in_usd"))
+    vol_raw = attrs.get("volume_usd")
+    vol_24h = _to_float(vol_raw.get("h24") if isinstance(vol_raw, dict) else vol_raw)
+
+    pools = []
+    for inc in payload.get("included") or []:
+        if not isinstance(inc, dict) or inc.get("type") != "pool":
+            continue
+        pa = inc.get("attributes") or {}
+        rel_dex = ((inc.get("relationships") or {}).get("dex") or {}).get("data") or {}
+        p_vol = pa.get("volume_usd")
+        p_chg = pa.get("price_change_percentage")
+        pools.append({
+            "name": pa.get("name") or "",
+            "dex": rel_dex.get("id") or "",
+            "pool_address": pa.get("address") or "",
+            "reserve_usd": _to_float(pa.get("reserve_in_usd")),
+            "volume_24h_usd": _to_float(p_vol.get("h24") if isinstance(p_vol, dict) else p_vol),
+            "price_change_24h_pct": _to_float(p_chg.get("h24") if isinstance(p_chg, dict) else None),
+        })
+    pools.sort(key=lambda p: p.get("reserve_usd") or 0.0, reverse=True)
+    if (reserve_usd is None or reserve_usd <= 0) and pools:
+        reserve_usd = sum(p["reserve_usd"] for p in pools if p.get("reserve_usd"))
+
+    liq_to_fdv_pct = None
+    if reserve_usd is not None and fdv_usd and fdv_usd > 0:
+        liq_to_fdv_pct = round((reserve_usd / fdv_usd) * 100.0, 2)
+
+    risk_flags = []
+    if reserve_usd is not None and reserve_usd < 25_000:
+        risk_flags.append(f"Thin DEX liquidity via CoinGecko: ${reserve_usd:,.0f} total pool reserve (< $25K).")
+    if liq_to_fdv_pct is not None and liq_to_fdv_pct < 1.0 and (fdv_usd or 0) > 100_000:
+        risk_flags.append(f"Low liquidity-to-FDV ratio ({liq_to_fdv_pct}%): high slippage / exit-liquidity risk.")
+
+    return {
+        "status": "ok",
+        "mint": mint_str,
+        "name": attrs.get("name") or "",
+        "symbol": attrs.get("symbol") or "",
+        "coingecko_coin_id": attrs.get("coingecko_coin_id"),
+        "price_usd": price_usd,
+        "fdv_usd": fdv_usd,
+        "market_cap_usd": mcap_usd,
+        "total_reserve_usd": reserve_usd,
+        "volume_24h_usd": vol_24h,
+        "liquidity_to_fdv_pct": liq_to_fdv_pct,
+        "top_pools": pools[:5],
+        "market_risk_flags": risk_flags,
+        "source": source_used,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "attribution": {
+            "provider": "CoinGecko API",
+            "url": "https://www.coingecko.com/en/api",
+        },
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("address")

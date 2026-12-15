@@ -1306,6 +1306,35 @@
       );
       out.append(kpis);
 
+      const cg = data.coingecko_market;
+      if (cg && cg.status === "ok") {
+        const fmtUsd = n => {
+          if (n == null || !Number.isFinite(Number(n))) return "—";
+          const v = Number(n);
+          if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+          if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+          if (v >= 1e3) return `$${(v / 1e3).toFixed(1)}K`;
+          if (v >= 1) return `$${v.toFixed(2)}`;
+          return `$${v.toPrecision(4)}`;
+        };
+        const cgHead = element("div", undefined, "head-actions");
+        cgHead.style.justifyContent = "space-between";
+        cgHead.style.marginTop = "10px";
+        cgHead.append(
+          element("h4", `CoinGecko Onchain Market · ${cg.symbol || cg.name || short(clean)}`, "small-heading"),
+          sourceLink("https://www.coingecko.com/en/api", "Powered by CoinGecko API ↗"),
+        );
+        const cgGrid = element("div", undefined, "kpi-strip");
+        const topPool = (cg.top_pools || [])[0];
+        cgGrid.append(
+          metricCard("Price (USD)", fmtUsd(cg.price_usd), cg.symbol || "Solana SPL"),
+          metricCard("DEX Pool Liquidity", fmtUsd(cg.total_reserve_usd), cg.liquidity_to_fdv_pct != null ? `${cg.liquidity_to_fdv_pct}% of FDV` : "CoinGecko Onchain"),
+          metricCard("FDV / Market Cap", fmtUsd(cg.fdv_usd || cg.market_cap_usd), topPool?.dex ? `Top DEX: ${topPool.dex}` : "Live valuation"),
+          metricCard("24h DEX Volume", fmtUsd(cg.volume_24h_usd), topPool?.price_change_24h_pct != null ? `24h: ${topPool.price_change_24h_pct >= 0 ? "+" : ""}${topPool.price_change_24h_pct.toFixed(1)}%` : "Onchain pools"),
+        );
+        out.append(cgHead, cgGrid);
+      }
+
       const safetyGrid = element("div", undefined, "intel-kv-grid");
       safetyGrid.append(
         kvCard("Mint Authority", s.mint_authority ? short(s.mint_authority) + " (ACTIVE)" : "Revoked"),
