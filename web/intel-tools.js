@@ -1082,6 +1082,167 @@
     } catch (err) { showStatus("#monitors-status", err.message); }
   });
 
+  /* ========================================================================
+     8. STANDALONE ANALYST PANELS: TX SIMULATOR, PROTOCOL DISCOVERY, SOCIAL POST INTAKE
+     ======================================================================== */
+  function kvCard(label, value) {
+    const box = element("div", undefined, "kpi-card");
+    box.append(element("span", label, "kpi-label"), element("strong", value == null || value === "" ? "—" : String(value), "mono small wrap"));
+    return box;
+  }
+
+  function rawDetails(data) {
+    const d = element("details");
+    d.append(element("summary", "Raw JSON", "small muted"), element("pre", JSON.stringify(data, null, 2), "code-block"));
+    return d;
+  }
+
+  function addressChip(addr, chain) {
+    const b = element("button", short(addr), "chip mono");
+    b.type = "button";
+    b.title = addr;
+    b.addEventListener("click", () => {
+      if (chain === "evm") window.Casebook.openMultichain(addr, "ethereum");
+      else window.Casebook.smartInspect(addr);
+    });
+    return b;
+  }
+
+  el("simulate-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (!localServer) { showStatus("#simulate-status", "Start scripts/serve.py locally."); return; }
+    const out = el("simulate-result");
+    out.hidden = true;
+    const tx = String(new FormData(ev.currentTarget).get("tx_base64") || "").trim();
+    showStatus("#simulate-status", "Simulating against Solana mainnet (no broadcast)…");
+    try {
+      const resp = await fetch("/api/simulate", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ tx_base64: tx }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Simulation failed.");
+      out.replaceChildren();
+      const grid = element("div", undefined, "intel-kv-grid");
+      grid.append(
+        kvCard("Result", data.success ? "Success" : "Error"),
+        kvCard("Slot", data.slot != null ? integer.format(data.slot) : "—"),
+        kvCard("Compute Units", data.units_consumed != null ? integer.format(data.units_consumed) : "—"),
+      );
+      out.append(badge(data.success ? "Simulation succeeded" : "Simulation returned an error", data.success ? "ok" : "bad"), grid);
+      if (data.err) out.append(element("pre", JSON.stringify(data.err, null, 2), "code-block"));
+      if (data.logs?.length) out.append(element("div", "Program logs", "small-heading"), element("pre", data.logs.join("\n"), "code-block"));
+      out.hidden = false;
+      showStatus("#simulate-status", "");
+    } catch (err) { showStatus("#simulate-status", err.message); }
+  });
+
+  el("protocol-disc-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (!localServer) { showStatus("#protocol-disc-status", "Start scripts/serve.py locally."); return; }
+    const q = String(new FormData(ev.currentTarget).get("query") || "").trim();
+    if (!q) return;
+    const out = el("protocol-disc-result");
+    out.hidden = true;
+    showStatus("#protocol-disc-status", `Searching DefiLlama and GitHub for ${q}…`);
+    try {
+      const data = await query("/api/incident/protocol", { query: q });
+      out.replaceChildren();
+      const matches = data.matches || [];
+      if (!matches.length && !(data.github_repos || []).length) {
+        out.append(element("p", `No protocol matches for "${q}".`, "desk-note"));
+      }
+      for (const m of matches.slice(0, 3)) {
+        const head = element("div", undefined, "panel-head");
+        head.style.padding = "8px 0";
+        head.style.background = "transparent";
+        head.append(element("strong", m.name || m.slug || "Protocol", "small"), m.url ? sourceLink(m.url, "Site ↗") : element("span"));
+        const tvl7 = (m.recent_tvl_7d || []).map(p => (p && typeof p === "object") ? p.totalLiquidityUSD : p).filter(v => typeof v === "number");
+        const first = tvl7[0], last = tvl7[tvl7.length - 1];
+        const delta = first && last ? (((last - first) / first) * 100).toFixed(1) + "%" : "—";
+        const grid = element("div", undefined, "intel-kv-grid");
+        grid.append(
+          kvCard("Latest TVL", typeof m.latest_tvl_usd === "number" ? fmtUsd(m.latest_tvl_usd) : "—"),
+          kvCard("7d TVL change", delta),
+          kvCard("Chains", (m.chains || []).join(", ")),
+          kvCard("X handle", m.twitter ? "@" + m.twitter : "—"),
+        );
+        out.append(head, grid);
+      }
+      const sol = data.candidate_solana_addresses || [];
+      const evm = data.candidate_evm_addresses || [];
+      if (sol.length || evm.length) {
+        out.append(element("div", "Candidate addresses (verify on-chain before relying on them)", "small-heading"));
+        const row = element("div", undefined, "intel-chip-row");
+        for (const c of sol) row.append(addressChip(c.address, "solana"));
+        for (const c of evm) row.append(addressChip(c.address, "evm"));
+        out.append(row);
+      }
+      if ((data.github_repos || []).length) {
+        out.append(element("div", "GitHub repositories", "small-heading"));
+        const row = element("div", undefined, "intel-chip-row");
+        for (const r of data.github_repos) row.append(sourceLink(r.html_url, `${r.full_name}${r.stars != null ? " ★" + r.stars : ""} ↗`));
+        out.append(row);
+      }
+      const ask = element("button", "Ask Anadu to investigate", "btn secondary xs");
+      ask.type = "button";
+      ask.addEventListener("click", () => window.Casebook.askAnadu(`Investigate the protocol ${q}: verify its programs and vaults on-chain and check for recent abnormal outflows.`));
+      out.append(element("p", data.caveat || "", "muted xs"), ask, rawDetails(data));
+      out.hidden = false;
+      showStatus("#protocol-disc-status", data.errors?.length ? `Partial coverage: ${data.errors.join("; ")}` : "");
+    } catch (err) { showStatus("#protocol-disc-status", err.message); }
+  });
+
+  el("social-post-form")?.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (!localServer) { showStatus("#social-post-status", "Start scripts/serve.py locally."); return; }
+    const url = String(new FormData(ev.currentTarget).get("url") || "").trim();
+    if (!url) return;
+    const out = el("social-post-result");
+    out.hidden = true;
+    showStatus("#social-post-status", "Fetching public post…");
+    try {
+      const data = await query("/api/incident/social", { url });
+      const leads = data.leads || {};
+      out.replaceChildren();
+      const grid = element("div", undefined, "intel-kv-grid");
+      grid.append(
+        kvCard("Author", `${data.author || ""} ${data.handle || ""}`.trim()),
+        kvCard("Posted", data.created_at || "—"),
+        kvCard("Incident time (UTC)", leads.around_utc_guess || "—"),
+        kvCard("Record SHA-256", (data.record_sha256 || "").slice(0, 16) + "…"),
+      );
+      out.append(grid, element("p", data.text || "", "intel-post-text"));
+      const addrs = [...(leads.solana_addresses || []), ...(leads.solana_signatures || []), ...(leads.evm_addresses || []), ...(leads.evm_txs || [])];
+      if (addrs.length) {
+        out.append(element("div", "Addresses and transactions in the post", "small-heading"));
+        const row = element("div", undefined, "intel-chip-row");
+        for (const a of addrs) row.append(addressChip(a, a.startsWith("0x") ? "evm" : "solana"));
+        out.append(row);
+      }
+      if ((leads.handles || []).length || (leads.candidate_protocols || []).length) {
+        const row = element("div", undefined, "intel-chip-row");
+        for (const h of leads.handles || []) row.append(badge(h, "neutral"));
+        for (const p of leads.candidate_protocols || []) {
+          const b = element("button", `Discover ${p}`, "chip");
+          b.type = "button";
+          b.addEventListener("click", () => {
+            const f = el("protocol-disc-form");
+            if (f) { f.elements.query.value = p; f.requestSubmit(); }
+          });
+          row.append(b);
+        }
+        out.append(row);
+      }
+      const ask = element("button", "Open in Anadu", "btn secondary xs");
+      ask.type = "button";
+      ask.addEventListener("click", () => window.Casebook.askAnadu(`Investigate this incident post: ${url}`));
+      out.append(element("p", data.caveat || "", "muted xs"), ask, rawDetails(data));
+      out.hidden = false;
+      showStatus("#social-post-status", "");
+    } catch (err) { showStatus("#social-post-status", err.message); }
+  });
+
   window.CasebookIntel = {
     runMultichain,
     runBridgeAgg,

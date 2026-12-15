@@ -630,7 +630,169 @@
   const chatHistory = [];
   let activeThreadId = null;
   let savedThreads = [];
+  let savedCasesCache = [];
+  let attachedCaseFile = null;
+  let attachedImageLead = null;
   const DRAFT_KEY_PREFIX = "casebook-anadu-active-thread-v1:";
+  const VISITED_KEY = "casebook-visited-v1";
+
+  const TOOL_META = {
+    trace: { label: "Solana CPI", tone: "cyan", icon: "layers" },
+    program: { label: "Program IDL", tone: "violet", icon: "cpu" },
+    source: { label: "Verified Source", tone: "violet", icon: "code" },
+    account: { label: "Anchor PDA", tone: "violet", icon: "box" },
+    history: { label: "Wallet History", tone: "cyan", icon: "clock" },
+    archive: { label: "Token Archive", tone: "cyan", icon: "archive" },
+    portfolio: { label: "Portfolio", tone: "emerald", icon: "wallet" },
+    attribution: { label: "Attribution", tone: "amber", icon: "tag" },
+    bridge: { label: "CCTP Bridge", tone: "amber", icon: "bridge" },
+    bridge_agg: { label: "5-Bridge Agg", tone: "amber", icon: "bridge" },
+    launch: { label: "Launch Cohort", tone: "rose", icon: "rocket" },
+    multichain: { label: "Multi-Chain", tone: "cyan", icon: "globe" },
+    pnl: { label: "Cost-Basis PnL", tone: "emerald", icon: "chart" },
+    auto_trace: { label: "Auto-Trace BFS", tone: "cyan", icon: "git" },
+    graph: { label: "Flow Graph", tone: "cyan", icon: "git" },
+    cluster: { label: "Clustering", tone: "violet", icon: "cluster" },
+    scorecard: { label: "Scorecard", tone: "rose", icon: "shield" },
+    feed: { label: "Wallet Feed", tone: "cyan", icon: "pulse" },
+    impersonator: { label: "Spoof & Delegate", tone: "rose", icon: "alert" },
+    web_archive: { label: "Wayback CDX", tone: "amber", icon: "globe" },
+    web_snapshot: { label: "Web Snapshot", tone: "amber", icon: "globe" },
+    social_post: { label: "Social Post", tone: "cyan", icon: "pulse" },
+    protocol_discovery: { label: "Protocol Lookup", tone: "violet", icon: "radar" },
+    net_intel: { label: "RDAP / ASN", tone: "amber", icon: "radar" },
+    identity: { label: "SNS / ENS ID", tone: "emerald", icon: "user" },
+    sql: { label: "SQL Studio", tone: "violet", icon: "db" },
+    osint: { label: "OSINT Hub", tone: "amber", icon: "radar" },
+    lean4: { label: "Lean 4 Proof", tone: "emerald", icon: "check" },
+    _default: { label: "Live Tool", tone: "cyan", icon: "spark" },
+  };
+
+  function getToolMeta(toolName) {
+    const key = String(toolName || "").toLowerCase().trim();
+    return TOOL_META[key] || { ...TOOL_META._default, label: key || "Tool" };
+  }
+
+  function createToolIcon(toolName, size = 14) {
+    const meta = getToolMeta(toolName);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("aria-hidden", "true");
+    svg.classList.add("tool-ico");
+    svg.dataset.tone = meta.tone;
+
+    const add = (tag, attrs) => {
+      const node = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (!attrs.fill) {
+        node.setAttribute("stroke", "currentColor");
+        node.setAttribute("stroke-width", "1.4");
+        node.setAttribute("stroke-linecap", "round");
+        node.setAttribute("stroke-linejoin", "round");
+      }
+      svg.append(node);
+    };
+
+    switch (meta.icon) {
+      case "layers":
+        add("path", { d: "M8 2L14 5.2L8 8.4L2 5.2L8 2Z" });
+        add("path", { d: "M2 8.2L8 11.4L14 8.2" });
+        add("path", { d: "M2 11.2L8 14.4L14 11.2" });
+        break;
+      case "cpu":
+        add("rect", { x: 4, y: 4, width: 8, height: 8, rx: 1.5 });
+        add("path", { d: "M6 1.8V4M10 1.8V4M6 12v2.2M10 12v2.2M1.8 6H4M1.8 10H4M12 6h2.2M12 10h2.2" });
+        break;
+      case "code":
+        add("path", { d: "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3.5L7 12.5" });
+        break;
+      case "box":
+        add("path", { d: "M8 1.8L13.5 4.9v6.2L8 14.2L2.5 11.1V4.9L8 1.8Z" });
+        add("path", { d: "M2.5 4.9L8 8l5.5-3.1M8 8v6.2" });
+        break;
+      case "clock":
+        add("circle", { cx: 8, cy: 8, r: 6 });
+        add("path", { d: "M8 4.6V8l2.4 1.6" });
+        break;
+      case "archive":
+        add("rect", { x: 2, y: 2.5, width: 12, height: 3, rx: 1 });
+        add("path", { d: "M3 5.5v7.5a1 1 0 001 1h8a1 1 0 001-1V5.5M6.2 8.8h3.6" });
+        break;
+      case "wallet":
+        add("rect", { x: 2, y: 3.5, width: 12, height: 9.5, rx: 1.8 });
+        add("path", { d: "M10.5 8.2h3.5M11 8.2h.1" });
+        break;
+      case "tag":
+        add("path", { d: "M2.5 8.2V3a.8.8 0 01.8-.8h5.2L14 7.7 8.3 13.4 2.5 8.2Z" });
+        add("circle", { cx: 5.5, cy: 5.5, r: 0.9, fill: "currentColor" });
+        break;
+      case "bridge":
+        add("path", { d: "M2 11.5h12M3.5 11.5V8a4.5 4.5 0 019 0v3.5M6 11.5V9.2M10 11.5V9.2" });
+        break;
+      case "rocket":
+        add("path", { d: "M9.8 2.2c2.2 0 4 1.8 4 4-1 2.2-2.6 4.1-4.8 5.2L6.6 9C7.7 6.8 9.6 5.2 9.8 2.2Z" });
+        add("path", { d: "M6.6 9L4 11.6l.4 2.4 2.4.4L9.4 11.8" });
+        break;
+      case "globe":
+        add("circle", { cx: 8, cy: 8, r: 6 });
+        add("path", { d: "M2.2 8h11.6M8 2a8.5 8.5 0 010 12M8 2a8.5 8.5 0 000 12" });
+        break;
+      case "chart":
+        add("path", { d: "M2.2 13.5h11.6M3.5 10.5l3-3 2.5 2 3.8-4.8" });
+        add("path", { d: "M10.5 4.7h2.3V7" });
+        break;
+      case "git":
+        add("circle", { cx: 4, cy: 3.8, r: 1.6 });
+        add("circle", { cx: 12, cy: 5.5, r: 1.6 });
+        add("circle", { cx: 5, cy: 12.2, r: 1.6 });
+        add("path", { d: "M4 5.4v5.2M5.6 4.4c3 0 4.2.5 5.2 1.1" });
+        break;
+      case "cluster":
+        add("circle", { cx: 8, cy: 8, r: 2 });
+        add("circle", { cx: 3.2, cy: 4, r: 1.3 });
+        add("circle", { cx: 12.8, cy: 4, r: 1.3 });
+        add("circle", { cx: 8, cy: 13.2, r: 1.3 });
+        add("path", { d: "M4.3 4.9L6.4 6.7M11.7 4.9L9.6 6.7M8 10v1.9" });
+        break;
+      case "shield":
+        add("path", { d: "M8 1.8l5.2 2v4.3c0 3.1-2.2 5.2-5.2 6.1-3-.9-5.2-3-5.2-6.1V3.8L8 1.8Z" });
+        add("path", { d: "M5.8 8.2l1.6 1.6 3-3.2" });
+        break;
+      case "pulse":
+        add("path", { d: "M1.8 8h2.6l1.7-3.8 2.4 7.6 1.9-3.8h3.8" });
+        break;
+      case "alert":
+        add("path", { d: "M8 2.2L14 13H2L8 2.2Z" });
+        add("path", { d: "M8 6.5v3.2" });
+        add("circle", { cx: 8, cy: 11.3, r: 0.7, fill: "currentColor" });
+        break;
+      case "radar":
+        add("circle", { cx: 8, cy: 8, r: 5.8 });
+        add("circle", { cx: 8, cy: 8, r: 2.6 });
+        add("path", { d: "M8 8l3.8-3.8" });
+        break;
+      case "user":
+        add("circle", { cx: 8, cy: 5.2, r: 2.4 });
+        add("path", { d: "M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5" });
+        break;
+      case "db":
+        add("ellipse", { cx: 8, cy: 4, rx: 5, ry: 1.8 });
+        add("path", { d: "M3 4v8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V4M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8" });
+        break;
+      case "check":
+        add("path", { d: "M8 1.8l5.2 2v4.3c0 3.1-2.2 5.2-5.2 6.1-3-.9-5.2-3-5.2-6.1V3.8L8 1.8Z" });
+        add("path", { d: "M5.7 8l1.6 1.7 3.1-3.3" });
+        break;
+      default:
+        add("path", { d: "M8 2l1.4 4.2L13.5 8l-4.1 1.8L8 14l-1.4-4.2L2.5 8l4.1-1.8L8 2Z" });
+        break;
+    }
+    return svg;
+  }
 
   function currentOwnerKey() {
     return window.CasebookAuth?.getWallet?.() || "local";
@@ -647,11 +809,13 @@
       text: m.text || "",
       model: m.model || "",
       mode: m.mode || "",
+      attachment: m.attachment || null,
       observations: m.observations || [],
       proofs: m.proofs || [],
       thoughts: m.thoughts || [],
       assembled_case: m.assembled_case || null,
       report: m.report || null,
+      publishedBundle: m.publishedBundle || null,
     }));
   }
 
@@ -766,18 +930,26 @@
   async function refreshThreadList() {
     if (!localServer) {
       renderHistoryDrawer();
+      if (!chatHistory.length) renderChatLog();
       return;
     }
+    const hdrs = (window.CasebookAuth?.authHeaders || (h => h))({ Accept: "application/json" });
     try {
-      const resp = await fetch("/api/threads", {
-        headers: (window.CasebookAuth?.authHeaders || (h => h))({ Accept: "application/json" }),
-      });
-      if (resp.ok) {
-        const data = await resp.json();
+      const [thrResp, caseResp] = await Promise.all([
+        fetch("/api/threads", { headers: hdrs }),
+        fetch("/api/cases", { headers: hdrs }),
+      ]);
+      if (thrResp.ok) {
+        const data = await thrResp.json();
         savedThreads = data.threads || [];
+      }
+      if (caseResp.ok) {
+        const cData = await caseResp.json();
+        savedCasesCache = cData.cases || [];
       }
     } catch {}
     renderHistoryDrawer();
+    if (!chatHistory.length) renderChatLog();
   }
 
   function applyThreadPayload(t) {
@@ -841,26 +1013,211 @@
 
   const STARTERS = [
     {
+      tool: "identity",
       title: "Wallet · .sol / .eth",
       desc: "Balances, outflows & spoof scan",
       prefill: "Investigate vitalik.eth: resolve its address, check balance, recent activity, and flag any address-poisoning dust.",
     },
     {
+      tool: "trace",
       title: "Tx & CPI Tree",
       desc: "Nested CPI calls & Lean 4 check",
       prefill: "Trace transaction ",
     },
     {
+      tool: "program",
       title: "Program · PDA",
       desc: "Upgrade authority & Anchor IDL",
       prefill: "Audit Solana program ",
     },
     {
+      tool: "bridge_agg",
       title: "Cross-Chain Bridge",
       desc: "CCTP, Relay, Mayan, deBridge, Socket",
       prefill: "Trace cross-chain bridge transaction ",
     },
   ];
+
+  const TOOL_DOCK_KEYS = [
+    "trace", "multichain", "auto_trace", "bridge_agg", "program",
+    "cluster", "scorecard", "identity", "pnl", "lean4",
+  ];
+
+  function buildGreetingHeading() {
+    let hasVisited = false;
+    try { hasVisited = Boolean(localStorage.getItem(VISITED_KEY)); } catch {}
+    const hasSaved = savedThreads.length > 0 || savedCasesCache.length > 0;
+    const wallet = window.CasebookAuth?.getWallet?.();
+    if (hasVisited || hasSaved || wallet) {
+      return wallet ? `Welcome back, ${short(wallet)}` : "Welcome back";
+    }
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning. What are we tracing?";
+    if (hour < 18) return "Good afternoon. What are we tracing?";
+    return "Good evening. What are we tracing?";
+  }
+
+  function renderAttachmentStrip() {
+    const strip = el("anadu-attached-files");
+    if (!strip) return;
+    strip.replaceChildren();
+    if (!attachedCaseFile && !attachedImageLead) {
+      strip.hidden = true;
+      return;
+    }
+    strip.hidden = false;
+    if (attachedCaseFile) {
+      const chip = element("div", undefined, "attach-chip");
+      chip.append(
+        createToolIcon("archive", 13),
+        element("span", attachedCaseFile.name, "mono xs"),
+        element("span", attachedCaseFile.summary, "xs muted"),
+      );
+      const rem = element("button", "✕", "attach-remove");
+      rem.type = "button";
+      rem.setAttribute("aria-label", "Remove attached case file");
+      rem.addEventListener("click", () => {
+        attachedCaseFile = null;
+        renderAttachmentStrip();
+      });
+      chip.append(rem);
+      strip.append(chip);
+    }
+    if (attachedImageLead) {
+      const chip = element("div", undefined, "attach-chip");
+      if (attachedImageLead.previewUrl) {
+        const img = document.createElement("img");
+        img.src = attachedImageLead.previewUrl;
+        img.alt = attachedImageLead.filename || "Screenshot";
+        img.className = "attach-thumb";
+        chip.append(img);
+      }
+      chip.append(
+        element("span", attachedImageLead.filename || "screenshot", "mono xs"),
+        element("span", attachedImageLead.summary || "OCR extracted", "xs muted"),
+      );
+      const rem = element("button", "✕", "attach-remove");
+      rem.type = "button";
+      rem.setAttribute("aria-label", "Remove attached screenshot");
+      rem.addEventListener("click", () => {
+        attachedImageLead = null;
+        renderAttachmentStrip();
+      });
+      chip.append(rem);
+      strip.append(chip);
+    }
+  }
+
+  async function handleImageFileSelected(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      showStatus("#anadu-status", "Screenshot exceeds 8 MB upload limit.");
+      return;
+    }
+    showStatus("#anadu-status", `Extracting leads from ${file.name || "screenshot"}…`);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ""));
+        fr.onerror = () => reject(new Error("Could not read image."));
+        fr.readAsDataURL(file);
+      });
+      const resp = await fetch("/api/anadu-intake-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ data_url: dataUrl, filename: file.name || "screenshot.png" }),
+      });
+      const intake = await resp.json();
+      if (!resp.ok) throw new Error(intake.error || "Screenshot intake failed.");
+      const leads = intake.leads || {};
+      const parts = [];
+      if (leads.candidate_protocols?.length) parts.push(leads.candidate_protocols[0]);
+      if (leads.around_utc_guess) parts.push(leads.around_utc_guess);
+      else if (leads.handles?.length) parts.push(leads.handles[0]);
+      attachedImageLead = {
+        ...intake,
+        previewUrl: dataUrl,
+        summary: parts.length ? parts.join(" · ") : (intake.ocr_status === "ok" ? "OCR ready" : intake.ocr_status),
+      };
+      renderAttachmentStrip();
+      showStatus("#anadu-status", "");
+      try { localStorage.setItem(VISITED_KEY, "1"); } catch {}
+      window.Casebook?.toast?.(`Extracted screenshot leads (${attachedImageLead.summary})`);
+      el("anadu-chat-input")?.focus();
+    } catch (err) {
+      showStatus("#anadu-status", err.message);
+    }
+  }
+
+  async function handleCaseFileSelected(file) {
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      let summary = `${Math.max(1, Math.round(rawText.length / 1024))} KB`;
+      let promptContext = "";
+      let graph = null;
+
+      if (file.name.toLowerCase().endsWith(".json")) {
+        const parsed = JSON.parse(rawText);
+        const bundle = parsed?.bundle || parsed;
+        const payload = bundle?.payload || bundle;
+        graph = payload?.graph || bundle?.graph || parsed?.graph || null;
+        const receipts = Array.isArray(payload?.receipts) ? payload.receipts : [];
+        const proofs = Array.isArray(payload?.proofs) ? payload.proofs : [];
+        const title = bundle?.title || parsed?.title || file.name;
+        const nodeCount = graph?.nodes?.length || 0;
+        const edgeCount = graph?.edges?.length || 0;
+        summary = `${nodeCount} nodes · ${receipts.length} receipts · ${proofs.length} proofs`;
+        if (nodeCount) {
+          window.CasebookGraph?.loadCaseObject({ title, graph, items: parsed?.items || [] });
+        }
+        const nodePreview = (graph?.nodes || []).slice(0, 10).map(n => n.id).filter(Boolean).join(", ");
+        const rcptPreview = receipts.slice(0, 6).map(r => `${r.evidence || "E?"}:${r.tool}:${r.request?.key || ""}`).join("; ");
+        promptContext = [
+          `[Attached case file: ${file.name} | Title: ${title} | Nodes(${nodeCount}): ${nodePreview || "none"} | Edges(${edgeCount}) | Receipts(${receipts.length}): ${rcptPreview || "none"}]`,
+          bundle?.summary ? `Summary: ${bundle.summary}` : "",
+        ].filter(Boolean).join("\n");
+      } else {
+        const snippet = rawText.slice(0, 1200).trim();
+        const lineCount = rawText.split(/\r?\n/).filter(Boolean).length;
+        summary = `${lineCount} lines`;
+        promptContext = `[Attached case notes (${file.name}, ${lineCount} lines):\n${snippet}]`;
+      }
+
+      attachedCaseFile = { name: file.name, summary, promptContext, graph };
+      renderAttachmentStrip();
+      try { localStorage.setItem(VISITED_KEY, "1"); } catch {}
+      window.Casebook?.toast?.(`Added ${file.name} to environment`);
+      el("anadu-chat-input")?.focus();
+    } catch (err) {
+      showStatus("#anadu-status", `Could not read ${file.name}: ${err.message}`);
+    }
+  }
+
+  async function loadHyloCaseIntoEnvironment() {
+    if (!localServer) return;
+    try {
+      const data = await query("/api/cases/hylo");
+      if (data?.graph?.nodes?.length) {
+        window.CasebookGraph?.loadCaseObject(data);
+        attachedCaseFile = {
+          name: "hylo-exploit.case",
+          summary: `${data.graph.nodes.length} nodes · ${data.graph.edges?.length || 0} edges`,
+          promptContext: `[Loaded case file: ${data.title || "Hylo Flash-Loan Exploit"} | Nodes: ${(data.graph.nodes || []).slice(0, 8).map(n => n.id).join(", ")}]`,
+          graph: data.graph,
+        };
+        renderAttachmentStrip();
+        const box = el("anadu-chat-input");
+        if (box && !box.value.trim()) {
+          box.value = "Review the loaded Hylo exploit case graph, verify the Mayan/Relay cross-chain legs, and summarize key attacker entities.";
+          box.focus();
+        }
+        window.Casebook?.toast?.("Loaded Hylo exploit case onto Live Flow Canvas");
+      }
+    } catch (err) {
+      showStatus("#anadu-status", err.message);
+    }
+  }
 
   async function generateThreadReport(msg, container) {
     const btn = container.querySelector(".gen-report-btn");
@@ -895,29 +1252,116 @@
     }
   }
 
+  const ANADU_STANCES = [
+    { key: "idle", label: "Ready", src: "anadu-avatar.png?v=20261215j" },
+    { key: "thinking", label: "Thinking", src: "anadu-stance-thinking.png?v=20261215j" },
+    { key: "reasoning", label: "Reasoning", src: "anadu-stance-reasoning.png?v=20261215j" },
+    { key: "searching", label: "Searching Onchain", src: "anadu-stance-searching.png?v=20261215j" },
+    { key: "tools", label: "Calling Tools", src: "anadu-stance-tools.png?v=20261215j" },
+    { key: "lean", label: "Implementing Lean 4", src: "anadu-stance-lean.png?v=20261215j" },
+  ];
+
+  function buildStanceStack(parent) {
+    for (const st of ANADU_STANCES) {
+      const img = document.createElement("img");
+      img.src = st.src;
+      img.alt = st.key === "idle" ? "Anadu" : `Anadu ${st.label}`;
+      img.className = "anadu-stance-img";
+      img.dataset.stance = st.key;
+      img.decoding = "async";
+      parent.append(img);
+    }
+  }
+
   function renderChatLog() {
     const log = el("anadu-chat-log");
     if (!log) return;
     log.replaceChildren();
     if (!chatHistory.length) {
       const wrap = element("div", undefined, "anadu-empty");
-      const hero = element("div", undefined, "anadu-empty-hero");
-      hero.append(
-        element("span", "ANADU · 20 LIVE TOOLS", "overline"),
-        element("h2", "Start a case"),
+
+      const hero = element("div", undefined, "anadu-welcome");
+      const logoWrap = element("div", undefined, "anadu-welcome-logo-wrap");
+      const logoImg = document.createElement("img");
+      logoImg.src = "anadu-avatar.png?v=20261215j";
+      logoImg.alt = "Anadu";
+      logoImg.className = "anadu-welcome-logo";
+      logoWrap.append(logoImg);
+
+      const copy = element("div", undefined, "anadu-welcome-copy");
+      copy.append(
+        element("span", "ANADU · AUTONOMOUS INVESTIGATOR", "overline"),
+        element("h2", buildGreetingHeading()),
+        element("p", "Paste a screenshot, tweet link, wallet, or tx hash — or attach a case file below.", "muted small"),
       );
+      hero.append(logoWrap, copy);
+
+      let resumeRow = null;
+      if (savedCasesCache.length || savedThreads.length) {
+        resumeRow = element("div", undefined, "case-suggest-row");
+        for (const sc of savedCasesCache.slice(0, 2)) {
+          const chip = element("button", undefined, "case-suggest-chip");
+          chip.type = "button";
+          chip.append(createToolIcon("graph", 14), element("span", `${sc.title} (${sc.node_count || 0}n)`));
+          chip.addEventListener("click", async () => {
+            try {
+              const resp = await fetch(`/api/cases/${encodeURIComponent(sc.id)}`, {
+                headers: (window.CasebookAuth?.authHeaders || (h => h))({ Accept: "application/json" }),
+              });
+              if (!resp.ok) throw new Error("Could not load saved case.");
+              const full = await resp.json();
+              window.CasebookGraph?.loadCaseObject(full);
+              attachedCaseFile = {
+                name: `${full.title || sc.id}.case`,
+                summary: `${full.graph?.nodes?.length || 0} nodes · ${full.graph?.edges?.length || 0} edges`,
+                promptContext: `[Loaded saved case "${full.title}": ${(full.graph?.nodes || []).slice(0, 10).map(n => n.id).join(", ")}]`,
+                graph: full.graph,
+              };
+              renderAttachmentStrip();
+              el("anadu-chat-input")?.focus();
+              window.Casebook?.toast?.(`Loaded "${full.title}" into environment`);
+            } catch (err) {
+              showStatus("#anadu-status", err.message);
+            }
+          });
+          resumeRow.append(chip);
+        }
+
+        for (const thr of savedThreads.slice(0, 2)) {
+          const chip = element("button", undefined, "case-suggest-chip");
+          chip.type = "button";
+          chip.append(createToolIcon("history", 14), element("span", `Resume: ${thr.title}`));
+          chip.addEventListener("click", () => loadThreadById(thr.id));
+          resumeRow.append(chip);
+        }
+      }
+
+      // Tool logo dock
+      const dock = element("div", undefined, "anadu-tool-dock");
+      for (const tk of TOOL_DOCK_KEYS) {
+        const meta = getToolMeta(tk);
+        const pill = element("span", undefined, "tool-dock-chip");
+        pill.append(createToolIcon(tk, 13), element("span", meta.label));
+        dock.append(pill);
+      }
+
       const grid = element("div", undefined, "starter-grid");
       for (const s of STARTERS) {
         const card = element("button", undefined, "starter-card");
         card.type = "button";
-        card.append(element("strong", s.title), element("span", s.desc));
+        const top = element("div", undefined, "starter-card-head");
+        top.append(createToolIcon(s.tool, 15), element("strong", s.title));
+        card.append(top, element("span", s.desc));
         card.addEventListener("click", () => {
           const box = el("anadu-chat-input");
           if (box) { box.value = s.prefill; box.focus(); }
         });
         grid.append(card);
       }
-      wrap.append(hero, grid);
+
+      wrap.append(hero);
+      if (resumeRow) wrap.append(resumeRow);
+      wrap.append(dock, grid);
       log.append(wrap);
       return;
     }
@@ -927,12 +1371,12 @@
       const author = element("div", undefined, "chat-author");
       if (msg.role === "assistant") {
         const av = document.createElement("img");
-        av.src = "anadu-avatar.png";
+        av.src = "anadu-avatar.png?v=20261215j";
         av.alt = "Anadu";
         av.className = "anadu-msg-avatar";
         author.append(av);
       }
-      author.append(element("strong", msg.role === "user" ? "Investigator" : "Anadu", "small"));
+      author.append(element("strong", msg.role === "user" ? "You" : "Anadu", "small"));
       head.append(author);
       const right = element("div", undefined, "head-actions");
       if (msg.role === "assistant") {
@@ -955,18 +1399,27 @@
         }
       }
 
+      if (msg.attachment?.name) {
+        const attChip = element("div", undefined, "attach-chip is-inline");
+        attChip.append(createToolIcon("archive", 12), element("span", msg.attachment.name, "mono xs"));
+        if (msg.attachment.summary) attChip.append(element("span", msg.attachment.summary, "xs muted"));
+        box.append(attChip);
+      }
       box.append(element("div", msg.text, "chat-msg-body"));
 
       if (msg.role === "assistant") {
         const timeline = element("div", undefined, "step-timeline");
         for (const obs of msg.observations || []) {
           if (obs.proof) {
-            timeline.append(element("span", `✓ Lean 4 · ${obs.proof.kind || "proof"} (${obs.proof.status})`, "step-pill proof"));
+            const pEl = element("span", undefined, "step-pill proof");
+            pEl.append(createToolIcon("lean4", 13), element("span", `Lean 4 · ${obs.proof.kind || "proof"} (${obs.proof.status})`));
+            timeline.append(pEl);
           } else if (obs.evidence && obs.request) {
             const t = obs.request.tool, k = obs.request.key || "";
             const labelTxt = `${obs.evidence} · ${t}${obs.request.path ? " #" + obs.request.path : ""}${k ? " · " + short(k) : ""}`;
-            const pill = element("button", labelTxt, "step-pill");
+            const pill = element("button", undefined, "step-pill");
             pill.type = "button";
+            pill.append(createToolIcon(t, 13), element("span", labelTxt));
             pill.title = JSON.stringify(obs.request);
             pill.addEventListener("click", () => {
               if (t === "trace") window.Casebook.openTrace(k);
@@ -1046,9 +1499,56 @@
           dlBtn.addEventListener("click", () => downloadText("casebook-investigation-dossier.md", rep.markdown, "text/markdown;charset=utf-8"));
           const pdfBtn = element("button", "Print / PDF Brief", "btn ghost xs"); pdfBtn.type = "button";
           pdfBtn.addEventListener("click", () => openPrintableBrief(rep, msg));
-          repActs.append(cpBtn, dlBtn, pdfBtn);
+          const jsonBtn = element("button", "Bundle .json", "btn ghost xs"); jsonBtn.type = "button";
+          jsonBtn.addEventListener("click", async () => {
+            jsonBtn.disabled = true;
+            try {
+              await window.CasebookBundles?.exportFromReport?.(rep, msg);
+            } catch (err) {
+              showStatus("#anadu-status", err.message);
+            } finally {
+              jsonBtn.disabled = false;
+            }
+          });
+          const pubBtn = element("button", msg.publishedBundle ? "Republish Bundle" : "Publish Proof Bundle", "btn primary xs"); pubBtn.type = "button";
+          pubBtn.addEventListener("click", async () => {
+            pubBtn.disabled = true;
+            try {
+              const pub = await window.CasebookBundles?.publishFromReport?.(rep, msg);
+              if (pub) {
+                msg.publishedBundle = pub;
+                renderChatLog();
+                saveActiveThread();
+              }
+            } catch (err) {
+              if (!/reject|cancel/i.test(err?.message || "")) showStatus("#anadu-status", err.message);
+              else window.Casebook?.toast?.("Bundle signing cancelled");
+            } finally {
+              pubBtn.disabled = false;
+            }
+          });
+          repActs.append(cpBtn, dlBtn, pdfBtn, jsonBtn, pubBtn);
           repHead.append(repActs);
           repCard.append(repHead);
+
+          if (msg.publishedBundle?.bundle) {
+            const pb = msg.publishedBundle.bundle;
+            const pv = msg.publishedBundle.verification || {};
+            const shareBar = element("div", undefined, "bundle-share-bar");
+            const shareMeta = element("div", undefined, "head-actions");
+            shareMeta.append(
+              badge(pv.signed ? "Ed25519 Signed" : "SHA-256 Verified", pv.signed ? "ok" : "info"),
+              element("span", `sha256:${(pb.digests?.bundle_sha256 || "").slice(0, 12)}…`, "mono xs muted"),
+            );
+            const shareActs = element("div", undefined, "head-actions");
+            const viewCaseBtn = element("button", "Open Public Case ↗", "btn secondary xs"); viewCaseBtn.type = "button";
+            viewCaseBtn.addEventListener("click", () => window.Casebook?.openPublishedCase?.(pb.bundle_id));
+            const cpShareBtn = element("button", "Copy Share Link", "btn ghost xs"); cpShareBtn.type = "button";
+            cpShareBtn.addEventListener("click", () => window.Casebook?.copyText?.(window.CasebookBundles?.shareUrlFor?.(pb.bundle_id), "Copied public bundle link"));
+            shareActs.append(viewCaseBtn, cpShareBtn);
+            shareBar.append(shareMeta, shareActs);
+            repCard.append(shareBar);
+          }
 
           const itemsToShow = (msg.reportView === "social" && rep.social_posts?.length) ? rep.social_posts : rep.posts;
           for (const post of itemsToShow) {
@@ -1080,36 +1580,30 @@
   function makeAnaduAnimStage() {
     const stage = element("div", undefined, "anadu-anim-stage");
     stage.setAttribute("aria-hidden", "true");
-    const pulse = element("span", undefined, "anadu-anim-pulse");
-    const orbit = element("span", undefined, "anadu-anim-orbit");
-    const corners = element("span", undefined, "anadu-anim-corners");
-    const img = document.createElement("img");
-    img.src = "anadu-avatar.png";
-    img.alt = "Anadu";
-    img.className = "anadu-anim-avatar";
-    const scan = element("span", undefined, "anadu-anim-scan");
-    stage.append(pulse, orbit, corners, img, scan);
-    return stage;
+    buildStanceStack(stage);
+    const toolBadge = element("span", undefined, "anadu-active-tool-badge");
+    toolBadge.hidden = true;
+    stage.append(toolBadge);
+    return { stage, toolBadge };
   }
 
   function phaseForTool(tool) {
     const t = String(tool || "").toLowerCase();
-    if (t === "lean4") return { phase: "verifying", pill: "Proving · Lean 4" };
-    if (["auto_trace", "graph", "multichain", "bridge", "bridge_agg", "history", "archive", "feed"].includes(t)) {
-      return { phase: "tracking", pill: "Tracking" };
+    const meta = getToolMeta(t);
+    if (t === "lean4") return { phase: "lean", pill: "Implementing Lean 4" };
+    if (["trace", "history", "archive", "multichain", "auto_trace", "graph", "bridge", "bridge_agg", "feed", "launch"].includes(t)) {
+      return { phase: "searching", pill: `Searching Onchain · ${meta.label}` };
     }
-    if (["trace", "program", "source", "account", "cluster", "scorecard", "launch", "pnl", "impersonator", "portfolio"].includes(t)) {
-      return { phase: "unbundling", pill: "Unbundling" };
+    if (["program", "source", "account", "portfolio", "attribution", "cluster", "scorecard", "pnl", "impersonator", "web_archive", "net_intel", "identity", "sql", "osint"].includes(t)) {
+      return { phase: "tools", pill: `Calling Tool · ${meta.label}` };
     }
-    if (["identity", "net_intel", "web_archive", "osint", "attribution", "sql"].includes(t)) {
-      return { phase: "tracking", pill: "Scanning" };
-    }
-    return { phase: "thinking", pill: "Thinking" };
+    return { phase: "tools", pill: meta.label || "Calling Tool" };
   }
 
-  function makeThinkingCard(onStop) {
+  function makeThinkingCard(onStop, paneEl) {
     const card = element("article", undefined, "thinking-card");
     card.dataset.phase = "thinking";
+    if (paneEl) paneEl.dataset.stance = "thinking";
     const head = element("div", undefined, "thinking-head");
     const status = element("div", undefined, "thinking-status");
     const copyWrap = element("div", undefined, "thinking-status-copy");
@@ -1118,7 +1612,8 @@
     phaseRow.append(phasePill);
     const labelSpan = element("span", "Connecting to Anadu…", "thinking-label-text");
     copyWrap.append(phaseRow, labelSpan);
-    status.append(makeAnaduAnimStage(), copyWrap);
+    const anim = makeAnaduAnimStage();
+    status.append(anim.stage, copyWrap);
 
     const meta = element("div", undefined, "thinking-meta");
     const timerSpan = element("span", "0.0s", "thinking-timer");
@@ -1154,9 +1649,23 @@
       thoughtStepBadge,
       stepLog,
       liveAnswer,
-      setPhase: (phase, pillText) => {
-        card.dataset.phase = phase || "thinking";
-        if (pillText) phasePill.textContent = pillText;
+      setPhase: (phase, pillText, toolName = "") => {
+        const next = phase || "thinking";
+        card.dataset.phase = next;
+        if (paneEl) paneEl.dataset.stance = next === "writing" ? "idle" : next;
+        phasePill.replaceChildren();
+        if (toolName) phasePill.append(createToolIcon(toolName, 11));
+        phasePill.append(document.createTextNode(pillText || "Thinking"));
+      },
+      setTool: toolName => {
+        if (!toolName) {
+          anim.toolBadge.hidden = true;
+          return;
+        }
+        const m = getToolMeta(toolName);
+        anim.toolBadge.replaceChildren(createToolIcon(toolName, 12));
+        anim.toolBadge.dataset.tone = m.tone;
+        anim.toolBadge.hidden = false;
       },
       stopTimer: () => clearInterval(timerId),
     };
@@ -1168,20 +1677,55 @@
       return;
     }
     const q = questionText.trim();
-    if (!q) return;
+    if (!q && !attachedCaseFile && !attachedImageLead) return;
+    const activeAttachment = attachedCaseFile;
+    const activeImage = attachedImageLead;
+    const displayQ = q || (
+      activeImage
+        ? `Investigate attached screenshot (${activeImage.filename || "incident.png"}) on-chain`
+        : `Inspect attached case file ${activeAttachment.name}`
+    );
+    const apiQuestion = activeAttachment?.promptContext
+      ? `${activeAttachment.promptContext}\n\n${displayQ}`
+      : (q || "Investigate this attached incident screenshot from scratch: discover candidate on-chain program or vault addresses, inspect transactions around any reported UTC window, trace outflows, and verify findings with Lean 4.");
+    let apiImageLeads = null;
+    if (activeImage) {
+      apiImageLeads = {
+        filename: activeImage.filename,
+        image_sha256: activeImage.image_sha256,
+        ocr_status: activeImage.ocr_status,
+        ocr_text: activeImage.ocr_text,
+        leads: activeImage.leads,
+      };
+    }
+    if (activeAttachment || activeImage) {
+      attachedCaseFile = null;
+      attachedImageLead = null;
+      renderAttachmentStrip();
+    }
+    try { localStorage.setItem(VISITED_KEY, "1"); } catch {}
+
     if (activeRunController) {
       activeRunController.abort();
       activeRunController = null;
     }
+    const anaduPane = document.querySelector(".anadu-pane");
+    anaduPane?.classList.add("is-running");
     const form = el("anadu-chat-form");
     const submit = form.querySelector("[type=submit]");
     submit.disabled = true;
-    chatHistory.push({ role: "user", text: q });
+    chatHistory.push({
+      role: "user",
+      text: displayQ,
+      attachment: activeAttachment ? { name: activeAttachment.name, summary: activeAttachment.summary } : null,
+    });
     renderChatLog();
     if (chatHistory.length === 1) {
       activeThreadId = null;
       activeCaseSeed = null;
-      window.CasebookGraph?.clearGraph("");
+      if (!activeAttachment?.graph?.nodes?.length) {
+        window.CasebookGraph?.clearGraph("");
+      }
     }
     saveActiveThread();
 
@@ -1192,7 +1736,7 @@
       controller.abort();
       window.Casebook.toast("Run stopped. Type a follow-up to redirect Anadu.");
       el("anadu-chat-input")?.focus();
-    });
+    }, anaduPane);
     logEl?.append(tc.card);
     if (logEl) logEl.scrollTop = logEl.scrollHeight;
 
@@ -1240,8 +1784,10 @@
       scheduleFlush();
     };
 
-    const addStepRow = (text, cls = "") => {
-      const row = element("div", text, "live-step-row " + cls);
+    const addStepRow = (toolName, text, cls = "") => {
+      const row = element("div", undefined, "live-step-row " + cls);
+      if (toolName) row.append(createToolIcon(toolName, 13));
+      row.append(element("span", text));
       tc.stepLog.append(row);
       tc.stepLog.scrollTop = tc.stepLog.scrollHeight;
       if (logEl) logEl.scrollTop = logEl.scrollHeight;
@@ -1256,7 +1802,7 @@
       const response = await fetch("/api/anadu-stream", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ question: q, seed: activeCaseSeed, history: priorHistory, deep }),
+        body: JSON.stringify({ question: apiQuestion, seed: activeCaseSeed, history: priorHistory, deep, image_leads: apiImageLeads }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -1279,14 +1825,17 @@
           let ev;
           try { ev = JSON.parse(line.slice(6)); } catch { continue; }
           if (ev.type === "thinking") {
+            tc.setTool(null);
             tc.setPhase("thinking", "Thinking");
             tc.labelSpan.textContent = ev.message || "Thinking…";
             if (!hasThoughtText && ev.message) tc.thoughtBox.textContent = ev.message;
           } else if (ev.type === "thought") {
-            tc.setPhase("thinking", "Thinking");
+            tc.setTool(null);
+            tc.setPhase("reasoning", "Reasoning");
             tc.labelSpan.textContent = "Reasoning over evidence…";
             appendThought(ev.step, ev.delta);
           } else if (ev.type === "answer_delta") {
+            tc.setTool(null);
             tc.setPhase("writing", "Writing");
             tc.labelSpan.textContent = "Writing forensic brief…";
             tc.thoughtStepBadge.textContent = "Done";
@@ -1295,24 +1844,27 @@
           } else if (ev.type === "tool_start") {
             if (streamFlushRaf) { cancelAnimationFrame(streamFlushRaf); flushStream(); }
             const p = phaseForTool(ev.tool);
-            tc.setPhase(p.phase, p.pill);
-            tc.labelSpan.textContent = ev.message || `Running ${ev.tool}…`;
+            tc.setTool(ev.tool);
+            tc.setPhase(p.phase, p.pill, ev.tool);
+            tc.labelSpan.textContent = ev.message || `Running ${getToolMeta(ev.tool).label}…`;
             tc.thoughtStepBadge.textContent = p.pill;
             pendingAnswer = "";
             tc.liveAnswer.textContent = "";
             tc.liveAnswer.hidden = true;
-            addStepRow(`▸ ${ev.tool} · ${short(ev.key || "")}`);
+            addStepRow(ev.tool, `${getToolMeta(ev.tool).label} · ${short(ev.key || "")}`);
           } else if (ev.type === "tool_done") {
-            addStepRow(`✓ ${ev.evidence} · ${ev.request?.tool || "read"} completed`, "done");
+            const doneTool = ev.request?.tool || "trace";
+            addStepRow(doneTool, `✓ ${ev.evidence} · ${getToolMeta(doneTool).label} completed`, "done");
             if (ev.assembled_case?.graph?.nodes?.length) {
               if (chatHistory.length > 1) window.CasebookGraph?.mergeCaseObject?.(ev.assembled_case);
               else window.CasebookGraph?.loadCaseObject(ev.assembled_case);
             }
           } else if (ev.type === "proof") {
-            tc.setPhase("verifying", "Lean 4 Verified");
-            addStepRow(`✓ Lean 4 (${ev.proof?.kind || "check"}): ${ev.proof?.status}`, "proof");
+            tc.setTool("lean4");
+            tc.setPhase("lean", "Implementing Lean 4", "lean4");
+            addStepRow("lean4", `✓ Lean 4 (${ev.proof?.kind || "check"}): ${ev.proof?.status}`, "proof");
           } else if (ev.type === "tool_error") {
-            addStepRow(`✗ ${ev.tool}: ${ev.error}`);
+            addStepRow(ev.tool, `✗ ${ev.tool}: ${ev.error}`);
           } else if (ev.type === "error") {
             throw new Error(ev.error || "Investigation failed.");
           } else if (ev.type === "done") {
@@ -1328,7 +1880,7 @@
           activeCaseSeed = finalData.seed;
         }
         chatHistory.push({
-          role: "assistant", question: q, text: finalData.answer, model: finalData.model, mode: finalData.mode,
+          role: "assistant", question: displayQ, text: finalData.answer, model: finalData.model, mode: finalData.mode,
           observations: finalData.observations || [], proofs: finalData.proofs || [],
           thoughts: finalData.thoughts || [],
           assembled_case: finalData.assembled_case || null, report: null,
@@ -1356,7 +1908,7 @@
       tc.card.remove();
       if (err.name === "AbortError") {
         chatHistory.push({
-          role: "assistant", question: q,
+          role: "assistant", question: displayQ,
           text: "Paused on your request. Tell me which address, hop, or hypothesis you want me to focus on next.",
           model: "Anadu", mode: "conversational", observations: [], proofs: [], thoughts: [],
         });
@@ -1368,6 +1920,8 @@
     } finally {
       if (streamFlushRaf) { cancelAnimationFrame(streamFlushRaf); streamFlushRaf = null; }
       activeRunController = null;
+      anaduPane?.classList.remove("is-running");
+      if (anaduPane) anaduPane.dataset.stance = "idle";
       submit.disabled = false;
     }
   }
@@ -1386,11 +1940,39 @@
     if (route.view === "investigate") warmAnaduEngine();
   });
 
+  el("anadu-attach-btn")?.addEventListener("click", () => {
+    el("anadu-case-file-input")?.click();
+  });
+  el("anadu-case-file-input")?.addEventListener("change", e => {
+    const file = e.target?.files?.[0];
+    if (file) handleCaseFileSelected(file);
+    e.target.value = "";
+  });
+  el("anadu-image-btn")?.addEventListener("click", () => {
+    el("anadu-image-file-input")?.click();
+  });
+  el("anadu-image-file-input")?.addEventListener("change", e => {
+    const file = e.target?.files?.[0];
+    if (file) handleImageFileSelected(file);
+    e.target.value = "";
+  });
+  el("anadu-chat-input")?.addEventListener("paste", e => {
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.kind === "file" && item.type?.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) handleImageFileSelected(file);
+        return;
+      }
+    }
+  });
+
   el("anadu-chat-form").addEventListener("submit", e => {
     e.preventDefault();
     const box = el("anadu-chat-input");
     const text = box.value.trim();
-    if (!text) return;
+    if (!text && !attachedCaseFile && !attachedImageLead) return;
     box.value = "";
     submitAnaduChat(text);
   });
@@ -1507,6 +2089,9 @@
     if (activeRunController) { activeRunController.abort(); activeRunController = null; }
     activeThreadId = null;
     activeCaseSeed = null;
+    attachedCaseFile = null;
+    attachedImageLead = null;
+    renderAttachmentStrip();
     sessionEvidence.length = 0;
     chatHistory.length = 0;
     writeLocalDraft();

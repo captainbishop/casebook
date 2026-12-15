@@ -4,7 +4,7 @@ const training = window.CASEBOOK_TRAINING;
 const reference = window.CASEBOOK_REFERENCE;
 const localServer = location.protocol !== "file:";
 const explorer = "https://explorer.solana.com/tx/";
-const views = ["home", "investigate", "explorer", "ops"];
+const views = ["home", "investigate", "explorer", "ops", "case"];
 const legacyAliases = {
   landing: "home", overview: "home",
   anadu: "investigate", graph: "investigate", tracer: "investigate",
@@ -144,6 +144,14 @@ function isEvmHash(value) {
 function parseRoute() {
   const raw = location.hash.slice(1);
   const [rawView, rawQuery = ""] = raw.split("?");
+  if (rawView === "case" || rawView.startsWith("case/")) {
+    const params = new URLSearchParams(rawQuery);
+    if (rawView.startsWith("case/")) {
+      const bid = decodeURIComponent(rawView.slice(5)).trim();
+      if (bid) params.set("id", bid);
+    }
+    return { view: "case", params, legacy: rawView };
+  }
   const mapped = legacyAliases[rawView] || rawView;
   const view = views.includes(mapped) ? mapped : "home";
   const params = new URLSearchParams(rawQuery);
@@ -697,6 +705,12 @@ window.Casebook = {
   openGraph() {
     selectView("investigate");
     window.CasebookGraph?.ensureLoaded();
+  },
+  openPublishedCase(bundleId = "") {
+    const clean = String(bundleId || "").trim();
+    const target = clean ? "#case/" + encodeURIComponent(clean) : "#case";
+    if (location.hash !== target) location.hash = target;
+    else showView();
   },
   openMultichain(identifier, chain = "") {
     selectView("explorer", new URLSearchParams({ section: "wallets" }));

@@ -72,6 +72,7 @@
     const mcRes = el("mc-result");
     if (mcRes) mcRes.hidden = true;
     el("wallet-workspace").hidden = false;
+    resetUtcWindow();
     el("subject-name").textContent = short(address);
     el("subject-full").textContent = address;
     el("subject-attribution").hidden = true;
@@ -744,6 +745,73 @@
     form.elements.depth.value = String(example.depth);
     paintFunding(example);
     showStatus("#funding-status", "Loaded captured SOL funding trace.");
+  });
+
+  /* ---------- UTC Incident-Window Jump ---------- */
+  function resetUtcWindow() {
+    const box = el("wallet-utc-result");
+    if (box) { box.hidden = true; box.replaceChildren(); }
+    const reset = el("wallet-utc-reset");
+    if (reset) reset.hidden = true;
+  }
+
+  el("wallet-utc-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const state = currentWallet;
+    if (!state) return;
+    const box = el("wallet-utc-result");
+    const form = event.currentTarget;
+    const around = String(form.elements.around_utc.value || "").trim();
+    const win = form.elements.window_minutes.value || "90";
+    if (!around) return;
+    if (!localServer) {
+      box.replaceChildren(empty("Start scripts/serve.py to scan history around a UTC time."));
+      box.hidden = false;
+      return;
+    }
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    box.replaceChildren(empty(`Scanning finalized history within \u00b1${win} min of ${around}\u2026`));
+    box.hidden = false;
+    try {
+      const data = await query("/api/wallet-history", { address: state.address, around_utc: around, window_minutes: win });
+      if (state !== currentWallet) return;
+      box.replaceChildren();
+      const head = element("div", undefined, "panel-head");
+      head.append(
+        element("div", `${data.match_count} transaction(s) within \u00b1${data.window_minutes} min of ${data.around_utc}`, "small"),
+        element("span", `${data.pages_scanned} page(s) scanned${data.reached_window ? "" : " \u00b7 window not reached, older history remains"}`, "muted xs mono"),
+      );
+      box.append(head);
+      if (!data.matches?.length) {
+        box.append(empty("No finalized transactions in this window."));
+      } else {
+        const { container, body } = makeTable(["Block time (UTC)", "Offset", "Slot", "Status", "Signature"]);
+        for (const m of data.matches) {
+          const tr = element("tr");
+          const off = m.delta_seconds;
+          const offTxt = (off >= 0 ? "+" : "\u2212") + (Math.abs(off) >= 60 ? Math.round(Math.abs(off) / 60) + "m" : Math.abs(off) + "s");
+          cell(tr, m.block_time_utc, "mono xs");
+          cell(tr, offTxt, "mono xs");
+          cell(tr, m.slot != null ? integer.format(m.slot) : "\u2014", "mono numeric");
+          cell(tr, badge(m.state, m.state === "ok" ? "ok" : "bad"));
+          cell(tr, btn(short(m.signature) + " \u2197", () => window.Casebook.openTrace(m.signature), "data-link"), "mono");
+          body.append(tr);
+        }
+        box.append(container);
+      }
+      el("wallet-utc-reset").hidden = false;
+    } catch (e) {
+      if (state === currentWallet) box.replaceChildren(empty(e.message));
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  el("wallet-utc-reset")?.addEventListener("click", () => {
+    const input = el("wallet-utc-input");
+    if (input) input.value = "";
+    resetUtcWindow();
   });
 
   el("funding-check-form").addEventListener("submit", async event => {

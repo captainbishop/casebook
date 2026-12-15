@@ -118,7 +118,7 @@
       const maxEdgeDist = Math.hypot(width * 0.52, height * 0.54);
 
       if (videoPixels) {
-        const baseMaxAlpha = lightMode ? 0.24 : 0.42;
+        const baseMaxAlpha = lightMode ? 0.28 : 0.42;
         const buckets = Array.from({ length: ALPHA_BUCKETS }, () => []);
         const accentBucket = [];
         for (let r = 0; r < rows; r++) {
@@ -591,10 +591,10 @@
 
     const ANADU_SEQ = [
       { phase: "thinking", pill: "THINKING", timer: "0.4s", status: "Decoding 0xbf01…78e0 logs", done: 0 },
-      { phase: "tracking", pill: "TRACKING", timer: "1.1s", status: "Following 12.7019 WBTC splits", done: 1 },
-      { phase: "unbundling", pill: "UNBUNDLING", timer: "1.7s", status: "Dropping 3 Unicode WBTC decoys", done: 2 },
-      { phase: "verifying", pill: "LEAN 4", timer: "2.1s", status: "Verifying split sum in Casebook.lean", done: 3 },
-      { phase: "writing", pill: "READY", timer: "2.4s", status: "4 reads verified · 0 drift", done: 4 },
+      { phase: "reasoning", pill: "REASONING", timer: "0.9s", status: "Analyzing zero-ETH drain path", done: 1 },
+      { phase: "searching", pill: "ONCHAIN SEARCH", timer: "1.4s", status: "Tracing 12.7019 WBTC splits", done: 2 },
+      { phase: "tools", pill: "CALLING TOOLS", timer: "1.9s", status: "Isolating 3 Unicode WBTC decoys", done: 3 },
+      { phase: "lean", pill: "LEAN 4 PROOF", timer: "2.4s", status: "Verifying split sum · 0 drift", done: 4 },
     ];
     const LEAN_SEQ = [
       {
@@ -872,10 +872,10 @@
         desc: "Ask in plain English or crypto slang. Streams reasoning, calls 20 live tools, and pauses anytime with Stop & Steer.",
         run: () => window.Casebook?.selectView?.("investigate"),
         svg: `<svg viewBox="0 0 320 210" fill="none">
-          <rect x="18" y="18" width="284" height="174" rx="10" fill="#0c0d17" stroke="rgba(148,163,184,0.22)"/>
-          <rect x="34" y="34" width="128" height="24" rx="6" fill="#1a1e33" stroke="rgba(148,163,184,0.2)"/>
-          <text x="44" y="50" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="10">trace 0xbf01…78e0</text>
-          <rect x="34" y="70" width="252" height="62" rx="8" fill="#111322" stroke="rgba(79,134,247,0.45)"/>
+          <rect x="18" y="18" width="284" height="174" rx="10" fill="#09090b" stroke="rgba(255,255,255,0.16)"/>
+          <rect x="34" y="34" width="128" height="24" rx="6" fill="#17171d" stroke="rgba(255,255,255,0.14)"/>
+          <text x="44" y="50" fill="#d4d4d8" font-family="IBM Plex Mono,monospace" font-size="10">trace 0xbf01…78e0</text>
+          <rect x="34" y="70" width="252" height="62" rx="8" fill="#0b0b0e" stroke="rgba(56,189,248,0.45)"/>
           <circle cx="52" cy="94" r="9" fill="#4f86f7" fill-opacity="0.22" stroke="#7aa7ff"/>
           <text x="68" y="92" fill="#f8fafc" font-family="Inter,sans-serif" font-size="11" font-weight="500">Unbundling ERC-20 Drain</text>
           <text x="68" y="109" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="8.6">12.70 WBTC → 2 splits · 3 spoofs dropped</text>
@@ -899,13 +899,13 @@
           <text x="148" y="40" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono,monospace" font-size="8.8">6.30 WBTC</text>
           <text x="148" y="97" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="8.8">6.40 WBTC</text>
           <text x="144" y="181" text-anchor="middle" fill="#fbbf24" font-family="IBM Plex Mono,monospace" font-size="8.8">Mayan Bridge</text>
-          <circle cx="60" cy="105" r="24" fill="#141625" stroke="#f43f5e" stroke-width="2"/>
+          <circle cx="60" cy="105" r="24" fill="#111115" stroke="#f43f5e" stroke-width="2"/>
           <text x="60" y="108" text-anchor="middle" fill="#f8fafc" font-family="IBM Plex Mono,monospace" font-size="8.8">Drainer</text>
-          <circle cx="238" cy="44" r="23" fill="#141625" stroke="#4f86f7" stroke-width="1.6"/>
-          <text x="238" y="47" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="8.2">0x8a…f1</text>
-          <circle cx="238" cy="105" r="23" fill="#141625" stroke="#4f86f7" stroke-width="1.6"/>
-          <text x="238" y="108" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="8.2">0x3c…9b</text>
-          <circle cx="238" cy="166" r="23" fill="#141625" stroke="#22c55e" stroke-width="1.6"/>
+          <circle cx="238" cy="44" r="23" fill="#111115" stroke="#38bdf8" stroke-width="1.6"/>
+          <text x="238" y="47" text-anchor="middle" fill="#d4d4d8" font-family="IBM Plex Mono,monospace" font-size="8.2">0x8a…f1</text>
+          <circle cx="238" cy="105" r="23" fill="#111115" stroke="#38bdf8" stroke-width="1.6"/>
+          <text x="238" y="108" text-anchor="middle" fill="#d4d4d8" font-family="IBM Plex Mono,monospace" font-size="8.2">0x3c…9b</text>
+          <circle cx="238" cy="166" r="23" fill="#111115" stroke="#22c55e" stroke-width="1.6"/>
           <text x="238" y="169" text-anchor="middle" fill="#4ade80" font-family="IBM Plex Mono,monospace" font-size="8">ETH Exit</text>
         </svg>`,
       },
@@ -920,11 +920,11 @@
             <line x1="160" y1="105" x2="62" y2="148"/><line x1="160" y1="105" x2="256" y2="152"/>
             <line x1="160" y1="105" x2="160" y2="34"/><line x1="160" y1="105" x2="160" y2="178"/>
           </g>
-          <circle cx="160" cy="105" r="24" fill="#1a1d30" stroke="#7aa7ff" stroke-width="2"/>
+          <circle cx="160" cy="105" r="24" fill="#17171d" stroke="#67e8f9" stroke-width="2"/>
           <text x="160" y="108" text-anchor="middle" fill="#f8fafc" font-family="IBM Plex Mono,monospace" font-size="9">Funder</text>
-          <circle cx="72" cy="54" r="14" fill="#141625" stroke="#22c55e"/><circle cx="250" cy="52" r="14" fill="#141625" stroke="#f43f5e"/>
-          <circle cx="62" cy="148" r="14" fill="#141625" stroke="#38bdf8"/><circle cx="256" cy="152" r="14" fill="#141625" stroke="#a78bfa"/>
-          <circle cx="160" cy="34" r="13" fill="#141625" stroke="#94a3b8"/><circle cx="160" cy="178" r="13" fill="#141625" stroke="#f59e0b"/>
+          <circle cx="72" cy="54" r="14" fill="#111115" stroke="#22c55e"/><circle cx="250" cy="52" r="14" fill="#111115" stroke="#f43f5e"/>
+          <circle cx="62" cy="148" r="14" fill="#111115" stroke="#38bdf8"/><circle cx="256" cy="152" r="14" fill="#111115" stroke="#a78bfa"/>
+          <circle cx="160" cy="34" r="13" fill="#111115" stroke="#94a3b8"/><circle cx="160" cy="178" r="13" fill="#111115" stroke="#f59e0b"/>
           <text x="72" y="57" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="8">W1</text>
           <text x="250" y="55" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="8">W2</text>
           <text x="62" y="151" text-anchor="middle" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="8">P1</text>
@@ -939,13 +939,13 @@
         desc: "Isolate lookalike address-poisoning dust, fake ERC-20 contracts, active SPL delegates, and close authorities.",
         run: () => window.Casebook?.selectView?.("explorer"),
         svg: `<svg viewBox="0 0 320 210" fill="none">
-          <rect x="26" y="24" width="268" height="162" rx="12" fill="#0d0e19" stroke="rgba(148,163,184,0.2)"/>
-          <text x="44" y="52" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="10">SPOOF &amp; POISONING SCREEN</text>
-          <text x="44" y="106" fill="#f8fafc" font-family="Inter,sans-serif" font-size="38" font-weight="200">94</text>
-          <text x="92" y="106" fill="#646e84" font-family="IBM Plex Mono,monospace" font-size="14">/100</text>
+          <rect x="26" y="24" width="268" height="162" rx="12" fill="#09090b" stroke="rgba(255,255,255,0.15)"/>
+          <text x="44" y="52" fill="#93939f" font-family="IBM Plex Mono,monospace" font-size="10">SPOOF &amp; POISONING SCREEN</text>
+          <text x="44" y="106" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="38" font-weight="200">94</text>
+          <text x="92" y="106" fill="#666672" font-family="IBM Plex Mono,monospace" font-size="14">/100</text>
           <rect x="150" y="84" width="122" height="24" rx="5" fill="rgba(244,63,94,0.16)" stroke="rgba(244,63,94,0.45)"/>
           <text x="163" y="100" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="10">SPOOF FILTERED</text>
-          <rect x="44" y="130" width="232" height="36" rx="7" fill="#141625" stroke="rgba(148,163,184,0.15)"/>
+          <rect x="44" y="130" width="232" height="36" rx="7" fill="#111115" stroke="rgba(255,255,255,0.12)"/>
           <text x="56" y="145" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="9.5">Canonical WBTC: 0x2260…c599 ✓</text>
           <text x="56" y="159" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="9">Dropped fake unicode “WΒTC” dust</text>
         </svg>`,
@@ -956,11 +956,11 @@
         desc: "Unpack nested Solana CPI trees, lookup tables, Anchor IDLs, and verify lamport conservation in Lean 4.",
         run: () => window.Casebook?.selectView?.("explorer", new URLSearchParams({ section: "traces" })),
         svg: `<svg viewBox="0 0 320 210" fill="none">
-          <rect x="24" y="24" width="272" height="32" rx="7" fill="#141625" stroke="rgba(148,163,184,0.2)"/>
-          <text x="36" y="44" fill="#f8fafc" font-family="IBM Plex Mono,monospace" font-size="10">#1  Jupiter · route_v6</text>
-          <rect x="46" y="66" width="250" height="30" rx="7" fill="#141625" stroke="rgba(79,134,247,0.4)"/>
-          <text x="58" y="85" fill="#7aa7ff" font-family="IBM Plex Mono,monospace" font-size="10">#1.1  PumpSwap · swap</text>
-          <rect x="68" y="106" width="228" height="30" rx="7" fill="#141625" stroke="rgba(56,189,248,0.35)"/>
+          <rect x="24" y="24" width="272" height="32" rx="7" fill="#111115" stroke="rgba(255,255,255,0.15)"/>
+          <text x="36" y="44" fill="#f5f5f7" font-family="IBM Plex Mono,monospace" font-size="10">#1  Jupiter · route_v6</text>
+          <rect x="46" y="66" width="250" height="30" rx="7" fill="#111115" stroke="rgba(56,189,248,0.4)"/>
+          <text x="58" y="85" fill="#67e8f9" font-family="IBM Plex Mono,monospace" font-size="10">#1.1  PumpSwap · swap</text>
+          <rect x="68" y="106" width="228" height="30" rx="7" fill="#111115" stroke="rgba(34,211,238,0.35)"/>
           <text x="80" y="125" fill="#38bdf8" font-family="IBM Plex Mono,monospace" font-size="10">#1.2  Token-2022 · transferChecked</text>
           <rect x="24" y="150" width="272" height="34" rx="7" fill="rgba(34,197,94,0.12)" stroke="rgba(34,197,94,0.4)"/>
           <text x="38" y="171" fill="#4ade80" font-family="IBM Plex Mono,monospace" font-size="10">Lean 4 · nativeBalancesReconcileIff ✓</text>
@@ -972,15 +972,15 @@
         desc: "Pair Solana exits to destination EVM fills across Circle CCTP V2, Relay, Mayan/Wormhole, deBridge, and Socket.",
         run: () => window.Casebook?.selectView?.("explorer", new URLSearchParams({ section: "bridges" })),
         svg: `<svg viewBox="0 0 320 210" fill="none">
-          <rect x="24" y="72" width="84" height="64" rx="10" fill="#141625" stroke="rgba(148,163,184,0.28)"/>
-          <text x="66" y="100" text-anchor="middle" fill="#f8fafc" font-family="Inter,sans-serif" font-size="12" font-weight="500">Solana</text>
-          <text x="66" y="118" text-anchor="middle" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="9.5">1,109.9 SOL</text>
-          <rect x="212" y="72" width="84" height="64" rx="10" fill="#141625" stroke="#4f86f7"/>
-          <text x="254" y="100" text-anchor="middle" fill="#f8fafc" font-family="Inter,sans-serif" font-size="12" font-weight="500">Ethereum</text>
-          <text x="254" y="118" text-anchor="middle" fill="#7aa7ff" font-family="IBM Plex Mono,monospace" font-size="9.5">43.888 ETH</text>
-          <path d="M108 92 Q160 40 212 92" stroke="#7aa7ff" stroke-width="1.8"/>
+          <rect x="24" y="72" width="84" height="64" rx="10" fill="#111115" stroke="rgba(255,255,255,0.22)"/>
+          <text x="66" y="100" text-anchor="middle" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="12" font-weight="500">Solana</text>
+          <text x="66" y="118" text-anchor="middle" fill="#93939f" font-family="IBM Plex Mono,monospace" font-size="9.5">1,109.9 SOL</text>
+          <rect x="212" y="72" width="84" height="64" rx="10" fill="#111115" stroke="#38bdf8"/>
+          <text x="254" y="100" text-anchor="middle" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="12" font-weight="500">Ethereum</text>
+          <text x="254" y="118" text-anchor="middle" fill="#67e8f9" font-family="IBM Plex Mono,monospace" font-size="9.5">43.888 ETH</text>
+          <path d="M108 92 Q160 40 212 92" stroke="#67e8f9" stroke-width="1.8"/>
           <path d="M108 116 Q160 166 212 116" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="4 3"/>
-          <rect x="122" y="92" width="76" height="24" rx="6" fill="#1a1d30" stroke="rgba(148,163,184,0.3)"/>
+          <rect x="122" y="92" width="76" height="24" rx="6" fill="#17171d" stroke="rgba(255,255,255,0.22)"/>
           <text x="160" y="108" text-anchor="middle" fill="#f8fafc" font-family="IBM Plex Mono,monospace" font-size="9.5">Mayan V2</text>
         </svg>`,
       },
@@ -990,11 +990,11 @@
         desc: "Query indexed wallet transfers, counterparties, program snapshots, and saved cases with instant CSV export.",
         run: () => window.Casebook?.selectView?.("ops", new URLSearchParams({ section: "sql" })),
         svg: `<svg viewBox="0 0 320 210" fill="none">
-          <rect x="20" y="22" width="280" height="72" rx="9" fill="#0a0b13" stroke="rgba(148,163,184,0.22)"/>
-          <text x="34" y="45" fill="#7aa7ff" font-family="IBM Plex Mono,monospace" font-size="10">SELECT counterparty, COUNT(*)</text>
-          <text x="34" y="63" fill="#cbd5e1" font-family="IBM Plex Mono,monospace" font-size="10">FROM wallet_transfers</text>
-          <text x="34" y="81" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="10">GROUP BY 1 ORDER BY 2 DESC;</text>
-          <rect x="20" y="106" width="280" height="82" rx="9" fill="#141625" stroke="rgba(148,163,184,0.18)"/>
+          <rect x="20" y="22" width="280" height="72" rx="9" fill="#09090b" stroke="rgba(255,255,255,0.15)"/>
+          <text x="34" y="45" fill="#67e8f9" font-family="IBM Plex Mono,monospace" font-size="10">SELECT counterparty, COUNT(*)</text>
+          <text x="34" y="63" fill="#d4d4d8" font-family="IBM Plex Mono,monospace" font-size="10">FROM wallet_transfers</text>
+          <text x="34" y="81" fill="#93939f" font-family="IBM Plex Mono,monospace" font-size="10">GROUP BY 1 ORDER BY 2 DESC;</text>
+          <rect x="20" y="106" width="280" height="82" rx="9" fill="#111115" stroke="rgba(255,255,255,0.14)"/>
           <text x="34" y="128" fill="#646e84" font-family="IBM Plex Mono,monospace" font-size="9">COUNTERPARTY</text>
           <text x="284" y="128" text-anchor="end" fill="#646e84" font-family="IBM Plex Mono,monospace" font-size="9">HOPS</text>
           <line x1="20" y1="136" x2="300" y2="136" stroke="rgba(148,163,184,0.12)"/>
@@ -1010,15 +1010,15 @@
         desc: "Watch Solana and EVM wallets or upgradeable programs continuously for threshold breakouts and authority changes.",
         run: () => window.Casebook?.selectView?.("ops", new URLSearchParams({ section: "monitors" })),
         svg: `<svg viewBox="0 0 320 210" fill="none">
-          <rect x="22" y="28" width="276" height="46" rx="9" fill="#141625" stroke="rgba(34,197,94,0.4)"/>
+          <rect x="22" y="28" width="276" height="46" rx="9" fill="#111115" stroke="rgba(34,197,94,0.4)"/>
           <circle cx="42" cy="51" r="5" fill="#22c55e"/>
-          <text x="58" y="48" fill="#f8fafc" font-family="Inter,sans-serif" font-size="11.5" font-weight="500">Outflow Threshold Hit</text>
-          <text x="58" y="63" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="9.5">+450 SOL moved · Solana Slot 481,103,423</text>
-          <rect x="22" y="84" width="276" height="46" rx="9" fill="#141625" stroke="rgba(245,158,11,0.38)"/>
+          <text x="58" y="48" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="11.5" font-weight="500">Outflow Threshold Hit</text>
+          <text x="58" y="63" fill="#93939f" font-family="IBM Plex Mono,monospace" font-size="9.5">+450 SOL moved · Solana Slot 481,103,423</text>
+          <rect x="22" y="84" width="276" height="46" rx="9" fill="#111115" stroke="rgba(245,158,11,0.38)"/>
           <circle cx="42" cy="107" r="5" fill="#f59e0b"/>
-          <text x="58" y="104" fill="#f8fafc" font-family="Inter,sans-serif" font-size="11.5" font-weight="500">Upgrade Authority Check</text>
-          <text x="58" y="119" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="9.5">Program bytecode SHA-256 unchanged</text>
-          <rect x="22" y="140" width="276" height="42" rx="9" fill="#11121e" stroke="rgba(148,163,184,0.16)"/>
+          <text x="58" y="104" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="11.5" font-weight="500">Upgrade Authority Check</text>
+          <text x="58" y="119" fill="#93939f" font-family="IBM Plex Mono,monospace" font-size="9.5">Program bytecode SHA-256 unchanged</text>
+          <rect x="22" y="140" width="276" height="42" rx="9" fill="#0b0b0e" stroke="rgba(255,255,255,0.12)"/>
           <text x="38" y="165" fill="#646e84" font-family="IBM Plex Mono,monospace" font-size="9.5">Polling every 45s · Local SQLite alerts</text>
         </svg>`,
       },

@@ -4,26 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0c14">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050506">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9fc">
   <title>Casebook · Solana &amp; Cross-Chain Forensics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c14'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261214j">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050506'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=20261215l">
   <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
-  <script src="app.js?v=20261214j" defer></script>
-  <script src="wallet-auth.js?v=20261214j" defer></script>
-  <script src="investigate.js?v=20261214f" defer></script>
-  <script src="protocols.js?v=20261214j" defer></script>
-  <script src="cases-graph.js?v=20261214j" defer></script>
-  <script src="intel-tools.js?v=20261214j" defer></script>
-  <script src="experience.js?v=20261214i" defer></script>
+  <script src="app.js?v=20261215a" defer></script>
+  <script src="wallet-auth.js?v=20261215a" defer></script>
+  <script src="investigate.js?v=20261215k" defer></script>
+  <script src="protocols.js?v=20261215j" defer></script>
+  <script src="cases-graph.js?v=20261215k" defer></script>
+  <script src="proof-bundles.js?v=20261215a" defer></script>
+  <script src="intel-tools.js?v=20261215k" defer></script>
+  <script src="experience.js?v=20261215k" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main workspace</a>
@@ -161,7 +162,7 @@
                     <button type="button" class="hero-trending-item is-featured" data-hero-action="inspect"
                             data-hero-value="0xbf01878d90c2d483f6bf948b4518267f59421c9f0b89b627b6dd7803f3b478e0">
                       <div class="hero-trending-left">
-                        <span class="hero-trending-icon" aria-hidden="true"><img src="anadu-avatar.png" alt=""></span>
+                        <span class="hero-trending-icon is-round" aria-hidden="true"><img src="logos/wbtc.png?v=20261215j" alt=""></span>
                         <div style="min-width:0">
                           <div class="hero-trending-title">$609K zero-ETH WBTC drain · 0xbf01…78e0</div>
                         </div>
@@ -172,7 +173,7 @@
                     <button type="button" class="hero-trending-item" data-hero-action="anadu"
                             data-hero-value="Investigate vitalik.eth: resolve its address, check balance, recent activity, and flag any address-poisoning dust.">
                       <div class="hero-trending-left">
-                        <span class="hero-trending-icon" aria-hidden="true">Ξ</span>
+                        <span class="hero-trending-icon" aria-hidden="true"><img src="logos/ens.svg?v=20261215j" alt=""></span>
                         <div style="min-width:0">
                           <div class="hero-trending-title">vitalik.eth · ENS lookup and spoof scan</div>
                         </div>
@@ -183,7 +184,7 @@
                     <button type="button" class="hero-trending-item" data-hero-action="trace"
                             data-hero-value="ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv">
                       <div class="hero-trending-left">
-                        <span class="hero-trending-icon" aria-hidden="true">S</span>
+                        <span class="hero-trending-icon" aria-hidden="true"><img src="logos/pumpswap.png?v=20261215j" alt=""></span>
                         <div style="min-width:0">
                           <div class="hero-trending-title">PumpSwap nested CPI and Lean 4 lamport check</div>
                         </div>
@@ -194,7 +195,7 @@
                     <button type="button" class="hero-trending-item" data-hero-action="anadu"
                             data-hero-value="Trace this Solana cross-chain bridge transaction and verify its destination chain leg: 4Q8YuFG241guzDtcq96V61Z959guNa68e2MKPCytjeRPQ6sC8Q9D2S7Y63ywKBbaJvEJeqBtZx6oJfzcnnxBcsWw">
                       <div class="hero-trending-left">
-                        <span class="hero-trending-icon" aria-hidden="true">⇄</span>
+                        <span class="hero-trending-icon is-rounded" aria-hidden="true"><img src="logos/mayan.png?v=20261215j" alt=""></span>
                         <div style="min-width:0">
                           <div class="hero-trending-title">1,109 SOL to 43.88 ETH Mayan Swift exit</div>
                         </div>
@@ -204,7 +205,14 @@
 
                     <button type="button" class="hero-trending-item" data-hero-action="explorer">
                       <div class="hero-trending-left">
-                        <span class="hero-trending-icon" aria-hidden="true">●</span>
+                        <span class="hero-trending-icon is-pair" aria-hidden="true">
+                          <span class="pair-coin pair-sol">
+                            <svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="cb-hero-sol" x1="3" y1="20" x2="21" y2="4" gradientUnits="userSpaceOnUse"><stop stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M5.2 16.3a.8.8 0 01.57-.24h13.8a.4.4 0 01.28.68l-2.75 2.75a.8.8 0 01-.57.24H2.73a.4.4 0 01-.28-.68l2.75-2.75zm0-11.8a.8.8 0 01.57-.24h13.8a.4.4 0 01.28.68L17.1 7.7a.8.8 0 01-.57.24H2.73a.4.4 0 01-.28-.68L5.2 4.5zm13.9 5.88a.8.8 0 00-.57-.24H4.73a.4.4 0 00-.28.68l2.75 2.75a.8.8 0 00.57.24h13.8a.4.4 0 00.28-.68l-2.75-2.75z" fill="url(#cb-hero-sol)"/></svg>
+                          </span>
+                          <span class="pair-coin pair-eth">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3L6.6 12.1 12 15.3l5.4-3.2L12 3z" fill="#FFFFFF" fill-opacity="0.92"/><path d="M12 3v12.3l5.4-3.2L12 3z" fill="#DCE6FF"/><path d="M12 16.5L6.6 13.3 12 21l5.4-7.7-5.4 3.2z" fill="#FFFFFF" fill-opacity="0.92"/><path d="M12 16.5V21l5.4-7.7-5.4 3.2z" fill="#DCE6FF"/></svg>
+                          </span>
+                        </span>
                         <div style="min-width:0">
                           <div class="hero-trending-title">Live Solana and Ethereum finalized blocks</div>
                         </div>
@@ -304,8 +312,8 @@
                   <circle cx="314" cy="110" r="3" fill="var(--accent)" opacity="0.85"/>
 
                   <!-- Central Casebook Core Hexagon with Centered Live Mosaic Matrix -->
-                  <polygon points="218,52 270,81 270,139 218,168 166,139 166,81" fill="#11121e" stroke="rgba(122,167,255,0.6)" stroke-width="1.5"/>
-                  <polygon points="218,61 262,86 262,134 218,159 174,134 174,86" fill="#0d0e18" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
+                  <polygon points="218,52 270,81 270,139 218,168 166,139 166,81" fill="#0b0b0e" stroke="rgba(103,232,249,0.55)" stroke-width="1.5"/>
+                  <polygon points="218,61 262,86 262,134 218,159 174,134 174,86" fill="#060608" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
                   <g id="arch-mosaic" opacity="0.92">
                     <rect class="mosaic-px" x="198.5" y="81" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="209" y="81" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="219.5" y="81" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="230" y="81" width="7.5" height="7.5" rx="1.5"/>
                     <rect class="mosaic-px" x="198.5" y="91.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="209" y="91.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="219.5" y="91.5" width="7.5" height="7.5" rx="1.5"/><rect class="mosaic-px" x="230" y="91.5" width="7.5" height="7.5" rx="1.5"/>
@@ -336,7 +344,7 @@
 
               <div class="pipeline-resolved-card">
                 <div class="pipeline-res-left">
-                  <img src="anadu-avatar.png" alt="Anadu" class="pipeline-res-avatar" width="44" height="44">
+                  <img src="anadu-avatar.png?v=20261215j" alt="Anadu" class="pipeline-res-avatar" width="44" height="44">
                   <div style="min-width:0">
                     <div id="pipeline-res-title" class="pipeline-res-title">Zero-ETH WBTC drain decoded</div>
                     <div id="pipeline-res-meta" class="pipeline-res-meta">12.7019 WBTC ($609,000) · Split 6.3 + 6.4017 WBTC · 3 spoof tokens isolated</div>
@@ -383,7 +391,7 @@
                     <div class="demo-spot-group">CASEBOOK MATCHES</div>
                     <div class="demo-spot-row is-selected" id="demo-spot-hit">
                       <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                        <img src="anadu-avatar.png" alt="" width="22" height="22" style="border-radius:5px">
+                        <img src="anadu-avatar.png?v=20261215j" alt="" class="anadu-portrait" width="22" height="22">
                         <div style="min-width:0">
                           <div class="small" style="font-weight:500">Zero-ETH WBTC Drain · 0xbf01…78e0</div>
                           <div class="mono xs muted">12.7019 WBTC ($609,000) · Block #26,617,463</div>
@@ -410,7 +418,7 @@
                 <div class="cinema-scene cinema-terminal-scene" id="demo-terminal-scene" hidden>
                   <div class="demo-term-header">
                     <div style="display:flex;align-items:center;gap:12px;min-width:0">
-                      <img src="anadu-avatar.png" alt="Anadu" width="34" height="34" style="border-radius:8px;border:1px solid var(--line-strong)">
+                      <img src="anadu-avatar.png?v=20261215j" alt="Anadu" class="anadu-portrait" width="34" height="34">
                       <div style="min-width:0">
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                           <strong style="font-size:15px">Zero-ETH WBTC Drain</strong>
@@ -435,11 +443,12 @@
                       </div>
                       <div class="mg-anadu-head" style="padding:10px 12px 6px">
                         <div class="anadu-anim-stage">
-                          <span class="anadu-anim-pulse" aria-hidden="true"></span>
-                          <span class="anadu-anim-orbit" aria-hidden="true"></span>
-                          <span class="anadu-anim-corners" aria-hidden="true"></span>
-                          <img src="anadu-avatar.png" alt="Anadu" class="anadu-anim-avatar" width="34" height="34">
-                          <span class="anadu-anim-scan" aria-hidden="true"></span>
+                          <img src="anadu-avatar.png?v=20261215j" alt="Anadu" class="anadu-stance-img" data-stance="idle" width="56" height="56">
+                          <img src="anadu-stance-thinking.png?v=20261215j" alt="Anadu thinking" class="anadu-stance-img" data-stance="thinking" width="56" height="56">
+                          <img src="anadu-stance-reasoning.png?v=20261215j" alt="Anadu reasoning" class="anadu-stance-img" data-stance="reasoning" width="56" height="56">
+                          <img src="anadu-stance-searching.png?v=20261215j" alt="Anadu searching onchain" class="anadu-stance-img" data-stance="searching" width="56" height="56">
+                          <img src="anadu-stance-tools.png?v=20261215j" alt="Anadu calling tools" class="anadu-stance-img" data-stance="tools" width="56" height="56">
+                          <img src="anadu-stance-lean.png?v=20261215j" alt="Anadu implementing Lean 4" class="anadu-stance-img" data-stance="lean" width="56" height="56">
                         </div>
                         <div style="min-width:0;flex:1">
                           <div id="mg-anadu-status" class="xs" style="font-weight:500;color:var(--text)">Decoding 0xbf01…78e0 logs</div>
@@ -469,22 +478,22 @@
                           <path class="mg-packet mg-packet-2" d="M98 92 C142 92, 152 132, 204 132"/>
 
                           <g class="mg-node mg-node-1">
-                            <rect x="8" y="66" width="90" height="52" rx="8" fill="#141625" stroke="#f43f5e" stroke-width="1.5"/>
-                            <text x="53" y="88" text-anchor="middle" fill="#f8fafc" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Drainer</text>
-                            <text x="53" y="104" text-anchor="middle" fill="#8b95ab" font-family="IBM Plex Mono,monospace" font-size="8.5">0xbf01…78e0</text>
+                            <rect x="8" y="66" width="90" height="52" rx="8" fill="#111115" stroke="#f43f5e" stroke-width="1.5"/>
+                            <text x="53" y="88" text-anchor="middle" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Drainer</text>
+                            <text x="53" y="104" text-anchor="middle" fill="#93939f" font-family="IBM Plex Mono,monospace" font-size="8.5">0xbf01…78e0</text>
                           </g>
                           <g class="mg-node mg-node-2">
-                            <rect x="204" y="16" width="166" height="48" rx="8" fill="#141625" stroke="#4f86f7" stroke-width="1.5"/>
-                            <text x="216" y="37" fill="#f8fafc" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Split A · 6.30 WBTC</text>
-                            <text x="216" y="52" fill="#7aa7ff" font-family="IBM Plex Mono,monospace" font-size="8.5">Block #26,617,482</text>
+                            <rect x="204" y="16" width="166" height="48" rx="8" fill="#111115" stroke="#38bdf8" stroke-width="1.5"/>
+                            <text x="216" y="37" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Split A · 6.30 WBTC</text>
+                            <text x="216" y="52" fill="#67e8f9" font-family="IBM Plex Mono,monospace" font-size="8.5">Block #26,617,482</text>
                           </g>
                           <g class="mg-node mg-node-3">
-                            <rect x="204" y="108" width="166" height="48" rx="8" fill="#141625" stroke="#22c55e" stroke-width="1.5"/>
-                            <text x="216" y="129" fill="#f8fafc" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Split B · 6.4017 WBTC</text>
+                            <rect x="204" y="108" width="166" height="48" rx="8" fill="#111115" stroke="#22c55e" stroke-width="1.5"/>
+                            <text x="216" y="129" fill="#f5f5f7" font-family="Inter,sans-serif" font-size="10.5" font-weight="500">Split B · 6.4017 WBTC</text>
                             <text x="216" y="144" fill="#4ade80" font-family="IBM Plex Mono,monospace" font-size="8.5">Block #26,617,487</text>
                           </g>
                           <g class="mg-node mg-node-spoof">
-                            <rect x="204" y="169" width="166" height="26" rx="6" fill="#141625" stroke="rgba(244,63,94,0.5)" stroke-dasharray="4 3"/>
+                            <rect x="204" y="169" width="166" height="26" rx="6" fill="#111115" stroke="rgba(244,63,94,0.5)" stroke-dasharray="4 3"/>
                             <text x="214" y="185" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="8.5" text-decoration="line-through">WΒTC dust</text>
                             <text x="360" y="185" text-anchor="end" fill="#fb7185" font-family="IBM Plex Mono,monospace" font-size="8">DROPPED</text>
                           </g>
@@ -693,10 +702,17 @@
       <section id="investigate" data-view="investigate" aria-labelledby="investigate-title" hidden>
         <div class="investigate-split">
           <!-- Left: Autonomous Anadu -->
-          <section class="anadu-pane" aria-label="Anadu autonomous investigator">
+          <section class="anadu-pane" data-stance="idle" aria-label="Anadu autonomous investigator">
             <header class="anadu-header">
               <div class="anadu-title-wrap">
-                <img src="anadu-avatar.png" class="anadu-orb" alt="Anadu" width="36" height="36">
+                <div class="anadu-orb-wrap">
+                  <img src="anadu-avatar.png?v=20261215j" class="anadu-stance-img" data-stance="idle" alt="Anadu" width="40" height="40">
+                  <img src="anadu-stance-thinking.png?v=20261215j" class="anadu-stance-img" data-stance="thinking" alt="Anadu thinking" width="40" height="40">
+                  <img src="anadu-stance-reasoning.png?v=20261215j" class="anadu-stance-img" data-stance="reasoning" alt="Anadu reasoning" width="40" height="40">
+                  <img src="anadu-stance-searching.png?v=20261215j" class="anadu-stance-img" data-stance="searching" alt="Anadu searching onchain" width="40" height="40">
+                  <img src="anadu-stance-tools.png?v=20261215j" class="anadu-stance-img" data-stance="tools" alt="Anadu calling tools" width="40" height="40">
+                  <img src="anadu-stance-lean.png?v=20261215j" class="anadu-stance-img" data-stance="lean" width="40" height="40">
+                </div>
                 <div>
                   <h1 id="investigate-title" style="font-size:15px;font-weight:500">Anadu</h1>
                   <p id="anadu-backend-label" class="muted xs">Autonomous investigator · Live tools &amp; Lean 4</p>
@@ -729,15 +745,31 @@
 
             <div class="anadu-composer-wrap">
               <form id="anadu-chat-form" class="composer-box" novalidate>
+                <div id="anadu-attached-files" class="composer-attachments" hidden></div>
+                <input id="anadu-case-file-input" type="file" accept=".json,.casebook.json,.csv,.txt,application/json" hidden>
+                <input id="anadu-image-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
                 <textarea id="anadu-chat-input" name="question" rows="2" spellcheck="true"
                           aria-label="Prompt Anadu"
-                          placeholder="Ask Anadu to investigate any wallet, .sol / .eth name, program, or transaction…"></textarea>
+                          placeholder="Ask Anadu to trace a wallet, paste a screenshot or tweet URL, or attach a case file…"></textarea>
                 <div class="composer-footer">
-                  <label class="toggle-check">
-                    <input type="checkbox" id="anadu-deep-mode" checked>
-                    <span>Autonomous multi-step trace</span>
-                  </label>
-                  <button type="submit" class="btn primary compact">Run</button>
+                  <div class="composer-left-tools">
+                    <button type="button" id="anadu-attach-btn" class="btn ghost xs attach-case-btn" data-tip="Add a case file (.casebook.json, .json, .csv, .txt) to this session">
+                      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M13.2 7.2L7.7 12.7a3.2 3.2 0 01-4.5-4.5l6.1-6.1a2.1 2.1 0 013 3L6.2 11.2a1 1 0 01-1.4-1.4L10.3 4.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                      <span>Attach Case</span>
+                    </button>
+                    <button type="button" id="anadu-image-btn" class="btn ghost xs attach-case-btn" data-tip="Upload or paste an incident screenshot (PNG, JPEG, WebP) for OCR lead extraction">
+                      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="5.6" cy="6.4" r="1" fill="currentColor"/><path d="M3 11.5l3-3 2.2 2.1 2.1-2.2 2.7 3.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Screenshot</span>
+                    </button>
+                    <label class="toggle-check">
+                      <input type="checkbox" id="anadu-deep-mode" checked>
+                      <span>Autonomous multi-step trace</span>
+                    </label>
+                  </div>
+                  <button type="submit" class="btn primary compact anadu-send-btn">
+                    <span>Send</span>
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
                 </div>
               </form>
             </div>
@@ -749,6 +781,7 @@
               <input id="case-title-input" type="text" placeholder="Untitled investigation…" style="flex:1;min-width:150px">
               <select id="graph-asset-filter" aria-label="Filter asset"><option value="">All assets</option></select>
               <button type="button" id="graph-save-case" class="btn secondary xs">Save</button>
+              <button type="button" id="graph-focus-toggle" class="btn ghost xs" aria-pressed="false" data-tip="Hide Anadu for a full-width flow canvas">Focus Canvas</button>
               <div class="menu-wrap">
                 <button type="button" id="graph-export-toggle" class="btn ghost xs">Export ▾</button>
                 <div id="graph-export-menu" class="menu-popover" hidden>
@@ -948,7 +981,16 @@
             </div>
 
             <div id="desk-timeline" class="desk-grid">
-              <section class="panel"><div id="desk-timeline-body"></div></section>
+              <section class="panel">
+                <form id="wallet-utc-form" class="wallet-utc-bar" aria-label="Jump to UTC window">
+                  <input id="wallet-utc-input" name="around_utc" required spellcheck="false" autocomplete="off" placeholder="Jump to UTC time (e.g. 2026-12-14T21:12Z)" aria-label="UTC timestamp">
+                  <select name="window_minutes" aria-label="Window size"><option value="30">±30m</option><option value="90" selected>±90m</option><option value="360">±6h</option><option value="1440">±24h</option></select>
+                  <button type="submit" class="btn secondary xs">Jump UTC</button>
+                  <button type="button" id="wallet-utc-reset" class="btn ghost xs" hidden>Clear</button>
+                </form>
+                <div id="wallet-utc-result" hidden></div>
+                <div id="desk-timeline-body"></div>
+              </section>
               <aside class="panel receipt-pane"><header class="panel-head"><h2 id="receipt-pane-title" tabindex="-1">Selected Receipt</h2></header><div id="desk-receipt"></div></aside>
             </div>
 
@@ -1069,6 +1111,18 @@
             </form>
             <p id="scorecard-status" class="status-line" role="status" hidden></p>
             <div id="scorecard-result" class="panel-body" hidden></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>Solana Transaction Simulator (Dry-Run)</h2><p>Simulates a base64 transaction via RPC with signature verification off. Nothing is broadcast.</p></div></div>
+            <form id="simulate-form" class="form-grid">
+              <label>Base64 transaction
+                <textarea name="tx_base64" rows="2" required spellcheck="false" placeholder="Paste base64-encoded Solana transaction bytes…"></textarea>
+              </label>
+              <div class="head-actions"><button type="submit" class="btn primary compact">Simulate</button></div>
+            </form>
+            <p id="simulate-status" class="status-line" role="status" hidden></p>
+            <div id="simulate-result" class="panel-body" hidden></div>
           </section>
         </div>
 
@@ -1210,6 +1264,15 @@
               <div class="small-heading">Recent Anadu Investigations</div>
               <div id="dash-recent-threads" class="dash-threads-list">
                 <p class="desk-note">No saved Anadu threads yet.</p>
+              </div>
+            </div>
+            <div class="dash-threads-wrap" style="border-top:1px solid var(--line)">
+              <div class="panel-head" style="padding:0 0 6px;border:0">
+                <div class="small-heading">Published Proof Bundles</div>
+                <a href="#case" id="dash-verify-bundle-btn" class="btn ghost xs">Verify Bundle File</a>
+              </div>
+              <div id="dash-published-bundles" class="dash-threads-list">
+                <p class="desk-note">No published proof bundles for this workspace yet.</p>
               </div>
             </div>
           </section>
@@ -1440,6 +1503,32 @@
             </section>
           </div>
 
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head"><div><h2>Protocol Discovery</h2><p>Find a protocol on DefiLlama and GitHub: TVL trend, official links, repos, and candidate on-chain addresses.</p></div></div>
+              <form id="protocol-disc-form" class="form-grid">
+                <div class="form-row">
+                  <input name="query" required spellcheck="false" placeholder="Protocol name (e.g. Lavarage, Kamino)…">
+                  <button type="submit" class="btn primary compact">Discover</button>
+                </div>
+              </form>
+              <p id="protocol-disc-status" class="status-line" role="status" hidden></p>
+              <div id="protocol-disc-result" class="panel-body" hidden></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><div><h2>Social Incident Post</h2><p>Pull the text of a public X post and extract handles, timestamps, addresses, and signatures.</p></div></div>
+              <form id="social-post-form" class="form-grid">
+                <div class="form-row">
+                  <input name="url" type="url" required placeholder="https://x.com/handle/status/…">
+                  <button type="submit" class="btn primary compact">Fetch Post</button>
+                </div>
+              </form>
+              <p id="social-post-status" class="status-line" role="status" hidden></p>
+              <div id="social-post-result" class="panel-body" hidden></div>
+            </section>
+          </div>
+
           <section class="panel">
             <div class="panel-head"><div><h2>Off-Chain Evidence Locker</h2><p>Pin redacted off-chain notes with explicit corroboration tiers and SHA-256 provenance.</p></div></div>
             <form id="osint-intake-form" class="form-grid">
@@ -1466,7 +1555,7 @@
             <div class="kpi-card"><span class="kpi-label">Active Agent</span><strong class="kpi-value mono">Anadu</strong><span class="kpi-sub">Qwen4-35B-A3B · Rank-16 LoRA</span></div>
             <div class="kpi-card"><span class="kpi-label">Live Mainnet Benchmark</span><strong class="kpi-value mono accent-text">14 / 14 (100%)</strong><span class="kpi-sub">All grounded · 21 tool reads</span></div>
             <div class="kpi-card"><span class="kpi-label">Protocol Regressions</span><strong class="kpi-value mono accent-text">4 / 5</strong><span class="kpi-sub">Stake Pool &amp; Privacy Cash</span></div>
-            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">80 / 80 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">101 / 101 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
           </div>
           <section class="panel">
             <div class="panel-head"><div><h2>Anadu Training Ledger</h2><p>Verified progression across NVIDIA T4 (16 GB) and NVIDIA L40S (48 GB) runs.</p></div></div>
@@ -1481,6 +1570,40 @@
                 <tbody id="capability-rows"></tbody>
               </table>
             </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 5: VERIFIABLE PROOF BUNDLE & PUBLIC CASE VIEW (#case/<id>)
+           ================================================================ -->
+      <section id="case-view" data-view="case" aria-labelledby="case-view-title" hidden>
+        <div class="view-header">
+          <div>
+            <span class="overline">TAMPER-EVIDENT FORENSIC PROOF</span>
+            <h1 id="case-view-title">Verifiable Case Bundle</h1>
+          </div>
+          <div class="head-actions">
+            <label class="btn secondary compact bundle-upload-label">
+              Verify .casebook.json
+              <input id="case-file-input" type="file" accept=".json,.casebook.json,application/json" hidden>
+            </label>
+            <a href="#investigate" class="btn ghost compact">Back to Anadu</a>
+          </div>
+        </div>
+        <p id="case-view-status" class="status-line" role="status" hidden></p>
+        <div class="stack">
+          <section id="case-verify-banner" class="panel bundle-verify-banner"></section>
+          <div id="case-verify-checks" class="bundle-check-grid"></div>
+          <div id="case-bundle-body" class="stack"></div>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Recent Published Proof Bundles</h3>
+                <p class="muted xs">Click any published investigation to independently verify SHA-256 receipts, Ed25519 signature, and Lean 4 proofs.</p>
+              </div>
+            </div>
+            <div id="case-public-list"></div>
           </section>
         </div>
       </section>
@@ -1565,7 +1688,7 @@
           <button type="button" id="onboarding-skip" class="btn ghost xs">Skip</button>
         </div>
         <div style="display:flex;align-items:center;gap:14px">
-          <img src="anadu-avatar.png" alt="Anadu" width="52" height="52" style="border-radius:12px;border:1px solid var(--line-strong)">
+          <img src="anadu-avatar.png?v=20261215j" alt="Anadu" class="anadu-portrait" width="52" height="52">
           <div>
             <div id="onboarding-art-title" style="font-size:17px;font-weight:400;color:var(--text)">Autonomous Solana &amp; Multi-Chain Forensics</div>
             <div id="onboarding-art-sub" class="small muted" style="margin-top:3px">One terminal for tracing drains, auditing programs, and proving totals in Lean 4.</div>

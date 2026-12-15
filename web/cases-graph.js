@@ -773,6 +773,18 @@
   // Start completely clean — never auto-load a static case!
   clearGraph("");
 
+  // Focus Canvas: hide the Anadu pane so manual analysts get a full-width flow canvas
+  el("graph-focus-toggle")?.addEventListener("click", ev => {
+    const split = document.querySelector(".investigate-split");
+    if (!split) return;
+    const on = split.classList.toggle("is-canvas-focus");
+    const btn = ev.currentTarget;
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? "Show Anadu" : "Focus Canvas";
+    btn.dataset.tip = on ? "Bring back the Anadu panel" : "Hide Anadu for a full-width flow canvas";
+    requestAnimationFrame(() => fitToView());
+  });
+
   window.CasebookGraph = {
     clearGraph,
     fitToView,
