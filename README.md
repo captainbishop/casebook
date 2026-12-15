@@ -17,6 +17,7 @@
   <a href="#try-the-live-app">Live app</a> ·
   <a href="#workspaces">Workspaces</a> ·
   <a href="#anadu-and-verified-forensics">Anadu</a> ·
+  <a href="#on-chain-agent-and-lean-4-kernel-inscription">Inscription</a> ·
   <a href="#what-you-can-do-today">Capabilities</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#why-solana">Why Solana</a> ·
@@ -81,6 +82,15 @@ Casebook checks numerical and chronological claims against `proofs/Casebook.lean
 - **Market replay checks:** Verifies spot signed flow, perp flow after removing the largest taker, and deduplicated prediction owner counts (`scripts/workflow.py`).
 
 If Lean is not installed locally, Casebook reports `lean_available: false` and keeps all underlying receipts visible. [Lean rules](proofs/Casebook.lean) · [Verification bridge](scripts/verification.py)
+
+### On-chain agent and Lean 4 kernel inscription
+
+Forensic reports and exchange freeze dossiers face a classic auditability challenge: GitHub repositories can be force-pushed, hosted servers can go offline, and AI system prompts or verification scripts can be quietly edited after a verdict is published. Casebook solves this by allowing investigators to **inscribe Anadu's specification and Lean 4 math kernel directly onto Solana mainnet** (`Workspace -> Benchmarks -> Solana Agent Inscription`).
+
+- **1-tx Anchor Memo (`~0.000005 SOL`):** Writes a permanent, timestamped SHA-256 commitment of Anadu's 28-tool brain specification, `proofs/Casebook.lean`, and LoRA manifest into Solana mainnet history via the official Memo v2 program (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`). Anyone can verify years later which exact investigator and theorem kernel existed at that block height.
+- **Tier 3 raw-bytes Lean 4 kernel inscription (`6` txs / `~0.00003 SOL`, or `17` txs / `~0.000085 SOL` with brain spec):** Compresses the full source code of `proofs/Casebook.lean` with `zlib` + Base64 into `<= 500`-byte `CB3` Solana Memo v2 frames with deterministic lossless SHA-256 round-trip verification. Even if GitHub or any server disappears, anyone can pull those transactions from Solana, reassemble `Casebook.lean` byte-for-byte, and re-verify any `.casebook.json` proof bundle from scratch.
+- **Tier 2 permanent weight storage (Arweave / Irys paid in SOL):** Packages the full upload manifest and tags for storing Anadu's `~180 MB` LoRA weights permanently on Arweave/Irys (paid in SOL) and anchoring the permanent `ar://` pointer inside a Solana Memo transaction.
+- **Non-custodial wallet signing:** Casebook never holds private keys. `POST /api/agent/inscription-tx` builds an unsigned Memo v2 transaction for your connected wallet (`Phantom`, `Solflare`, `Jupiter`, `Backpack`, `OKX`, or Wallet Standard) to review and sign, while `POST /api/agent/inscription-broadcast` strictly rejects any non-Memo instruction. [Inscription packager](scripts/inscribe_agent.py)
 
 ### Training and blind mainnet benchmarks
 
