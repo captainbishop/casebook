@@ -3398,8 +3398,8 @@ tbody tr.selected { background: var(--brand-tint); }
     -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
   }
   .visual-carousel-track {
-    animation: visual-marquee 58s linear infinite;
-    gap: 12px;
+    animation: tools-slide 44s linear infinite;
+    gap: 18px;
   }
   .tool-visual-card { flex: 0 0 min(290px, 78vw); }
 }

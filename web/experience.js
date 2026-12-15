@@ -869,7 +869,7 @@
       {
         title: "Anadu Agent",
         badge: "AI · LIVE TOOLS",
-        desc: "Ask in plain English or crypto slang. Streams reasoning, calls 20 live tools, and pauses anytime with Stop & Steer.",
+        desc: "Ask in plain English or crypto slang. Streams reasoning, calls 29 live tools, and pauses anytime with Stop & Steer.",
         run: () => window.Casebook?.selectView?.("investigate"),
         svg: `<svg viewBox="0 0 320 210" fill="none">
           <rect x="18" y="18" width="284" height="174" rx="10" fill="#09090b" stroke="rgba(255,255,255,0.16)"/>
