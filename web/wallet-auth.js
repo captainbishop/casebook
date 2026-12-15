@@ -134,6 +134,33 @@
     }
   }
 
+  async function signMessage(message) {
+    const found = detectSolanaProvider();
+    if (!found) {
+      throw new Error("No Solana wallet extension detected (Phantom, Solflare, or Backpack).");
+    }
+    const { name, provider } = found;
+    let pubkey = (provider.publicKey || session?.wallet)?.toString?.();
+    if (!pubkey || !provider.isConnected) {
+      const conn = await provider.connect();
+      pubkey = (conn?.publicKey || provider.publicKey)?.toString?.();
+    }
+    if (!pubkey) throw new Error(`${name} did not return a Solana public key.`);
+    if (session?.wallet && pubkey !== session.wallet) {
+      throw new Error(`Connected ${name} key (${shortAddr(pubkey)}) differs from signed-in wallet (${shortAddr(session.wallet)}).`);
+    }
+    if (typeof provider.signMessage !== "function") {
+      throw new Error(`${name} does not support off-chain message signing.`);
+    }
+    const encoded = new TextEncoder().encode(String(message || ""));
+    const signed = await provider.signMessage(encoded, "utf8");
+    const sigBytes = signed?.signature || signed;
+    if (!sigBytes || sigBytes.length !== 64) {
+      throw new Error("Wallet returned an unexpected signature format.");
+    }
+    return { wallet: pubkey, signature: bytesToBase64(sigBytes), provider: name };
+  }
+
   async function disconnectWallet() {
     const found = detectSolanaProvider();
     try { await found?.provider?.disconnect?.(); } catch {}
@@ -182,6 +209,7 @@
     isAuthenticated: () => Boolean(session?.wallet && session?.token),
     authHeaders,
     connectWallet,
+    signMessage,
     disconnectWallet,
     onAuthChange(fn) {
       listeners.push(fn);

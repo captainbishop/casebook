@@ -10,7 +10,7 @@
   <a href="#what-you-can-do-today"><img src="https://img.shields.io/badge/Multi--chain-SOL%20%2B%20EVM%20%2B%20BTC%20%2B%20Tron-394149?style=flat-square" alt="Multi-chain Solana, EVM, Bitcoin, and Tron"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Bridges-CCTP%20%2B%20Relay%20%2B%20Mayan%20%2B%20deBridge%20%2B%20Socket-394149?style=flat-square" alt="Five bridge protocols"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Pricing-CoinGecko%20%2B%20GeckoTerminal-246047?style=flat-square" alt="CoinGecko and GeckoTerminal pricing"></a>
-  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-88%20passing-246047?style=flat-square" alt="88 passing tests"></a>
+  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-93%20passing-246047?style=flat-square" alt="93 passing tests"></a>
 </p>
 
 <p align="center">
@@ -97,7 +97,7 @@ Anadu uses a rank-16 LoRA adapter (`14,254,080` trainable parameters, verified t
 | Area | Available in Casebook |
 | --- | --- |
 | Autonomous agent and reports | Chat naturally with Anadu, inspect streamed reasoning and live tool steps, stop and steer mid-run, trigger Canvas-to-Anadu node actions (`Trace Outflows`, `Attribution`), verify observations automatically with Lean 4, and generate whole-thread forensic dossiers, ≤280-char social threads, Markdown exports, and printable PDF briefs. |
-| Wallet auth and Analyst Dashboard | Sign in with any Solana wallet via Ed25519 challenge-response (`wallet_auth.py`), persist wallet-scoped threads, saved flow canvases, labels, and watchlists, and claim prior local workspace items in one click. |
+| Wallet auth, Analyst Dashboard, and proof bundles | Sign in with any Solana wallet via Ed25519 challenge-response (`wallet_auth.py`), persist wallet-scoped threads, saved flow canvases, labels, and watchlists, and publish Ed25519-signed `casebook.proof-bundle.v1` artifacts with shareable `#case/<id>` verification links (`proof_bundle.py`). |
 | Live network pulse | View pre-warmed Solana finalized slots, TPS, epoch progress, Ethereum head blocks, gas fees, clickable recent transactions, and live SOL/ETH/BTC prices on Inspect. |
 | Solana CPI and program auditing | Decode nested CPI trees, address lookup tables, Anchor IDLs bound to deployment slots, upgrade diffs, executable SHA-256 hashes, verified builds, raw Anchor PDAs, and Token-2022 extensions. |
 | Multi-tx exploit scorecard | Aggregate 1 to 15 finalized Solana signatures to separate pool burns, attacker extraction, flash-loan lenders, and validator tips with Lean 4 per-mint proofs. |
@@ -174,7 +174,7 @@ Run the automated test suite from the repository root (works without deployment 
 .\.venv\Scripts\python.exe -m unittest discover -s test
 ```
 
-All 88 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
+All 93 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/train_qwen4.py verify-data
@@ -196,7 +196,7 @@ All 88 unit tests pass with Lean 4 enabled. You can also verify the pinned train
 | [scripts/](scripts/) | Local API server, Anadu agent, forensic engines, training and benchmark CLI |
 | [proofs/](proofs/) | Pinned Lean 4.36.0 toolchain and formal verification theorems (`Casebook.lean`) |
 | [model/](model/) | Frozen market replay fills, protocol benchmarks, case artifacts, and Qwen4 training records |
-| [test/](test/) | 88 unit and Lean 4 integration tests covering every engine |
+| [test/](test/) | 93 unit and Lean 4 integration tests covering every engine |
 | [docs/](docs/) | Banner, architecture diagrams, live UI captures, architecture spec, and product design |
 
 ## License

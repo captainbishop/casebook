@@ -37,6 +37,7 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 | `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, runs `auto_verify_observations` for deterministic Lean 4 checks (chronology, split sums, native balance) over observed receipts, and executes deterministic failover when needed. |
 | `report_gen.py` | Synthesizes whole-thread investigations, observations, and Lean 4 proofs into chronological fund-flow tables, verified attribution vs. unverified off-chain lead sections, filtered spoof summaries, ≤280-character numbered social threads (`1/N ...`), and Markdown / printable PDF forensic dossiers with a SHA-256 receipt appendix. |
 | `wallet_auth.py` | Implements Solana Ed25519 challenge-response sign-in, replay-protected single-use nonces, and HMAC-SHA256 signed analyst session tokens (`CASEBOOK_SESSION_SECRET` or `~/.casebook/session.key`). |
+| `proof_bundle.py` | Packages canonical `casebook.proof-bundle.v1` artifacts (SHA-256 receipt digests, receipts Merkle root, Lean 4 proofs, graph, report), verifies Ed25519 off-chain attestations and live Lean 4 re-checks, and stores published bundles in `cases.sqlite3`. |
 | `evidence.py` | Finalized Solana JSON-RPC client (`CASEBOOK_SOLANA_RPC` with HTTP 401/403 failover to public mainnet RPC), base58 key validation, transfer parsing, and bounded backward SOL funding paths. |
 | `solana_trace.py` | Reconstructs outer and inner CPI trees, resolves address lookup tables, decodes Anchor IDLs against historical deployment slots, and calls Lean 4 for native lamport reconciliation. |
 | `programs.py`, `solana_accounts.py` | Reads Solana deployment slots, upgrade authorities, executable SHA-256 hashes, upgrade diffs (`~/.casebook/programs.sqlite3`), verified source commits, raw Anchor PDA accounts, Token-2022 extensions, stake accounts, and lookup tables. |
@@ -77,6 +78,7 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 - `GET /api/auth/me`, `POST /api/auth/challenge`, `POST /api/auth/verify`.
 - `GET / POST /api/threads`, `GET / DELETE /api/threads/<id>`, `POST /api/threads/claim`.
 - `GET /api/workspace`, `POST /api/workspace/claim`.
+- `GET /api/bundles`, `GET / DELETE /api/bundles/<id>`, `POST /api/bundles/prepare`, `POST /api/bundles`, `POST /api/bundles/verify`.
 
 ## Inference and LoRA serving
 
