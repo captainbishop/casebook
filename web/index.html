@@ -723,7 +723,11 @@
            1. ANADU + LIVE FLOW CANVAS (#investigate)
            ================================================================== -->
       <section id="investigate" data-view="investigate" aria-labelledby="investigate-title" hidden>
-        <div class="investigate-split">
+        <div id="mobile-investigate-switch" class="mobile-investigate-switch" role="tablist" aria-label="Workspace pane">
+          <button type="button" role="tab" data-mobile-pane="chat" aria-selected="true">Anadu Chat</button>
+          <button type="button" role="tab" data-mobile-pane="canvas" aria-selected="false">Flow Canvas</button>
+        </div>
+        <div class="investigate-split" data-mobile-active="chat">
           <!-- Left: Autonomous Anadu -->
           <section class="anadu-pane" data-stance="idle" aria-label="Anadu autonomous investigator">
             <header class="anadu-header">
@@ -1857,6 +1861,50 @@
         <button type="button" id="close-usecases-btn" class="btn ghost xs">Close</button>
       </div>
       <div id="usecases-grid" class="usecase-grid"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom App Navigation Bar (visible <= 860px) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <a href="#home" data-mobile-nav="home">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 9.2L10 3.8l6.5 5.4V16a1 1 0 01-1 1h-3.8v-4.2H8.3V17H4.5a1 1 0 01-1-1V9.2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <span>Home</span>
+    </a>
+    <a href="#investigate" data-mobile-nav="investigate">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5l1.6 4.2 4.4 1.3-4.4 1.3L10 14.5l-1.6-4.2L4 9l4.4-1.3L10 3.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <span>Anadu</span>
+    </a>
+    <a href="#explorer" data-mobile-nav="explorer">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M12.8 7.2l-1.6 4.1-4.1 1.6 1.6-4.1 4.1-1.6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      <span>Explorer</span>
+    </a>
+    <a href="#profile" data-mobile-nav="profile">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="7.2" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4.2 16.2c.9-2.6 3.1-4 5.8-4s4.9 1.4 5.8 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span>Profile</span>
+    </a>
+    <button type="button" id="mobile-tools-toggle" data-mobile-nav="ops" aria-expanded="false" aria-controls="mobile-tools-sheet">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="11.5" y="3.5" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="3.5" y="11.5" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="11.5" y="11.5" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+      <span>Tools</span>
+    </button>
+  </nav>
+
+  <!-- Mobile Tools Quick Sheet -->
+  <div id="mobile-tools-sheet" class="mobile-sheet-backdrop" hidden>
+    <div class="mobile-sheet" role="dialog" aria-modal="true" aria-label="Forensic tools navigation">
+      <div class="mobile-sheet-head">
+        <span class="mono xs muted">FORENSIC TOOLS</span>
+        <button type="button" id="mobile-tools-close" class="btn ghost xs" aria-label="Close tools">✕</button>
+      </div>
+      <div class="mobile-sheet-grid">
+        <button type="button" data-jump-view="explorer" data-jump-section="trench"><strong>Trench &amp; Rugger</strong><span>Slot-0 bundles &amp; traps</span></button>
+        <button type="button" data-jump-view="explorer" data-jump-section="traces"><strong>CPI &amp; Scorecard</strong><span>Lean 4 balance proofs</span></button>
+        <button type="button" data-jump-view="explorer" data-jump-section="bridges"><strong>5-Protocol Bridges</strong><span>CCTP, Mayan, Relay</span></button>
+        <button type="button" data-jump-view="explorer" data-jump-section="programs"><strong>Programs &amp; PDAs</strong><span>Anchor IDLs &amp; upgrades</span></button>
+        <button type="button" data-jump-view="ops" data-jump-section="monitors"><strong>Alerts &amp; Monitors</strong><span>Live breakout daemon</span></button>
+        <button type="button" data-jump-view="ops" data-jump-section="sql"><strong>SQL Studio</strong><span>Query indexed tables</span></button>
+        <button type="button" data-jump-view="ops" data-jump-section="intel"><strong>OSINT &amp; Archives</strong><span>.sol, .eth &amp; Wayback</span></button>
+        <button type="button" data-jump-view="ops" data-jump-section="ledger"><strong>On-Chain Inscription</strong><span>SPL Memo v2 &amp; verify</span></button>
+      </div>
     </div>
   </div>
 

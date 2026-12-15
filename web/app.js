@@ -196,6 +196,10 @@ function showView() {
     if (node.dataset.page === route.view) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   });
+  document.querySelectorAll("[data-mobile-nav]").forEach(node => {
+    if (node.dataset.mobileNav === route.view) node.setAttribute("aria-current", "page");
+    else node.removeAttribute("aria-current");
+  });
   const activeOpsSub = route.view === "ops" ? (route.params.get("section") || (route.legacy === "sql" ? "sql" : (route.legacy === "monitors" || route.legacy === "alerts" ? "monitors" : "cases"))) : "";
   document.querySelectorAll("[data-nav-section]").forEach(node => {
     if (route.view === "ops" && node.dataset.navSection === activeOpsSub) node.setAttribute("aria-current", "page");
@@ -896,6 +900,50 @@ const USE_CASES = [
   });
   document.addEventListener("click", ev => {
     if (toolsPop && !toolsPop.hidden && !toolsPop.contains(ev.target) && ev.target !== toolsBtn) closeTools();
+  });
+
+  // Mobile Tools Sheet & Mobile Anadu Chat / Flow Canvas switcher
+  const mSheet = find("#mobile-tools-sheet");
+  const mToggle = find("#mobile-tools-toggle");
+  const closeMobileSheet = () => {
+    if (mSheet) mSheet.hidden = true;
+    mToggle?.setAttribute("aria-expanded", "false");
+  };
+  mToggle?.addEventListener("click", () => {
+    if (!mSheet) return;
+    const nextOpen = mSheet.hidden;
+    mSheet.hidden = !nextOpen;
+    mToggle.setAttribute("aria-expanded", String(nextOpen));
+  });
+  find("#mobile-tools-close")?.addEventListener("click", closeMobileSheet);
+  mSheet?.addEventListener("click", ev => {
+    if (ev.target === mSheet) closeMobileSheet();
+  });
+  mSheet?.querySelectorAll("[data-jump-view]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const v = btn.dataset.jumpView;
+      const s = btn.dataset.jumpSection;
+      closeMobileSheet();
+      selectView(v, s ? new URLSearchParams({ section: s }) : null);
+    });
+  });
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && mSheet && !mSheet.hidden) closeMobileSheet();
+  });
+
+  const mInvSwitch = find("#mobile-investigate-switch");
+  const mInvSplit = find(".investigate-split");
+  mInvSwitch?.addEventListener("click", ev => {
+    const btn = ev.target.closest("[data-mobile-pane]");
+    if (!btn || !mInvSplit) return;
+    const pane = btn.dataset.mobilePane;
+    mInvSplit.dataset.mobileActive = pane;
+    mInvSwitch.querySelectorAll("[data-mobile-pane]").forEach(b => {
+      b.setAttribute("aria-selected", String(b.dataset.mobilePane === pane));
+    });
+    if (pane === "canvas") {
+      setTimeout(() => window.CasebookGraph?.fitGraph?.(), 60);
+    }
   });
 
   // Landing Hero Search Bar
