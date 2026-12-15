@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS threads (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_threads_owner_updated ON threads(owner_wallet, updated_at DESC);
+CREATE TABLE IF NOT EXISTS analyst_profiles (
+    wallet TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL DEFAULT '',
+    handle TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    focus TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
 """
 
 
@@ -508,4 +516,140 @@ def get_workspace_summary(*, owner_wallet="local", store=None):
         "recent_cases": cases[:8],
         "labels": labels[:12],
         "watchlists": watchlists[:12],
+    }
+
+
+def upsert_profile(payload, *, owner_wallet="local", store=None):
+    """Create or update the analyst profile metadata scoped to a Solana wallet (or local workspace)."""
+    if not isinstance(payload, dict):
+        raise ValueError("Profile payload must be a JSON object.")
+    owner = _clean_owner(owner_wallet)
+    display_name = str(payload.get("display_name") or "").strip()[:64]
+    raw_handle = str(payload.get("handle") or "").strip().lstrip("@")
+    handle = re.sub(r"[^A-Za-z0-9_.-]", "", raw_handle)[:32]
+    bio = str(payload.get("bio") or "").strip()[:280]
+    focus = str(payload.get("focus") or "").strip()[:80]
+    now = _now()
+    with closing(_connect(store)) as db, db:
+        db.execute(
+            """INSERT INTO analyst_profiles(wallet, display_name, handle, bio, focus, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(wallet) DO UPDATE SET
+                 display_name=excluded.display_name, handle=excluded.handle,
+                 bio=excluded.bio, focus=excluded.focus, updated_at=excluded.updated_at""",
+            (owner, display_name, handle, bio, focus, now),
+        )
+    return get_profile(owner_wallet=owner, store=store)
+
+
+def get_profile(*, owner_wallet="local", store=None):
+    """Return the analyst's profile metadata, stats, and merged past activity timeline."""
+    owner = _clean_owner(owner_wallet)
+    with closing(_connect(store)) as db:
+        row = db.execute("SELECT * FROM analyst_profiles WHERE wallet = ?", (owner,)).fetchone()
+        bundles = []
+        tbl = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='published_bundles'").fetchone()
+        if tbl:
+            b_rows = db.execute(
+                """SELECT id, title, summary, category, bundle_sha256, receipt_count, proof_count, signed, created_at
+                   FROM published_bundles WHERE owner_wallet = ? OR author_wallet = ?
+                   ORDER BY created_at DESC LIMIT 40""",
+                (owner, owner),
+            ).fetchall()
+            bundles = [
+                {
+                    "bundle_id": r["id"],
+                    "title": r["title"],
+                    "summary": r["summary"],
+                    "category": r["category"],
+                    "bundle_sha256": r["bundle_sha256"],
+                    "receipt_count": int(r["receipt_count"] or 0),
+                    "proof_count": int(r["proof_count"] or 0),
+                    "signed": bool(r["signed"]),
+                    "created_at": r["created_at"],
+                }
+                for r in b_rows
+            ]
+
+    profile = {
+        "display_name": row["display_name"] if row else "",
+        "handle": row["handle"] if row else "",
+        "bio": row["bio"] if row else "",
+        "focus": row["focus"] if row else "",
+        "updated_at": row["updated_at"] if row else None,
+    }
+    threads = list_threads(owner_wallet=owner, limit=50, store=store)["threads"]
+    cases = list_cases(owner_wallet=owner, store=store)["cases"]
+    labels = list_labels(owner_wallet=owner, store=store)["labels"]
+    watchlists = list_watchlists(owner_wallet=owner, store=store)["watchlists"]
+
+    activity = []
+    for t in threads:
+        activity.append({
+            "kind": "thread",
+            "id": t["id"],
+            "title": t["title"],
+            "subtitle": f"{t['message_count']} msgs · {t['evidence_count']} receipts · {t['node_count']} nodes",
+            "timestamp": t["updated_at"] or t["created_at"] or "",
+            "badge": "Anadu Thread",
+        })
+    for b in bundles:
+        activity.append({
+            "kind": "bundle",
+            "id": b["bundle_id"],
+            "title": b["title"],
+            "subtitle": f"{b['receipt_count']} receipts · {b['proof_count']} Lean 4 · sha256:{b['bundle_sha256'][:10]}…",
+            "timestamp": b["created_at"] or "",
+            "badge": "Ed25519 Signed" if b["signed"] else "Proof Bundle",
+            "signed": b["signed"],
+        })
+    for c in cases:
+        activity.append({
+            "kind": "case",
+            "id": c["id"],
+            "title": c["title"],
+            "subtitle": f"{c['node_count']} nodes · {c['edge_count']} edges · {c['item_count']} evidence items",
+            "timestamp": c["updated_at"] or c["created_at"] or "",
+            "badge": "Saved Canvas",
+        })
+    for lb in labels:
+        activity.append({
+            "kind": "label",
+            "id": lb["address"],
+            "title": lb["name"],
+            "subtitle": f"{lb['address'][:10]}… · {lb['category']}" + (f" · {lb['note']}" if lb.get("note") else ""),
+            "timestamp": lb.get("updated_at") or "",
+            "badge": "Entity Label",
+        })
+    for w in watchlists:
+        activity.append({
+            "kind": "watchlist",
+            "id": w["address"],
+            "title": w["label"] or w["address"][:12] + "…",
+            "subtitle": f"{w['address'][:10]}… · List: {w['list_name']}",
+            "timestamp": w.get("last_checked_at") or w.get("created_at") or "",
+            "badge": "Watchlist",
+        })
+    activity.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
+
+    return {
+        "wallet": owner,
+        "authenticated": owner != "local",
+        "profile": profile,
+        "counts": {
+            "threads": len(threads),
+            "cases": len(cases),
+            "bundles": len(bundles),
+            "signed_bundles": sum(1 for b in bundles if b["signed"]),
+            "labels": len(labels),
+            "watchlists": len(watchlists),
+            "total_messages": sum(int(t.get("message_count") or 0) for t in threads),
+            "total_evidence": sum(int(t.get("evidence_count") or 0) for t in threads),
+        },
+        "activity": activity[:80],
+        "threads": threads,
+        "bundles": bundles,
+        "cases": cases,
+        "labels": labels,
+        "watchlists": watchlists,
     }

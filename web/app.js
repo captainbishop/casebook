@@ -4,7 +4,7 @@ const training = window.CASEBOOK_TRAINING;
 const reference = window.CASEBOOK_REFERENCE;
 const localServer = location.protocol !== "file:";
 const explorer = "https://explorer.solana.com/tx/";
-const views = ["home", "investigate", "explorer", "ops", "case"];
+const views = ["home", "investigate", "explorer", "ops", "case", "profile"];
 const legacyAliases = {
   landing: "home", overview: "home",
   anadu: "investigate", graph: "investigate", tracer: "investigate",
@@ -12,6 +12,7 @@ const legacyAliases = {
   forensics: "explorer", connections: "explorer",
   query: "ops", sql: "ops", replay: "ops", activity: "ops",
   osint: "ops", coverage: "ops", monitors: "ops", alerts: "ops", cases: "ops",
+  account: "profile", me: "profile",
 };
 const venues = { Spot: "PumpSwap · spot", Perps: "Velocity · perpetuals", Prediction: "Jupiter · prediction" };
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -485,7 +486,7 @@ function paintCoverage() {
     ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans & tx dry-run simulation.", "Live · /api/pnl & /api/impersonator"],
     ["Forensic SQL & Market Replay", "Read-only SQLite SQL over live indexed wallet_transfers, programs, cases & fills, plus Lean-verified Spot/Perps/Prediction replays.", "Live · /api/sql/run & /api/replay"],
     ["Incident Intake, Identity & Snapshots", "Multi-format document & OCR screenshot intake, DefiLlama/GitHub protocol discovery, X post extraction, .sol/.eth resolution, RDAP/DoH/ASN telemetry & local SHA-256 webpage snapshots.", "Live · /api/incident/* & /api/native-osint/*"],
-    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 112/112 tests verified"],
+    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 113/113 tests verified"],
   ];
   const matrix = find("#capability-rows");
   matrix.replaceChildren();

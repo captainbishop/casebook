@@ -179,5 +179,33 @@ class SolanaInscriptionTests(unittest.TestCase):
             inscribe_agent.broadcast_signed_memo_tx(bad_b64, rpc_fn=fake_rpc)
 
 
+class AnalystProfileTests(unittest.TestCase):
+    def test_profile_upsert_and_merged_activity_feed(self):
+        import tempfile
+        import cases
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "cases.sqlite3"
+            cases.save_thread(
+                {"title": "Trace Pump.fun rug", "messages": [{"role": "user", "text": "check mint"}], "evidence": ["E1"]},
+                owner_wallet=ATTACKER_SOL,
+                store=store,
+            )
+            cases.upsert_label(DEPOSIT_SOL, "Suspect Deposit", category="attacker", owner_wallet=ATTACKER_SOL, store=store)
+            updated = cases.upsert_profile(
+                {"display_name": "Captain Bishop", "handle": "@captainbishop", "focus": "Solana Forensics", "bio": "Lean 4 verified traces."},
+                owner_wallet=ATTACKER_SOL,
+                store=store,
+            )
+            self.assertTrue(updated["authenticated"])
+            self.assertEqual(updated["profile"]["display_name"], "Captain Bishop")
+            self.assertEqual(updated["profile"]["handle"], "captainbishop")
+            self.assertEqual(updated["counts"]["threads"], 1)
+            self.assertEqual(updated["counts"]["labels"], 1)
+            self.assertGreaterEqual(len(updated["activity"]), 2)
+            kinds = {item["kind"] for item in updated["activity"]}
+            self.assertEqual(kinds, {"thread", "label"})
+
+
 if __name__ == "__main__":
     unittest.main()

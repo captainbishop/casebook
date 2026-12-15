@@ -2784,6 +2784,22 @@ label { display: grid; gap: 6px; font-size: 12px; font-weight: 400; color: var(-
   text-align: center;
 }
 
+/* Wallet-Scoped Analyst Profile (#profile) */
+.profile-hero-card {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  padding: 20px 22px;
+}
+.profile-hero-left { display: flex; align-items: flex-start; gap: 16px; min-width: 0; flex: 1; }
+.profile-identicon {
+  display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr); gap: 2px;
+  width: 58px; height: 58px; padding: 8px; flex: 0 0 auto;
+  border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface-2);
+}
+.profile-identicon .on { background: var(--text); border-radius: 2px; }
+.profile-hero-meta { min-width: 0; flex: 1; }
+.profile-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.profile-title-row h2 { font-size: 22px; font-weight: 500; }
+
 .form-grid { display: grid; gap: 12px; padding: 16px 18px; }
 .form-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .form-row > label { flex: 1; min-width: 170px; }

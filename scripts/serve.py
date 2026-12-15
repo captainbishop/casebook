@@ -22,8 +22,8 @@ from attribution import attribute_address, lookup_entity_fast
 from bridge_agg import aggregate_bridge
 from cases import (
     check_watchlist, claim_local_threads, claim_local_workspace, delete_case, delete_label, delete_thread, delete_watch,
-    get_case, get_thread, get_workspace_summary, list_cases, list_labels, list_threads, list_watchlists,
-    pin_case_item, save_case, save_thread, upsert_label, upsert_watch,
+    get_case, get_profile, get_thread, get_workspace_summary, list_cases, list_labels, list_threads, list_watchlists,
+    pin_case_item, save_case, save_thread, upsert_label, upsert_profile, upsert_watch,
 )
 from wallet_auth import create_challenge, resolve_wallet_from_headers, verify_challenge
 from cctp import pair_bridge
@@ -276,6 +276,9 @@ class Handler(SimpleHTTPRequestHandler):
             elif path.path == "/api/workspace":
                 owner = resolve_wallet_from_headers(self.headers) or "local"
                 data = get_workspace_summary(owner_wallet=owner)
+            elif path.path == "/api/profile":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = get_profile(owner_wallet=owner)
             elif path.path == "/api/multichain":
                 data = inspect_multichain(query.get("q", ""), query.get("chain"))
             elif path.path == "/api/bridge-agg":
@@ -490,6 +493,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if not owner:
                     return self.json_response({"error": "Connect and sign in with a Solana wallet first."}, 401)
                 data = claim_local_workspace(owner)
+            elif path.path == "/api/profile":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = upsert_profile(body, owner_wallet=owner)
             elif path.path == "/api/bundles/prepare":
                 owner = resolve_wallet_from_headers(self.headers)
                 data = prepare_bundle(body, author_wallet=body.get("author_wallet") or owner)

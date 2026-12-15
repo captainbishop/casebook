@@ -2285,6 +2285,7 @@
   }
 
   if (window.Casebook) {
+    window.Casebook.loadAnaduThread = loadThreadById;
     window.Casebook.openThread = id => {
       window.Casebook.selectView("investigate");
       loadThreadById(id);

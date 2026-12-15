@@ -520,6 +520,7 @@
     const pop = document.getElementById("wallet-menu-pop");
     const modal = document.getElementById("wallet-modal-backdrop");
     const modalClose = document.getElementById("wallet-modal-close");
+    const profBtn = document.getElementById("wallet-open-profile-btn");
     const copyBtn = document.getElementById("wallet-copy-btn");
     const dashBtn = document.getElementById("wallet-open-dashboard-btn");
     const histBtn = document.getElementById("wallet-open-history-btn");
@@ -543,6 +544,12 @@
     });
     document.addEventListener("keydown", e => {
       if (e.key === "Escape" && modal && !modal.hidden) closeWalletModal();
+    });
+
+    profBtn?.addEventListener("click", () => {
+      if (pop) pop.hidden = true;
+      location.hash = "#profile";
+      window.CasebookProfile?.refreshProfile?.();
     });
 
     copyBtn?.addEventListener("click", async () => {

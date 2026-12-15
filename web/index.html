@@ -11,19 +11,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050506'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261215s">
+  <link rel="stylesheet" href="styles.css?v=20261215u">
   <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
-  <script src="app.js?v=20261215q" defer></script>
-  <script src="wallet-auth.js?v=20261215t" defer></script>
+  <script src="app.js?v=20261215u" defer></script>
+  <script src="wallet-auth.js?v=20261215u" defer></script>
   <script src="investigate.js?v=20261215q" defer></script>
-  <script src="protocols.js?v=20261215p" defer></script>
+  <script src="protocols.js?v=20261215u" defer></script>
   <script src="cases-graph.js?v=20261215k" defer></script>
   <script src="proof-bundles.js?v=20261215p" defer></script>
   <script src="intel-tools.js?v=20261215t" defer></script>
+  <script src="profile.js?v=20261215u" defer></script>
   <script src="experience.js?v=20261215k" defer></script>
 </head>
 <body>
@@ -102,7 +103,8 @@
               <span class="xs mono muted">SOLANA ANALYST</span>
               <div id="wallet-menu-addr" class="mono xs wrap" style="margin-top:3px;color:var(--text)"></div>
             </div>
-            <button type="button" id="wallet-open-dashboard-btn"><span>Analyst Dashboard</span><small>Threads, canvases, labels &amp; alerts</small></button>
+            <button type="button" id="wallet-open-profile-btn"><span>My Profile</span><small>Identity, past activity &amp; proof history</small></button>
+            <button type="button" id="wallet-open-dashboard-btn"><span>Analyst Dashboard</span><small>Cases, labels &amp; watchlists</small></button>
             <button type="button" id="wallet-open-history-btn"><span>Investigation History</span><small>Open saved Anadu threads</small></button>
             <button type="button" id="wallet-copy-btn"><span>Copy Wallet Address</span><small>Copy Base58 pubkey</small></button>
             <button type="button" id="wallet-disconnect-btn"><span>Disconnect</span><small>Switch to local workspace</small></button>
@@ -1599,7 +1601,7 @@
             <div class="kpi-card"><span class="kpi-label">Active Agent</span><strong class="kpi-value mono">Anadu</strong><span class="kpi-sub">Qwen4-35B-A3B · Rank-16 LoRA</span></div>
             <div class="kpi-card"><span class="kpi-label">Live Mainnet Benchmark</span><strong class="kpi-value mono accent-text">14 / 14 (100%)</strong><span class="kpi-sub">All grounded · 21 tool reads</span></div>
             <div class="kpi-card"><span class="kpi-label">Protocol Regressions</span><strong class="kpi-value mono accent-text">4 / 5</strong><span class="kpi-sub">Stake Pool &amp; Privacy Cash</span></div>
-            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">112 / 112 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lean 4 Test Suite</span><strong class="kpi-value mono accent-text">113 / 113 Pass</strong><span class="kpi-sub">Compiled Lean 4.36.0 proofs</span></div>
           </div>
           <section class="panel">
             <div class="panel-head"><div><h2>Anadu Training Ledger</h2><p>Verified progression across NVIDIA T4 (16 GB) and NVIDIA L40S (48 GB) runs.</p></div></div>
@@ -1661,6 +1663,79 @@
               </div>
             </div>
             <div id="case-public-list"></div>
+          </section>
+        </div>
+      </section>
+      <!-- ================================================================
+           VIEW 6: WALLET-SCOPED ANALYST PROFILE (#profile)
+           ================================================================ -->
+      <section id="profile-view" data-view="profile" aria-labelledby="profile-view-title" hidden>
+        <div class="app-bar">
+          <div class="app-bar-top">
+            <h1 id="profile-view-title" class="app-bar-title">Analyst Profile</h1>
+            <div class="head-actions">
+              <button type="button" id="profile-refresh-btn" class="btn ghost xs">Refresh Activity</button>
+              <a href="#investigate" class="btn primary xs">New Investigation</a>
+            </div>
+          </div>
+        </div>
+
+        <p id="profile-status" class="status-line" style="border-radius:8px;margin-bottom:14px" role="status" hidden></p>
+
+        <div class="stack">
+          <section class="panel profile-hero-card">
+            <div class="profile-hero-left">
+              <div id="profile-identicon" class="profile-identicon" aria-hidden="true"></div>
+              <div class="profile-hero-meta">
+                <div class="profile-title-row">
+                  <h2 id="profile-display-name">Analyst Profile</h2>
+                  <div id="profile-badges" class="head-actions"></div>
+                </div>
+                <div id="profile-handle" class="small muted"></div>
+                <p id="profile-bio" class="small" style="margin-top:6px;max-width:680px"></p>
+                <div id="profile-wallet-addr" class="mono xs muted wrap" style="margin-top:6px"></div>
+              </div>
+            </div>
+            <div id="profile-header-actions" class="head-actions"></div>
+          </section>
+
+          <section id="profile-edit-panel" class="panel" hidden>
+            <div class="panel-head">
+              <div>
+                <h3>Edit Analyst Profile</h3>
+                <p class="muted xs">Saved locally per connected Solana wallet pubkey.</p>
+              </div>
+            </div>
+            <form id="profile-edit-form" class="form-grid">
+              <div class="form-row">
+                <label>Display Name<input name="display_name" maxlength="64" placeholder="e.g. captainbishop"></label>
+                <label>Handle<input name="handle" maxlength="32" placeholder="e.g. bishop_onchain"></label>
+                <label>Focus Area<input name="focus" maxlength="80" placeholder="e.g. Solana DeFi & Trench Forensics"></label>
+              </div>
+              <label>Bio<input name="bio" maxlength="280" placeholder="Short investigator bio or specialization…"></label>
+              <div class="head-actions">
+                <button type="submit" class="btn primary compact">Save Profile</button>
+              </div>
+            </form>
+          </section>
+
+          <div id="profile-kpis" class="kpi-strip"></div>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Past Activity &amp; Investigation History</h3>
+                <p class="muted xs">Resume past Anadu threads, verify signed proof bundles, open saved Flow Canvases, or inspect watched addresses.</p>
+              </div>
+            </div>
+            <div class="workspace-tabs" role="tablist" aria-label="Profile activity sections" style="padding:0 18px">
+              <button type="button" role="tab" data-profile-tab="all" aria-selected="true">All Activity</button>
+              <button type="button" role="tab" data-profile-tab="threads" aria-selected="false">Anadu Threads</button>
+              <button type="button" role="tab" data-profile-tab="bundles" aria-selected="false">Proof Bundles</button>
+              <button type="button" role="tab" data-profile-tab="cases" aria-selected="false">Cases &amp; Labels</button>
+              <button type="button" role="tab" data-profile-tab="watchlists" aria-selected="false">Watchlists</button>
+            </div>
+            <div id="profile-activity-list" class="panel-body stack"></div>
           </section>
         </div>
       </section>
