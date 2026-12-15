@@ -21,6 +21,7 @@ from evidence import rpc, valid_key
 from exploit_scorecard import score_exploit
 from graph_engine import auto_trace, expand_node_graph
 from impersonator import inspect_view_as
+from incident_intake import discover_protocol, fetch_social_post
 from launch_cohorts import launch_cohorts
 from multichain import inspect_multichain
 from native_osint import capture_local_snapshot, inspect_ip_or_domain, resolve_identity
@@ -32,7 +33,7 @@ from solana_accounts import inspect_account
 from solana_trace import trace_transaction
 from sql_studio import run_local_sql
 from verification import check_claims, check_with_lean
-from wallet import wallet_history
+from wallet import wallet_history, wallet_history_window
 from wallet_archive import wallet_archive
 from wallet_feed import build_multi_wallet_feed
 from web_archive import archive_url
@@ -49,7 +50,7 @@ Tools:
 {"tool":"program","key":"prog addr","offset":0} | {"tool":"program","key":"prog addr","instruction":"name"}
 {"tool":"source","key":"prog addr","path":"dir/ or file","offset":0}
 {"tool":"account","key":"addr or mint"} | {"tool":"attribution","key":"addr"}
-{"tool":"history","key":"addr","before":"cursor"} | {"tool":"archive","key":"addr","offset":0} | {"tool":"portfolio","key":"addr","offset":0}
+{"tool":"history","key":"addr","before":"cursor"} | {"tool":"history","key":"Solana addr","around_utc":"YYYY-MM-DDTHH:MM:SSZ","window_minutes":90} | {"tool":"archive","key":"addr","offset":0} | {"tool":"portfolio","key":"addr","offset":0}
 {"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
 {"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
 {"tool":"multichain","key":"EVM/BTC/Tron addr or tx","chain":"ethereum|arbitrum|base|bitcoin|tron"}
@@ -57,14 +58,15 @@ Tools:
 {"tool":"auto_trace","key":"Solana/EVM addr","direction":"in|out|both","max_hops":2,"min_amount":1}
 {"tool":"cluster","key":"addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"sig1,sig2..."}
 {"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"addr"}
+{"tool":"social_post","key":"https://x.com/handle/status/..."} | {"tool":"web_snapshot","key":"https://url"} | {"tool":"protocol_discovery","key":"protocol name or @handle"}
 {"tool":"web_archive","key":"https://url","timestamp":"YYYYMMDD"} | {"tool":"net_intel","key":"IP or domain"}
 {"tool":"identity","key":".sol|.eth|GitHub|Discord ID","kind":"auto|sns|ens|github|discord_id"}
 {"tool":"sql","key":"SELECT ..."} | {"tool":"osint","key":"selector","provider":"discord_id"}
-Lean 4 verify after reading receipts:
-{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
-Rules: If instructions.next_offset is non-null and the target action is absent, call trace with offset=next_offset. Check receipt slot vs program deployment before applying a newer IDL/source. Separate off-chain OSINT, archived webpages, and address-poisoning dust from cryptographic proof. State gaps explicitly. Cite only successful read IDs (E1, E2...)."""
+Lean 4 verify after reading receipts (exact integer atomic units only; never pass floats):
+{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"native_balance","signature":"Solana sig"}} | {"verify":{"kind":"balance_delta","signature":"Solana sig or 0x tx","account":"addr","mint":"opt token/mint","value":d}} | {"verify":{"kind":"funding_order","source":"sig1 or 0x tx1","target":"sig2 or 0x tx2"}}
+Rules: Use {"tool":"program","key":"...","instruction":"name"} directly instead of paging offsets to check whether an instruction exists. If instructions.next_offset is non-null and the target action is absent, call trace with offset=next_offset. Check receipt slot vs program deployment before applying a newer IDL/source. Inspect the underlying raw tx via multichain/trace if auto_trace edges appear rounded rather than inferring missing atomic amounts by subtraction. Separate off-chain OSINT, archived webpages, and address-poisoning dust from cryptographic proof. State gaps explicitly. Cite only successful read IDs (E1, E2...)."""
 
-TOOL_FIELDS = {"program": {"instruction", "offset"}, "history": {"before"},
+TOOL_FIELDS = {"program": {"instruction", "offset"}, "history": {"before", "around_utc", "window_minutes"},
                "trace": {"path", "offset"}, "source": {"path", "offset"},
                "account": set(), "archive": {"offset"}, "portfolio": {"offset"},
                "attribution": set(), "bridge": {"destination"}, "launch": {"anchor", "before"},
@@ -73,6 +75,7 @@ TOOL_FIELDS = {"program": {"instruction", "offset"}, "history": {"before"},
                "cluster": {"min_confidence"}, "scorecard": set(),
                "graph": {"direction", "min_amount", "chain"},
                "feed": {"action", "min_sol"}, "impersonator": {"chain"},
+               "social_post": set(), "web_snapshot": set(), "protocol_discovery": set(),
                "web_archive": {"timestamp"}, "net_intel": set(), "identity": {"kind"},
                "sql": {"limit"}, "osint": {"provider", "type"}}
 
@@ -172,6 +175,9 @@ def read_tool(request, profiles, traces):
         }
     if tool == "multichain":
         res = inspect_multichain(key.strip(), request.get("chain"))
+        if isinstance(res, dict) and res.get("kind") == "tx":
+            clean_key = key.strip()
+            traces[clean_key] = traces[clean_key.lower()] = res
         if res.get("kind") == "address":
             return {
                 "chain": res.get("chain"), "kind": "address", "address": res.get("address"),
@@ -240,6 +246,12 @@ def read_tool(request, profiles, traces):
         return resolve_identity(key.strip(), kind=request.get("kind", "auto"))
     if tool == "impersonator":
         return inspect_view_as(key.strip(), chain=request.get("chain"), include_positions=False)
+    if tool == "social_post":
+        return fetch_social_post(key.strip())
+    if tool == "web_snapshot":
+        return capture_local_snapshot(key.strip())
+    if tool == "protocol_discovery":
+        return discover_protocol(key.strip())
     if tool == "web_archive":
         return archive_url(key.strip(), timestamp=request.get("timestamp"))
     if tool == "sql":
@@ -274,6 +286,9 @@ def read_tool(request, profiles, traces):
     if tool == "history":
         if key.strip().startswith("0x"):
             return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
+        if request.get("around_utc"):
+            return wallet_history_window(key.strip(), request["around_utc"],
+                                         window_minutes=int(request.get("window_minutes") or 90))
         result = wallet_history(key, request.get("before"))
         return {"address": key, "next": result["next"], "events": [
             {name: row[name] for name in ("signature", "slot", "state", "source")} for row in result["events"]
@@ -316,7 +331,11 @@ def read_tool(request, profiles, traces):
                 "valuation_status": view["valuation_status"], "unpriced_assets": view["unpriced_assets"],
                 "balance_coverage": view["balance_coverage"], "priced_wallet_assets_usd": view["priced_wallet_assets_usd"]}
     if key.strip().startswith("0x"):
-        return inspect_multichain(key.strip(), request.get("chain") or "ethereum")
+        clean_key = key.strip()
+        res = inspect_multichain(clean_key, request.get("chain") or "ethereum")
+        if isinstance(res, dict) and res.get("kind") == "tx":
+            traces[clean_key] = traces[clean_key.lower()] = res
+        return res
     if key not in traces:
         traces[key] = trace_transaction(key)
     trace = traces[key]
@@ -365,8 +384,15 @@ def _parse_int(value):
     return value
 
 
+def _lookup_trace(traces, signature):
+    if not isinstance(signature, str) or not signature.strip():
+        return None
+    clean = signature.strip()
+    return traces.get(clean) or traces.get(clean.lower())
+
+
 def verify_live_claim(request, traces):
-    """Run a Lean 4 check grounded in live trace receipts already read in this session."""
+    """Run a Lean 4 check grounded in live trace/multichain receipts already read in this session."""
     if not isinstance(request, dict):
         return {"status": "unresolved", "reason": "Verify request must be a JSON object."}
     kind = request.get("kind")
@@ -379,26 +405,113 @@ def verify_live_claim(request, traces):
             value = _parse_int(request.get("value"))
             verdict = check_claims([{"kind": "sum", "terms": terms, "value": value}])[0]
             return {**verdict, "kind": kind, "terms": terms, "value": value}
+        if kind == "native_balance":
+            signature = request.get("signature")
+            trace = _lookup_trace(traces, signature)
+            if not isinstance(trace, dict):
+                raise ValueError("Read the transaction trace before checking native_balance.")
+            if trace.get("kind") == "tx":
+                raise ValueError("native_balance checks Solana native lamport conservation; use balance_delta or signed_sum for EVM.")
+            totals = trace.get("balance_totals")
+            if isinstance(totals, dict) and all(totals.get(k) is not None for k in ("opening", "closing", "fee")):
+                verdict = check_with_lean("balance", totals["opening"], totals["closing"], totals["fee"])
+                if verdict.get("status") in ("reconciled", "verified"):
+                    verdict = {**verdict, "status": "verified"}
+                elif verdict.get("status") == "different":
+                    verdict = {**verdict, "status": "contradicted"}
+                return {**verdict, "kind": "native_balance", "signature": signature, "slot": trace.get("slot")}
+            bc = trace.get("balance_check")
+            if isinstance(bc, dict) and bc.get("status") in ("reconciled", "verified", "contradicted"):
+                status_norm = "verified" if bc["status"] in ("reconciled", "verified") else "contradicted"
+                return {
+                    "kind": "native_balance", "status": status_norm,
+                    "checker": bc.get("checker") or "Lean 4",
+                    "theorem": bc.get("theorem") or "Casebook.nativeBalancesReconcileIff",
+                    "signature": signature, "slot": trace.get("slot"),
+                }
+            raise ValueError("The trace lacks a complete native balance set for Lean reconciliation.")
         if kind == "funding_order":
             source, target = request.get("source"), request.get("target")
-            if source not in traces or target not in traces:
-                raise ValueError("Read both trace receipts before checking funding_order.")
-            if traces[source].get("success") is not True or traces[target].get("success") is not True:
+            src_trace, dst_trace = _lookup_trace(traces, source), _lookup_trace(traces, target)
+            if not (isinstance(src_trace, dict) and isinstance(dst_trace, dict)):
+                raise ValueError("Read both trace or multichain tx receipts before checking funding_order.")
+            if src_trace.get("kind") == "tx" or dst_trace.get("kind") == "tx":
+                if src_trace.get("kind") != "tx" or dst_trace.get("kind") != "tx":
+                    raise ValueError("Funding order chronology compares two receipts on the same chain.")
+                if src_trace.get("chain") != dst_trace.get("chain"):
+                    raise ValueError("Funding order compares block ordering on the same chain.")
+                if src_trace.get("status") != "ok" or dst_trace.get("status") != "ok":
+                    raise ValueError("Funding order requires two successful finalized transactions.")
+                src_block, dst_block = src_trace.get("block"), dst_trace.get("block")
+                if type(src_block) is not int or type(dst_block) is not int:
+                    raise ValueError("Both EVM transactions require integer block numbers.")
+                verdict = check_with_lean("funding", src_block, dst_block)
+                return {**verdict, "kind": kind, "chain": src_trace.get("chain"),
+                        "source_block": src_block, "target_block": dst_block}
+            if src_trace.get("success") is not True or dst_trace.get("success") is not True:
                 raise ValueError("Funding order requires two successful finalized receipts.")
-            verdict = check_with_lean("funding", traces[source]["slot"], traces[target]["slot"])
-            return {**verdict, "kind": kind, "source_slot": traces[source]["slot"], "target_slot": traces[target]["slot"]}
+            verdict = check_with_lean("funding", src_trace["slot"], dst_trace["slot"])
+            return {**verdict, "kind": kind, "source_slot": src_trace["slot"], "target_slot": dst_trace["slot"]}
         if kind == "balance_delta":
             signature = request.get("signature")
-            if signature not in traces:
-                raise ValueError("Read the transaction trace before checking balance_delta.")
-            trace = traces[signature]
-            account = str(request.get("account", ""))
+            trace = _lookup_trace(traces, signature)
+            if not isinstance(trace, dict):
+                raise ValueError("Read the transaction trace or multichain tx before checking balance_delta.")
+            account = str(request.get("account", "")).strip()
             mint = request.get("mint")
+            mint_str = str(mint).strip() if mint is not None else ""
             value = _parse_int(request.get("value"))
+            if trace.get("kind") == "tx":
+                acct_l = account.lower()
+                if not acct_l:
+                    raise ValueError("Specify the EVM account address for balance_delta.")
+                if mint_str and mint_str.lower() not in ("eth", "native"):
+                    mint_l = mint_str.lower()
+                    signed_terms = []
+                    matched_asset = None
+                    for row in trace.get("token_transfers") or []:
+                        if not isinstance(row, dict):
+                            continue
+                        t_addr = str(row.get("token_address") or "").lower()
+                        t_sym = str(row.get("token") or row.get("symbol") or "").lower()
+                        if mint_l not in (t_addr, t_sym):
+                            continue
+                        raw_val = row.get("amount_atomic") or row.get("value_atomic") or row.get("amount_raw")
+                        if raw_val is None:
+                            continue
+                        amt = _parse_int(raw_val)
+                        src_l = str(row.get("from") or "").lower()
+                        dst_l = str(row.get("to") or "").lower()
+                        if dst_l == acct_l and src_l != acct_l:
+                            signed_terms.append(amt)
+                            matched_asset = row.get("token_address") or row.get("token") or matched_asset
+                        elif src_l == acct_l and dst_l != acct_l:
+                            signed_terms.append(-amt)
+                            matched_asset = row.get("token_address") or row.get("token") or matched_asset
+                    if not signed_terms:
+                        raise ValueError("The cited EVM address and token do not identify a transfer delta in this tx.")
+                    verdict = check_claims([{"kind": "sum", "terms": signed_terms, "value": value}])[0]
+                    return {**verdict, "kind": kind, "chain": trace.get("chain"), "signature": signature,
+                            "account": account, "mint": matched_asset or mint_str}
+                wei = _parse_int(trace.get("value_wei") or "0")
+                src_l = str(trace.get("from") or "").lower()
+                dst_l = str(trace.get("to") or "").lower()
+                if acct_l == dst_l and acct_l != src_l:
+                    signed_wei = wei
+                elif acct_l == src_l and acct_l != dst_l:
+                    signed_wei = -wei
+                elif acct_l in (src_l, dst_l):
+                    signed_wei = 0
+                else:
+                    raise ValueError("The cited EVM address does not match sender or recipient in this tx.")
+                verdict = check_claims([{"kind": "sum", "terms": [signed_wei], "value": value}])[0]
+                return {**verdict, "kind": kind, "chain": trace.get("chain"), "signature": signature,
+                        "account": account, "mint": trace.get("chain") or "ETH"}
             before = after = None
-            if mint:
+            is_native_mint = not mint_str or mint_str.upper() == "SOL" or mint_str.lower() == "native"
+            if not is_native_mint:
                 matches = [row for row in trace.get("balance_changes", {}).get("tokens", [])
-                           if row.get("mint") == mint and account in (
+                           if row.get("mint") == mint_str and account in (
                                str(row.get("index")), row.get("address"), row.get("owner_before"), row.get("owner_after")
                            )]
                 if len(matches) != 1 or matches[0].get("before_atomic") is None or matches[0].get("after_atomic") is None:
@@ -411,8 +524,8 @@ def verify_live_claim(request, traces):
                     raise ValueError("The cited native account does not identify a unique balance delta.")
                 before, after = _parse_int(matches[0]["before_lamports"]), _parse_int(matches[0]["after_lamports"])
             verdict = check_claims([{"kind": "sum", "terms": [after, -before], "value": value}])[0]
-            return {**verdict, "kind": kind, "signature": signature, "account": account, "mint": mint}
-        raise ValueError("Choose signed_sum, balance_delta, or funding_order.")
+            return {**verdict, "kind": kind, "signature": signature, "account": account, "mint": mint_str or None}
+        raise ValueError("Choose signed_sum, native_balance, balance_delta, or funding_order.")
     except ValueError as error:
         return {"status": "unresolved", "reason": str(error)}
 
@@ -564,6 +677,7 @@ Multi-chain & EVM (0x / Bitcoin / Tron / Cross-Chain):
 {"tool":"auto_trace","key":"Solana or 0x addr","chain":"solana|ethereum|arbitrum|base","direction":"in|out|both","max_hops":2,"min_amount":0.01}
 {"tool":"bridge_agg","key":"Solana/EVM tx","protocol":"auto|cctp|relay|mayan|debridge|socket"}
 {"tool":"identity","key":".sol|.eth|GitHub|Discord ID","kind":"auto|sns|ens|github|discord_id"}
+{"tool":"social_post","key":"https://x.com/handle/status/..."} | {"tool":"web_snapshot","key":"https://url"} | {"tool":"protocol_discovery","key":"protocol name or @handle"}
 {"tool":"web_archive","key":"https://url","timestamp":"YYYYMMDD"} | {"tool":"net_intel","key":"IP or domain"}
 {"tool":"sql","key":"SELECT ..."} | {"tool":"osint","key":"selector","provider":"discord_id"}
 Solana-specific (base58 addresses, programs & signatures ONLY — do NOT pass 0x EVM hashes to these):
@@ -571,19 +685,165 @@ Solana-specific (base58 addresses, programs & signatures ONLY — do NOT pass 0x
 {"tool":"program","key":"Solana prog addr","offset":0} | {"tool":"program","key":"Solana prog addr","instruction":"name"}
 {"tool":"source","key":"Solana prog addr","path":"dir/ or file","offset":0}
 {"tool":"account","key":"Solana addr or mint"} | {"tool":"attribution","key":"Solana or 0x addr"}
-{"tool":"history","key":"Solana or 0x addr","before":"cursor"} | {"tool":"archive","key":"Solana addr","offset":0} | {"tool":"portfolio","key":"Solana addr","offset":0}
+{"tool":"history","key":"Solana or 0x addr","before":"cursor"} | {"tool":"history","key":"Solana addr","around_utc":"YYYY-MM-DDTHH:MM:SSZ","window_minutes":90} | {"tool":"archive","key":"Solana addr","offset":0} | {"tool":"portfolio","key":"Solana addr","offset":0}
 {"tool":"bridge","key":"Solana CCTP sig","destination":"optional EVM tx"}
 {"tool":"launch","key":"Solana mint","anchor":"sig","before":"cursor"} | {"tool":"pnl","key":"Solana addr","method":"fifo|lifo|avg"}
 {"tool":"cluster","key":"Solana addr1,addr2...","min_confidence":0.45} | {"tool":"scorecard","key":"Solana sig1,sig2..."}
 {"tool":"feed","key":"Solana addr","action":"all|swap|bridge|defi|transfer|deploy|memo"} | {"tool":"impersonator","key":"Solana addr"}
-Lean 4 verification after reading Solana receipts:
-{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"balance_delta","signature":"Solana sig","account":"addr","mint":"opt","value":d}} | {"verify":{"kind":"funding_order","source":"sig1","target":"sig2"}}
+Lean 4 verification after reading receipts (exact integer atomic units only; never pass floats):
+{"verify":{"kind":"signed_sum","terms":[a,b],"value":c}} | {"verify":{"kind":"native_balance","signature":"Solana sig"}} | {"verify":{"kind":"balance_delta","signature":"Solana sig or 0x tx","account":"addr","mint":"opt token/mint","value":d}} | {"verify":{"kind":"funding_order","source":"sig1 or 0x tx1","target":"sig2 or 0x tx2"}}
 
 Rules:
 - For greetings, casual chat, conceptual questions, or follow-up clarifications, reply directly in natural plain text (do NOT wrap conversational replies in JSON).
 - When calling a tool or Lean 4 check, output ONLY the bare JSON object with NO preface or prose before/after it.
-- When asked about a specific wallet, .sol/.eth name, tx, program, bridge, domain, or URL, call live tools first — never fabricate balances, hashes, or attributions.
+- Tool efficiency: NEVER re-call identity if [Detected context] already provides the resolved evm_address or address. Use {"tool":"program","key":"...","instruction":"name"} directly instead of paging offsets to check an instruction.
+- Per-turn Lean 4 checks: Cite lean_checks returned in Tool result; inspect the raw tx via multichain/trace if auto_trace edges look rounded rather than inferring missing atomic units by subtraction. Never pass floats to verify or call balance_delta before reading the receipt.
+- When asked about a specific wallet, .sol/.eth name, tx, program, bridge, domain, tweet URL, or incident screenshot without on-chain addresses: call social_post (if a tweet URL) and/or protocol_discovery (using the protocol name/handle) first to find candidate program/vault IDs, verify them on-chain with program/account, scan incident UTC timestamps via history(around_utc=...), trace drains, and verify accounting with Lean 4 — never fabricate balances, hashes, or attributions.
 - After reading live evidence, answer in clear natural prose citing [E1], [E2]… (or {"answer":"...","evidence":["E1",...]}). Always separate confirmed on-chain proof from leads and address-poisoning spam."""
+
+
+def verify_turn_evidence(decision, result, traces, observations, verify_fn, emit, step_idx):
+    """Run grounded Lean 4 verification right after each evidentiary tool turn inside converse()."""
+    if not (isinstance(decision, dict) and isinstance(result, dict)):
+        return []
+    tool = decision.get("tool")
+    key = str(decision.get("key") or "").strip()
+    existing_sigs = {
+        json.dumps(obs["proof"], sort_keys=True, separators=(",", ":"))
+        for obs in observations if isinstance(obs, dict) and isinstance(obs.get("proof"), dict)
+    }
+    added = []
+
+    def _record(verdict):
+        if not isinstance(verdict, dict) or verdict.get("status") not in ("verified", "contradicted"):
+            return
+        sig = json.dumps(verdict, sort_keys=True, separators=(",", ":"))
+        if sig in existing_sigs:
+            return
+        existing_sigs.add(sig)
+        observations.append({"proof": verdict, "auto_verified": True, "turn": step_idx})
+        added.append(verdict)
+        emit({"type": "proof", "step": step_idx, "proof": verdict})
+
+    def _safe_int(raw):
+        try:
+            return _parse_int(raw) if raw is not None else None
+        except ValueError:
+            return None
+
+    # 1. Solana transaction trace: native conservation, per-mint SPL signed_sum, and slot chronology
+    if tool == "trace" and key and not key.startswith("0x") and "instruction" not in result:
+        if isinstance(result.get("balance_check"), dict) or isinstance(result.get("balance_totals"), dict):
+            _record(verify_fn({"kind": "native_balance", "signature": key}, traces))
+        tok_items = ((result.get("balances") or {}).get("tokens") or {}).get("items") or []
+        by_mint = {}
+        for row in tok_items:
+            if not isinstance(row, dict) or not row.get("mint"):
+                continue
+            delta = _safe_int(row.get("delta_atomic"))
+            if delta is not None and delta != 0:
+                by_mint.setdefault(row["mint"], []).append(delta)
+        for mint, deltas in by_mint.items():
+            if 2 <= len(deltas) <= 12:
+                verdict = verify_fn({"kind": "signed_sum", "terms": deltas, "value": sum(deltas)}, traces)
+                if isinstance(verdict, dict):
+                    verdict = {**verdict, "mint": mint, "signature": key}
+                _record(verdict)
+        sol_ordered = []
+        seen_sol = set()
+        for k, tr in traces.items():
+            if (not str(k).startswith("0x")) and isinstance(tr, dict) and tr.get("success") is True and isinstance(tr.get("slot"), int):
+                sig_id = str(tr.get("signature") or k)
+                if sig_id not in seen_sol:
+                    seen_sol.add(sig_id)
+                    sol_ordered.append((tr["slot"], sig_id))
+        if len(sol_ordered) >= 2:
+            sol_ordered.sort(key=lambda item: item[0])
+            if sol_ordered[0][0] != sol_ordered[-1][0] and key in (sol_ordered[0][1], sol_ordered[-1][1]):
+                _record(verify_fn({"kind": "funding_order", "source": sol_ordered[0][1], "target": sol_ordered[-1][1]}, traces))
+
+    # 2. EVM multichain/trace transaction: exact atomic token_transfers signed_sum + block chronology
+    elif tool in ("multichain", "trace") and result.get("kind") == "tx" and key:
+        tts = result.get("token_transfers") or []
+        by_asset = {}
+        for row in tts:
+            if not isinstance(row, dict):
+                continue
+            asset = str(row.get("token") or row.get("symbol") or row.get("token_address") or "TOKEN")
+            amt = _safe_int(row.get("amount_atomic") or row.get("value_atomic") or row.get("amount_raw"))
+            if amt is not None and amt > 0:
+                by_asset.setdefault(asset, []).append(amt)
+        for asset, legs in by_asset.items():
+            if len(legs) == 1:
+                verdict = verify_fn({"kind": "signed_sum", "terms": [legs[0], -legs[0]], "value": 0}, traces)
+                if isinstance(verdict, dict):
+                    verdict = {**verdict, "asset": asset, "atomic_amount": legs[0], "tx": key}
+                _record(verdict)
+            elif 2 <= len(legs) <= 12:
+                verdict = verify_fn({"kind": "signed_sum", "terms": legs, "value": sum(legs)}, traces)
+                if isinstance(verdict, dict):
+                    verdict = {**verdict, "asset": asset, "tx": key}
+                _record(verdict)
+        evm_ordered = []
+        seen_evm = set()
+        for k, tr in traces.items():
+            if isinstance(tr, dict) and tr.get("kind") == "tx" and tr.get("status") == "ok" and isinstance(tr.get("block"), int):
+                tx_id = str(tr.get("hash") or k).lower()
+                if tx_id not in seen_evm:
+                    seen_evm.add(tx_id)
+                    evm_ordered.append((tr["block"], tx_id, tr.get("chain")))
+        if len(evm_ordered) >= 2:
+            evm_ordered.sort(key=lambda item: item[0])
+            if evm_ordered[0][0] != evm_ordered[-1][0] and evm_ordered[0][2] == evm_ordered[-1][2]:
+                _record(verify_fn({"kind": "funding_order", "source": evm_ordered[0][1], "target": evm_ordered[-1][1]}, traces))
+
+    # 3. auto_trace outgoing edge sums (explicitly annotated when edges use rounded display amounts)
+    elif tool == "auto_trace":
+        seed_addr = str(result.get("seed") or key).lower()
+        by_asset = {}
+        for edge in result.get("edges") or []:
+            if not isinstance(edge, dict):
+                continue
+            if str(edge.get("source") or "").lower() != seed_addr:
+                continue
+            amt = edge.get("amount")
+            asset = str(edge.get("asset") or "").strip()
+            if isinstance(amt, (int, float)) and not isinstance(amt, bool) and amt > 0 and asset:
+                scale = 10**8 if asset.upper() in ("WBTC", "BTC") else 10**6
+                scaled = int(round(float(amt) * scale))
+                if scaled > 0:
+                    by_asset.setdefault(asset, []).append(scaled)
+        for asset, legs in by_asset.items():
+            if 2 <= len(legs) <= 12:
+                verdict = verify_fn({"kind": "signed_sum", "terms": legs, "value": sum(legs)}, traces)
+                if isinstance(verdict, dict):
+                    verdict = {
+                        **verdict, "asset": asset, "seed": key,
+                        "precision_note": "display_amounts_may_be_rounded_verify_raw_tx_for_exact_atomic",
+                    }
+                _record(verdict)
+
+    # 4. pnl / scorecard: promote computed Lean 4 checks directly on that turn
+    elif tool == "pnl" and isinstance(result.get("lean_check"), dict):
+        lc = result["lean_check"]
+        if lc.get("status") in ("reconciled", "verified", "contradicted"):
+            _record({
+                "kind": "signed_sum",
+                "status": "verified" if lc["status"] in ("reconciled", "verified") else "contradicted",
+                "checker": lc.get("checker") or "Lean 4",
+                "theorem": lc.get("theorem") or "Casebook.signedSumVerifiedIff",
+                "address": result.get("address") or key,
+            })
+    elif tool == "scorecard" and isinstance(result.get("lean_proofs"), list):
+        for lp in result["lean_proofs"][:2]:
+            if isinstance(lp, dict) and lp.get("status") in ("reconciled", "verified", "contradicted"):
+                _record({
+                    **lp,
+                    "kind": lp.get("kind") or "signed_sum",
+                    "status": "verified" if lp["status"] in ("reconciled", "verified") else "contradicted",
+                    "checker": lp.get("checker") or "Lean 4",
+                })
+    return added
 
 
 def converse(question, generate, *, seed=None, history=None, reader=None, verifier=None,
@@ -676,7 +936,10 @@ def converse(question, generate, *, seed=None, history=None, reader=None, verifi
                     observations.append({"evidence": evidence, "request": decision, "result": result})
                     emit({"type": "tool_done", "step": step_idx, "evidence": evidence,
                           "request": decision, "observations": list(observations)})
+                    turn_proofs = verify_turn_evidence(decision, result, traces, observations, verify_fn, emit, step_idx)
                     feedback = {"evidence": evidence, "result": result}
+                    if turn_proofs:
+                        feedback["lean_checks"] = turn_proofs
             messages.extend([
                 {"role": "assistant", "content": compact(decision)},
                 {"role": "user", "content": "Tool result: " + compact(feedback)},
@@ -841,7 +1104,10 @@ def study(question, seed, generate, *, answer_fields=None, reader=None, verifier
                     observations.append({"evidence": evidence, "request": decision, "result": result})
                     emit({"type": "tool_done", "step": step_idx, "evidence": evidence,
                           "request": decision, "observations": list(observations)})
+                    turn_proofs = verify_turn_evidence(decision, result, traces, observations, verify_fn, emit, step_idx)
                     feedback = {"evidence": evidence, "result": result}
+                    if turn_proofs:
+                        feedback["lean_checks"] = turn_proofs
         else:
             invalid_streak += 1
             feedback = {"error": f"Return one bare JSON read request, Lean verify request, or evidence-cited answer (attempt {invalid_streak})."}

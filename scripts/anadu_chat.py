@@ -57,6 +57,7 @@ TRON_ADDR = re.compile(r"\bT[1-9A-HJ-NP-Za-km-z]{33}\b")
 SNS_NAME = re.compile(r"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.sol\b", re.IGNORECASE)
 ENS_NAME = re.compile(r"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.eth\b", re.IGNORECASE)
 URL_RE = re.compile(r"https?://[^\s<>\"']+")
+SOCIAL_URL_RE = re.compile(r"https?://(?:www\.|mobile\.)?(?:x\.com|twitter\.com)/[A-Za-z0-9_]{1,20}/status/\d{5,25}(?:[^\s<>\"']*)?", re.IGNORECASE)
 DISCORD_ID_RE = re.compile(r"\b\d{17,20}\b")
 
 
@@ -100,6 +101,9 @@ def extract_seed(question, explicit_seed=None):
         seed["ens_domain"] = ens_names[0].lower()
     if urls and "url" not in seed:
         seed["url"] = urls[0]
+    social_urls = SOCIAL_URL_RE.findall(text)
+    if social_urls and "social_url" not in seed:
+        seed["social_url"] = social_urls[0]
     if snowflakes and "discord_id" not in seed and "discord" in text.lower():
         seed["discord_id"] = snowflakes[0]
     return seed
@@ -755,8 +759,8 @@ def auto_verify_observations(observations, *, verifier=None, on_event=None, max_
             for tt in tts:
                 if not isinstance(tt, dict):
                     continue
-                sym = str(tt.get("symbol") or tt.get("token_address") or "TOKEN")
-                raw = _parse_atomic_int(tt.get("value_atomic") or tt.get("amount_raw") or tt.get("value"))
+                sym = str(tt.get("token") or tt.get("symbol") or tt.get("token_address") or "TOKEN")
+                raw = _parse_atomic_int(tt.get("amount_atomic") or tt.get("value_atomic") or tt.get("amount_raw") or tt.get("value"))
                 if raw is not None and raw > 0:
                     by_sym.setdefault(sym, []).append(raw)
                 elif tt.get("amount_ui") is not None:
@@ -817,12 +821,40 @@ def auto_verify_observations(observations, *, verifier=None, on_event=None, max_
     return added
 
 
-def investigate(question, seed=None, *, history=None, reader=None, verifier=None, deep=False, on_event=None):
+def investigate(question, seed=None, *, history=None, reader=None, verifier=None, deep=False, on_event=None, image_leads=None):
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Enter a question for Anadu.")
     emit = on_event or (lambda _ev: None)
     q = question.strip()
+    if isinstance(image_leads, dict) and image_leads.get("ocr_text"):
+        leads = image_leads.get("leads") or {}
+        sha_short = str(image_leads.get("image_sha256") or "")[:16]
+        lead_parts = []
+        if leads.get("candidate_protocols"):
+            lead_parts.append("Protocols=" + ", ".join(str(x) for x in leads["candidate_protocols"][:4]))
+        if leads.get("handles"):
+            lead_parts.append("Handles=" + ", ".join(str(x) for x in leads["handles"][:4]))
+        if leads.get("around_utc_guess"):
+            lead_parts.append("UTC=" + str(leads["around_utc_guess"]))
+        elif leads.get("timestamps"):
+            lead_parts.append("Time=" + ", ".join(str(x) for x in leads["timestamps"][:2]))
+        ocr_excerpt = str(image_leads["ocr_text"]).strip()[:1400]
+        q = (
+            f"[Attached incident screenshot OCR (unverified off-chain lead, sha256={sha_short}…; "
+            + "; ".join(lead_parts)
+            + f"):\n{ocr_excerpt}]\n\n{q}"
+        )
     resolved_seed = extract_seed(q, seed)
+    if isinstance(image_leads, dict):
+        leads = image_leads.get("leads") or {}
+        if leads.get("around_utc_guess") and "around_utc" not in resolved_seed:
+            resolved_seed["around_utc"] = leads["around_utc_guess"]
+        if leads.get("candidate_protocols") and "protocol_query" not in resolved_seed:
+            resolved_seed["protocol_query"] = leads["candidate_protocols"][0]
+        if leads.get("solana_addresses") and not ({"address", "program", "mint"} & resolved_seed.keys()):
+            resolved_seed["address"] = leads["solana_addresses"][0]
+        if leads.get("evm_addresses") and "evm_address" not in resolved_seed:
+            resolved_seed["evm_address"] = leads["evm_addresses"][0]
 
     # Pre-resolve .eth / .sol naming services into resolved addresses with live streaming events
     if resolved_seed.get("ens_domain") and not resolved_seed.get("evm_address") and reader is None:

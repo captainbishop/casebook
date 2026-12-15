@@ -32,6 +32,7 @@ from evidence import ROOT, recent_funding
 from exploit_scorecard import score_exploit
 from graph_engine import auto_trace, build_hylo_case, expand_node_graph, export_mermaid, export_obsidian_canvas
 from impersonator import inspect_view_as, simulate_solana_tx
+from incident_intake import discover_protocol, extract_image_leads, fetch_social_post
 from launch_cohorts import launch_cohorts
 from market import address_activity
 from monitor import DAEMON as MONITOR_DAEMON, delete_monitor, list_alerts, list_monitors, poll_monitors, upsert_monitor
@@ -42,6 +43,10 @@ from osint_hub import list_osint_records, provider_catalog, query_osint, save_os
 from pnl_engine import compute_pnl, export_pnl_csv
 from portfolio import portfolio
 from programs import inspect_program, read_build_registry
+from proof_bundle import (
+    delete_published_bundle, get_published_bundle, list_published_bundles,
+    prepare_bundle, publish_bundle, verify_bundle,
+)
 from report_gen import build_investigation_report
 from solana_accounts import inspect_account
 from solana_trace import trace_transaction
@@ -49,7 +54,7 @@ from sql_studio import list_presets as sql_presets, query_dune, run_local_sql
 from verification import check_funding_timing, inspect_receipt
 from web_archive import archive_url
 from workflow import review
-from wallet import kamino_positions, wallet_history
+from wallet import kamino_positions, wallet_history, wallet_history_window
 from wallet_archive import wallet_archive
 from wallet_feed import build_multi_wallet_feed
 
@@ -177,7 +182,18 @@ class Handler(SimpleHTTPRequestHandler):
             elif path.path == "/api/funding-timing":
                 data = check_funding_timing(query.get("source", ""), query.get("target", ""))
             elif path.path == "/api/wallet-history":
-                data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
+                if query.get("around_utc"):
+                    data = wallet_history_window(
+                        query.get("address", ""),
+                        query["around_utc"],
+                        window_minutes=int(query.get("window_minutes", "90") or "90"),
+                    )
+                else:
+                    data = wallet_history(query.get("address", ""), query.get("before"), query.get("until"))
+            elif path.path == "/api/incident/protocol":
+                data = discover_protocol(query.get("query", ""))
+            elif path.path == "/api/incident/social":
+                data = fetch_social_post(query.get("url", ""))
             elif path.path == "/api/positions":
                 data = kamino_positions(query.get("address", ""))
             elif path.path == "/api/portfolio":
@@ -305,6 +321,13 @@ class Handler(SimpleHTTPRequestHandler):
                 owner = resolve_wallet_from_headers(self.headers) or "local"
                 tid = path.path.removeprefix("/api/threads/")
                 data = get_thread(tid, owner_wallet=owner)
+            elif path.path == "/api/bundles":
+                mine = query.get("mine", "0") == "1"
+                owner = (resolve_wallet_from_headers(self.headers) or "local") if mine else None
+                data = list_published_bundles(owner_wallet=owner, limit=int(query.get("limit", "50")))
+            elif path.path.startswith("/api/bundles/"):
+                bid = path.path.removeprefix("/api/bundles/")
+                data = get_published_bundle(bid, verify=True, run_lean=(query.get("lean", "1") != "0"))
             else:
                 return self.json_response({"error": "Unknown endpoint."}, 404)
         except ValueError as error:
@@ -335,8 +358,24 @@ class Handler(SimpleHTTPRequestHandler):
         ):
             return self.json_response({"error": "Rate limit reached for Anadu requests. Wait a minute and try again."}, 429)
         try:
-            body_limit = 2 * 1024 * 1024 if path.path.startswith("/api/threads") else 512 * 1024
+            if path.path == "/api/anadu-intake-image":
+                body_limit = 12 * 1024 * 1024
+            elif path.path.startswith("/api/threads") or path.path.startswith("/api/bundles"):
+                body_limit = 2 * 1024 * 1024
+            else:
+                body_limit = 512 * 1024
             body = self._read_json_body(limit=body_limit)
+            if path.path == "/api/anadu-intake-image":
+                import base64
+                raw_b64 = str(body.get("data_url") or body.get("image_base64") or "").strip()
+                if "," in raw_b64 and raw_b64.startswith("data:"):
+                    raw_b64 = raw_b64.split(",", 1)[1]
+                try:
+                    raw_bytes = base64.b64decode(raw_b64, validate=True)
+                except ValueError:
+                    return self.json_response({"error": "Invalid base64 image payload."}, 400)
+                data = extract_image_leads(raw_bytes, filename=str(body.get("filename") or ""))
+                return self.json_response(data)
             if path.path == "/api/anadu-stream":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -369,6 +408,7 @@ class Handler(SimpleHTTPRequestHandler):
                         body.get("question", ""), body.get("seed"),
                         history=body.get("history"),
                         deep=bool(body.get("deep")), on_event=_send_sse,
+                        image_leads=body.get("image_leads"),
                     )
                     _send_sse({"type": "done", "result": final})
                 except Exception as stream_err:
@@ -381,7 +421,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if path.path == "/api/anadu-chat":
                 data = anadu_investigate(body.get("question", ""), body.get("seed"),
-                                         history=body.get("history"), deep=bool(body.get("deep")))
+                                         history=body.get("history"), deep=bool(body.get("deep")),
+                                         image_leads=body.get("image_leads"))
             elif path.path == "/api/anadu-report":
                 data = build_investigation_report(
                     body.get("question", ""), body.get("answer", ""),
@@ -412,6 +453,18 @@ class Handler(SimpleHTTPRequestHandler):
                 if not owner:
                     return self.json_response({"error": "Connect and sign in with a Solana wallet first."}, 401)
                 data = claim_local_workspace(owner)
+            elif path.path == "/api/bundles/prepare":
+                owner = resolve_wallet_from_headers(self.headers)
+                data = prepare_bundle(body, author_wallet=body.get("author_wallet") or owner)
+            elif path.path == "/api/bundles":
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = publish_bundle(body, owner_wallet=owner, attestation=body.get("attestation"))
+            elif path.path == "/api/bundles/verify":
+                if body.get("bundle_id"):
+                    data = get_published_bundle(body["bundle_id"], verify=True, run_lean=True)
+                else:
+                    bundle_obj = body.get("bundle") if isinstance(body.get("bundle"), dict) else body
+                    data = {"verification": verify_bundle(bundle_obj, run_lean=True), "bundle": bundle_obj}
             elif path.path.startswith("/api/cases/") and path.path.endswith("/pin"):
                 owner = resolve_wallet_from_headers(self.headers) or "local"
                 cid = path.path.removeprefix("/api/cases/").removesuffix("/pin")
@@ -505,6 +558,9 @@ class Handler(SimpleHTTPRequestHandler):
             elif path.path.startswith("/api/threads/"):
                 owner = resolve_wallet_from_headers(self.headers) or "local"
                 data = delete_thread(path.path.removeprefix("/api/threads/"), owner_wallet=owner)
+            elif path.path.startswith("/api/bundles/"):
+                owner = resolve_wallet_from_headers(self.headers) or "local"
+                data = delete_published_bundle(path.path.removeprefix("/api/bundles/"), owner_wallet=owner)
             elif path.path == "/api/labels":
                 owner = resolve_wallet_from_headers(self.headers) or "local"
                 data = delete_label(query.get("address", ""), owner_wallet=owner)

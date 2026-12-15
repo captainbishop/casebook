@@ -137,8 +137,8 @@ class AnaduChatTests(unittest.TestCase):
                     "chain": "ethereum",
                     "kind": "tx",
                     "token_transfers": [
-                        {"symbol": "WBTC", "amount_ui": "6.3"},
-                        {"symbol": "WBTC", "amount_ui": "6.4017"},
+                        {"token": "WBTC", "amount_atomic": "630000000"},
+                        {"token": "WBTC", "amount_atomic": "640170000"},
                     ],
                 },
             },

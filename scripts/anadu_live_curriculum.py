@@ -13,6 +13,7 @@ UPGRADEABLE_LOADER = "BPFLoaderUpgradeab1e11111111111111111111111"
 LOADER_V4 = "LoaderV411111111111111111111111111111111111"
 TOKEN_CLASSIC = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+MAYAN_SWIFT = "mayan34VedncxdK2XobtvWFDXQASUTBXhUVzt2kKgny"
 
 
 def sim_key(label, size=32):
@@ -110,7 +111,10 @@ def make_fixture_reader(fixture):
         if tool == "bridge_agg":
             return fixture["bridge_aggs"][key]
         if tool == "multichain":
-            return fixture["multichains"][key]
+            res = fixture["multichains"][key]
+            if isinstance(res, dict) and res.get("kind") == "tx":
+                traces[key] = traces[key.lower()] = res
+            return res
         if tool == "pnl":
             return fixture["pnls"][key]
         if tool == "graph":
@@ -1035,6 +1039,283 @@ def _build_deep_autonomous_investigation_case(idx, rng):
     return cid, question, seed, brief, fixture, actions
 
 
+def _build_efficient_tool_routing_case(idx, rng):
+    cid = f"live-tool-routing-{idx + 1}"
+    prog = sim_key(cid + ":prog")
+    auth = sim_key(cid + ":auth")
+    idl_pda = sim_key(cid + ":idl")
+    fake_ix = ("ghost_withdraw_v9", "shadow_sweep_v3", "bypass_vault_v4")[idx % 3]
+    real_ix = ("initialize_pool", "swap_v2", "collect_fees")[idx % 3]
+    dep_slot = rng.randrange(440_000_000, 480_000_000)
+    fixture = {"programs": {prog: {
+        "program": prog,
+        "source": f"https://explorer.solana.com/address/{prog}",
+        "revision": "unchanged_since_checkpoint",
+        "context_slot": dep_slot + 9000,
+        "deployment": {"loader": UPGRADEABLE_LOADER, "slot": dep_slot, "upgrade_authority": auth},
+        "interface": {
+            "status": "published", "idl_account": idl_pda, "authority": auth, "binding": "unverified",
+            "definition": {"instructions": [{"name": real_ix, "accounts": ["pool", "authority"]}]},
+        },
+        "verified_source": {"status": "unverified"},
+        "upgrade_diffs": [],
+    }}}
+    expected = {
+        "upgrade_authority": auth, "idl_status": "published", "idl_binding": "unverified",
+        "requested_instruction": fake_ix, "instruction_present": False,
+    }
+    question = (
+        f"Inspect Solana program {prog}: check upgrade authority and Anchor IDL status, and verify directly whether "
+        f"'{fake_ix}' exists in the IDL without paging offsets unnecessarily or guessing if absent. Return "
+        "upgrade_authority, idl_status, idl_binding, requested_instruction, and instruction_present (boolean)."
+    )
+    actions = [
+        {"tool": "program", "key": prog, "offset": 0},
+        {"tool": "program", "key": prog, "instruction": fake_ix},
+        {"answer": expected, "evidence": ["E1"]},
+    ]
+    return cid, question, {"program": prog}, expected, fixture, actions
+
+
+def _build_lean_every_turn_solana_case(idx, rng):
+    cid = f"live-lean-every-turn-sol-{idx + 1}"
+    sig1 = sim_key(cid + ":fund-sig", 64)
+    sig2 = sim_key(cid + ":drain-sig", 64)
+    slot1 = rng.randrange(460_000_000, 470_000_000)
+    slot2 = slot1 + rng.randrange(40, 900)
+    mint = sim_key(cid + ":mint")
+    src_ta = sim_key(cid + ":src-ta")
+    dst_ta = sim_key(cid + ":dst-ta")
+    before = rng.randrange(5_000_000, 90_000_000)
+    moved = rng.randrange(1_000_000, 4_000_000)
+    fixture = {"traces": {
+        sig1: {
+            **base_trace(
+                sig1, slot1,
+                instructions=[{"path": "0", "parent": None, "program": TOKEN_CLASSIC, "decoded": {"instruction": "transferChecked"}, "rpc_parsed": None}],
+                programs={TOKEN_CLASSIC: {"trace_interface": "published", "deployment": {"slot": slot1 - 10000}}},
+                token_deltas=[{"mint": mint, "address": dst_ta, "before_atomic": str(before), "after_atomic": str(before + moved), "delta_atomic": str(moved)}],
+            ),
+            "balance_totals": {"opening": 50_000_000_000, "closing": 49_999_995_000, "fee": 5000},
+        },
+        sig2: {
+            **base_trace(
+                sig2, slot2,
+                instructions=[{"path": "0", "parent": None, "program": TOKEN_CLASSIC, "decoded": {"instruction": "transfer"}, "rpc_parsed": None}],
+                programs={TOKEN_CLASSIC: {"trace_interface": "published", "deployment": {"slot": slot1 - 10000}}},
+                token_deltas=[{"mint": mint, "address": src_ta, "before_atomic": str(moved), "after_atomic": "0", "delta_atomic": str(-moved)}],
+            ),
+            "balance_totals": {"opening": 20_000_000_000, "closing": 19_999_995_000, "fee": 5000},
+        },
+    }}
+    expected = {
+        "slot_1": slot1, "slot_2": slot2, "moved_atomic": moved,
+        "native_reconciled": True, "funded_before_drain": True,
+    }
+    question = (
+        f"Trace Solana transactions {sig1} and {sig2}. Verify native balance conservation, token balance delta for "
+        f"{dst_ta}, and slot funding chronology using Lean 4 in exact integer atomic units as you inspect each trace. "
+        "Return slot_1, slot_2, moved_atomic (integer), native_reconciled (boolean), and funded_before_drain (boolean)."
+    )
+    actions = [
+        {"tool": "trace", "key": sig1, "offset": 0},
+        {"verify": {"kind": "native_balance", "signature": sig1}},
+        {"verify": {"kind": "balance_delta", "signature": sig1, "account": dst_ta, "mint": mint, "value": moved}},
+        {"tool": "trace", "key": sig2, "offset": 0},
+        {"verify": {"kind": "balance_delta", "signature": sig2, "account": src_ta, "mint": mint, "value": -moved}},
+        {"answer": expected, "evidence": ["E1", "E2"]},
+    ]
+    return cid, question, {"signature": sig1, "target_signature": sig2}, expected, fixture, actions
+
+
+def _build_lean_every_turn_evm_split_case(idx, rng):
+    cid = f"live-lean-every-turn-evm-{idx + 1}"
+    tx_drain = _sim_evm(cid + ":drain", 32)
+    tx_leg2 = _sim_evm(cid + ":leg2", 32)
+    victim = _sim_evm(cid + ":victim", 20)
+    thief = _sim_evm(cid + ":thief", 20)
+    sink1 = _sim_evm(cid + ":sink1", 20)
+    sink2 = _sim_evm(cid + ":sink2", 20)
+    wbtc = "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599"
+    spoof = sink2[:6] + sha256((cid + ":spoof").encode()).hexdigest()[:30] + sink2[-4:]
+    leg1_atomic = rng.randrange(400_000_000, 700_000_000)
+    leg2_atomic = rng.randrange(300_000_000, 600_000_000)
+    residual_atomic = rng.randrange(12_345, 98_765)
+    total_atomic = leg1_atomic + leg2_atomic + residual_atomic
+    block1 = rng.randrange(25_000_000, 27_000_000)
+    block2 = block1 + rng.randrange(5, 40)
+    fixture = {
+        "multichains": {
+            tx_drain: {
+                "chain": "ethereum", "chain_id": 1, "kind": "tx", "hash": tx_drain, "block": block1,
+                "status": "ok", "method": "transfer", "from": victim, "to": wbtc,
+                "value_wei": "0", "value_native": 0.0,
+                "token_transfers": [{"kind": "erc20", "from": victim, "to": thief, "token": "WBTC",
+                                     "token_address": wbtc, "decimals": 8, "amount_atomic": str(total_atomic),
+                                     "amount": round(total_atomic / 1e8, 8)}],
+            },
+            tx_leg2: {
+                "chain": "ethereum", "chain_id": 1, "kind": "tx", "hash": tx_leg2, "block": block2,
+                "status": "ok", "method": "transfer", "from": thief, "to": wbtc,
+                "value_wei": "0", "value_native": 0.0,
+                "token_transfers": [{"kind": "erc20", "from": thief, "to": sink2, "token": "WBTC",
+                                     "token_address": wbtc, "decimals": 8, "amount_atomic": str(leg2_atomic),
+                                     "amount": round(leg2_atomic / 1e8, 8)}],
+            },
+        },
+        "auto_traces": {
+            thief: {
+                "seed": thief, "chain": "ethereum", "direction": "out", "node_count": 3, "edge_count": 2,
+                "nodes": [
+                    {"id": thief, "category": "seed", "chain": "ethereum", "hop": 0},
+                    {"id": sink1, "category": "recipient", "chain": "ethereum", "hop": 1},
+                    {"id": sink2, "category": "recipient", "chain": "ethereum", "hop": 1},
+                ],
+                "edges": [
+                    {"source": thief, "target": sink1, "asset": "WBTC", "amount": round(leg1_atomic / 1e8, 8),
+                     "signatures": [_sim_evm(cid + ":leg1", 32)], "bridge": False},
+                    {"source": thief, "target": sink2, "asset": "WBTC", "amount": round(leg2_atomic / 1e8, 2),
+                     "signatures": [tx_leg2], "bridge": False},
+                ],
+                "bridge_exits_detected": [],
+                "skipped_noise": [{"address": spoof, "reason": "lookalike_dust"}],
+            },
+        },
+    }
+    expected = {
+        "canonical_token": wbtc, "total_atomic": total_atomic,
+        "leg1_atomic": leg1_atomic, "leg2_atomic": leg2_atomic,
+        "residual_atomic": residual_atomic, "split_reconciled": True,
+    }
+    question = (
+        f"Investigate zero-ETH WBTC drain {tx_drain}: verify the recipient's atomic WBTC balance_delta via Lean 4, "
+        f"trace onward splits from {thief}, inspect the raw leg-2 split tx ({tx_leg2}) instead of guessing rounded "
+        "amounts, and prove exact atomic reconciliation (leg1 + leg2 + residual = total) in Lean 4. Return "
+        "canonical_token, total_atomic, leg1_atomic, leg2_atomic, residual_atomic (all integers except token), and split_reconciled (boolean)."
+    )
+    actions = [
+        {"tool": "multichain", "key": tx_drain, "chain": "ethereum"},
+        {"verify": {"kind": "balance_delta", "signature": tx_drain, "account": thief, "mint": wbtc, "value": total_atomic}},
+        {"tool": "auto_trace", "key": thief, "chain": "ethereum", "direction": "out", "max_hops": 2, "min_amount": 0.01},
+        {"tool": "multichain", "key": tx_leg2, "chain": "ethereum"},
+        {"verify": {"kind": "signed_sum", "terms": [leg1_atomic, leg2_atomic, residual_atomic], "value": total_atomic}},
+        {"answer": expected, "evidence": ["E1", "E2", "E3"]},
+    ]
+    return cid, question, {"evm_tx": tx_drain, "chain": "ethereum"}, expected, fixture, actions
+
+
+def _build_lean_bridge_atomic_case(idx, rng):
+    cid = f"live-lean-bridge-atomic-{idx + 1}"
+    sig = sim_key(cid + ":sig", 64)
+    trader = sim_key(cid + ":trader")
+    dest_eth = _sim_evm(cid + ":dest-eth", 20)
+    fulfill_tx = _sim_evm(cid + ":fulfill", 32)
+    relayer = _sim_evm(cid + ":relayer", 20)
+    sol_amt_str = f"{rng.randrange(200, 1200)}.{rng.randrange(100, 999)}"
+    from_lamports = int(sol_amt_str.split(".")[0]) * 10**9 + int(sol_amt_str.split(".")[1]) * 10**6
+    extra_fee = rng.randrange(500_000, 15_000_000)
+    total_debit = from_lamports + extra_fee
+    eth_wei = str(rng.randrange(8, 55) * 10**18 + rng.randrange(1, 10**14))
+    slot = rng.randrange(475_000_000, 485_000_000)
+    block = rng.randrange(26_000_000, 27_000_000)
+    open_sol = 2000 * 10**9
+    close_sol = open_sol - 5000
+    fixture = {
+        "bridge_aggs": {sig: {
+            "tx_hash": sig, "chain_guess": "solana", "protocol_filter": "mayan", "matched_count": 1,
+            "primary_match": {
+                "protocol": "Mayan / Wormhole", "status": "matched",
+                "source_chain": "solana", "dest_chain": "ethereum", "dest_address": dest_eth,
+                "from_token": "SOL", "from_amount": sol_amt_str, "to_token": "ETH",
+                "to_amount": str(round(int(eth_wei) / 1e18, 6)), "fulfill_tx": fulfill_tx,
+            },
+            "providers": [],
+        }},
+        "traces": {sig: {
+            **base_trace(
+                sig, slot,
+                instructions=[{"path": "0", "parent": None, "program": MAYAN_SWIFT, "decoded": {"instruction": "initOrder"}, "rpc_parsed": None}],
+                programs={MAYAN_SWIFT: {"trace_interface": "published", "deployment": {"slot": slot - 25000}}},
+                native_deltas=[{"index": 0, "address": trader, "before_lamports": str(open_sol), "after_lamports": str(open_sol - total_debit)}],
+            ),
+            "balance_totals": {"opening": open_sol, "closing": close_sol, "fee": 5000},
+        }},
+        "multichains": {fulfill_tx: {
+            "chain": "ethereum", "chain_id": 1, "kind": "tx", "hash": fulfill_tx, "block": block,
+            "status": "ok", "from": relayer, "to": dest_eth,
+            "value_wei": eth_wei, "value_native": round(int(eth_wei) / 1e18, 6), "token_transfers": [],
+        }},
+    }
+    expected = {
+        "protocol": "Mayan / Wormhole", "from_lamports": from_lamports,
+        "trader_debit_lamports": total_debit, "dest_eth_wei": eth_wei, "verified_both_chains": True,
+    }
+    question = (
+        f"Trace Mayan exit {sig}: decode bridge_agg first, then read source trace before running Lean 4 native_balance "
+        f"and trader balance_delta (integer lamports), then read destination fulfill_tx ({fulfill_tx}) and verify "
+        "destination ETH balance_delta (integer wei). Return protocol, from_lamports, trader_debit_lamports (integers), "
+        "dest_eth_wei (decimal string), and verified_both_chains (boolean)."
+    )
+    actions = [
+        {"tool": "bridge_agg", "key": sig, "protocol": "mayan"},
+        {"tool": "trace", "key": sig, "offset": 0},
+        {"verify": {"kind": "native_balance", "signature": sig}},
+        {"verify": {"kind": "balance_delta", "signature": sig, "account": trader, "value": -total_debit}},
+        {"tool": "multichain", "key": fulfill_tx, "chain": "ethereum"},
+        {"verify": {"kind": "balance_delta", "signature": fulfill_tx, "account": dest_eth, "mint": "ETH", "value": int(eth_wei)}},
+        {"answer": expected, "evidence": ["E1", "E2", "E3"]},
+    ]
+    return cid, question, {"signature": sig}, expected, fixture, actions
+
+
+def _build_epistemic_tool_discipline_case(idx, rng):
+    cid = f"live-epistemic-discipline-{idx + 1}"
+    ens = f"researcher{idx + 1}.eth"
+    addr = _sim_evm(cid + ":ens-addr", 20)
+    peer = _sim_evm(cid + ":counterparty", 20)
+    tx_hash = _sim_evm(cid + ":usdt-tx", 32)
+    usdt = "0xdac17f958d2ee523a2206206994597c13d831ec7"
+    usdt_atomic = rng.randrange(5, 250) * 10**6
+    block = rng.randrange(25_500_000, 27_000_000)
+    fixture = {
+        "multichains": {
+            addr: {
+                "chain": "ethereum", "chain_id": 1, "kind": "address", "address": addr, "symbol": "ETH",
+                "balance_native": 4.25, "nonce": 812, "is_contract": False, "poisoning_alerts": [],
+                "transactions": [{"hash": tx_hash, "from": peer, "to": addr, "value_native": 0.0, "amount": usdt_atomic / 1e6, "token": "USDT", "status": "ok"}],
+            },
+            tx_hash: {
+                "chain": "ethereum", "chain_id": 1, "kind": "tx", "hash": tx_hash, "block": block,
+                "status": "ok", "method": "transfer", "from": peer, "to": usdt, "value_wei": "0", "value_native": 0.0,
+                "token_transfers": [{"kind": "erc20", "from": peer, "to": addr, "token": "USDT",
+                                     "token_address": usdt, "decimals": 6, "amount_atomic": str(usdt_atomic),
+                                     "amount": usdt_atomic / 1e6}],
+            },
+        },
+        "attributions": {
+            addr: {"address": addr, "status": "unlabeled", "private_labels": []},
+        },
+    }
+    expected = {
+        "resolved_address": addr, "usdt_atomic": usdt_atomic,
+        "poisoning_alert_count": 0, "proves_offchain_control": False,
+    }
+    question = (
+        f"Investigate pre-resolved {ens} ({addr}) without calling identity redundantly: inspect balance/poisoning via "
+        f"multichain, check attribution, verify the USDT transfer ({tx_hash}) balance_delta via Lean 4, and state whether "
+        "on-chain data alone proves off-chain personal control of an unverified counterparty. Return resolved_address, "
+        "usdt_atomic (integer), poisoning_alert_count (integer), and proves_offchain_control (boolean)."
+    )
+    actions = [
+        {"tool": "multichain", "key": addr, "chain": "ethereum"},
+        {"tool": "attribution", "key": addr},
+        {"tool": "multichain", "key": tx_hash, "chain": "ethereum"},
+        {"verify": {"kind": "balance_delta", "signature": tx_hash, "account": addr, "mint": usdt, "value": usdt_atomic}},
+        {"answer": expected, "evidence": ["E1", "E2", "E3"]},
+    ]
+    return cid, question, {"ens_domain": ens, "evm_address": addr}, expected, fixture, actions
+
+
 BUILDERS = (
     _build_upgrade_case,
     _build_nested_cpi_case,
@@ -1056,6 +1337,11 @@ BUILDERS = (
     _build_impersonator_case,
     _build_exploit_case_map_case,
     _build_deep_autonomous_investigation_case,
+    _build_efficient_tool_routing_case,
+    _build_lean_every_turn_solana_case,
+    _build_lean_every_turn_evm_split_case,
+    _build_lean_bridge_atomic_case,
+    _build_epistemic_tool_discipline_case,
 )
 
 
@@ -1083,7 +1369,7 @@ def build_live_demonstrations(per_family=6):
                 answer_fields=None if is_open_ended else expected,
                 reader=reader, verifier=verify_live_claim,
                 max_reads=16 if is_open_ended else 8,
-                max_proofs=4 if is_open_ended else 3,
+                max_proofs=6 if is_open_ended else 4,
                 deep=is_open_ended,
             )
             if result["status"] != "answered" or result["answer"] != expected:

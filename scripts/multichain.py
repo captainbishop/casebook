@@ -801,7 +801,7 @@ def inspect_evm_tx(tx_hash, chain="ethereum", *, rpc_fn=None, fetch_fn=None):
 def inspect_bitcoin_address(address, *, fetch_fn=None, limit=15):
     if not BTC_ADDR_RE.fullmatch(address):
         raise ValueError("Enter a valid Bitcoin address (bc1..., 1..., or 3...).")
-    fetch = fetch_fn or _get_json
+    fetch = fetch_fn or (lambda u: _get_json(u, timeout=6))
     bases = ["https://mempool.space/api", "https://blockstream.info/api"]
     info, txs_raw, provider = None, [], None
     last_err = None
@@ -814,7 +814,53 @@ def inspect_bitcoin_address(address, *, fetch_fn=None, limit=15):
         except (HTTPError, URLError, OSError, ValueError) as err:
             last_err = err
     if info is None:
-        raise RuntimeError(f"Bitcoin explorer providers unavailable: {last_err}")
+        try:
+            bc = fetch(f"https://blockchain.info/rawaddr/{address}?limit={int(limit)}")
+            bal = int(bc.get("final_balance", 0) or 0)
+            recv = int(bc.get("total_received", 0) or 0)
+            sent = int(bc.get("total_sent", 0) or 0)
+            txs = []
+            for tx in (bc.get("txs") or [])[:limit]:
+                in_val = sum(
+                    int((inp.get("prev_out") or {}).get("value", 0) or 0)
+                    for inp in (tx.get("inputs") or [])
+                    if (inp.get("prev_out") or {}).get("addr") == address
+                )
+                out_val = sum(
+                    int(out.get("value", 0) or 0)
+                    for out in (tx.get("out") or [])
+                    if out.get("addr") == address
+                )
+                bh = tx.get("block_height")
+                bt = tx.get("time")
+                txs.append({
+                    "hash": tx.get("hash"),
+                    "confirmed": bh is not None,
+                    "block": bh,
+                    "timestamp": datetime.fromtimestamp(bt, tz=timezone.utc).isoformat() if bt else None,
+                    "fee_sats": tx.get("fee"),
+                    "net_sats": out_val - in_val,
+                    "net_btc": round((out_val - in_val) / 1e8, 8),
+                    "inputs": len(tx.get("inputs") or []),
+                    "outputs": len(tx.get("out") or []),
+                    "source": f"https://www.blockchain.com/explorer/transactions/btc/{tx.get('hash')}",
+                })
+            return {
+                "chain": "bitcoin", "kind": "address", "address": address, "symbol": "BTC",
+                "provider": "https://blockchain.info",
+                "balance_atomic": str(bal), "balance_native": round(bal / 1e8, 8),
+                "mempool_delta_sats": 0,
+                "tx_count": int(bc.get("n_tx", len(txs)) or 0),
+                "funded_sats_total": recv,
+                "spent_sats_total": sent,
+                "transactions": txs,
+                "sources": {
+                    "mempool": f"https://mempool.space/address/{address}",
+                    "blockchain": f"https://www.blockchain.com/explorer/addresses/btc/{address}",
+                },
+            }
+        except (HTTPError, URLError, OSError, ValueError) as bc_err:
+            raise RuntimeError(f"Bitcoin explorer providers unavailable: {last_err}; fallback: {bc_err}")
 
     cs = info.get("chain_stats") or {}
     ms = info.get("mempool_stats") or {}
@@ -856,7 +902,7 @@ def inspect_bitcoin_address(address, *, fetch_fn=None, limit=15):
 def inspect_bitcoin_tx(txid, *, fetch_fn=None):
     if not BTC_TX_RE.fullmatch(txid):
         raise ValueError("Enter a valid 64-hex Bitcoin transaction ID.")
-    fetch = fetch_fn or _get_json
+    fetch = fetch_fn or (lambda u: _get_json(u, timeout=6))
     tx = None
     last_err = None
     for base in ("https://mempool.space/api", "https://blockstream.info/api"):
