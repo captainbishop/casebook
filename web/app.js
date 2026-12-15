@@ -783,6 +783,7 @@ window.Casebook = {
     const box = find("#anadu-chat-input");
     if (box) {
       box.value = promptText;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
       box.focus();
       if (autoSubmit) find("#anadu-chat-form")?.requestSubmit();
     }
@@ -939,3 +940,227 @@ onRoute(route => {
 });
 showView();
 checkEngineStatus();
+
+/* ==========================================================================
+   CASEBOOK CUSTOM DROPDOWNS & VIEWPORT-AWARE TOOLTIPS
+   ========================================================================== */
+(() => {
+  /* --- 1. Casebook Custom Dropdown Menu (eliminates double arrows & matches theme) --- */
+  let activeMenu = null;
+  let activeTrigger = null;
+  let activeSelect = null;
+
+  const menuEl = document.createElement("div");
+  menuEl.className = "cb-select-menu";
+  menuEl.setAttribute("role", "listbox");
+  menuEl.hidden = true;
+  document.body.append(menuEl);
+
+  function closeSelectMenu(returnFocus = false) {
+    if (!activeTrigger) return;
+    const prev = activeTrigger;
+    activeTrigger.setAttribute("aria-expanded", "false");
+    menuEl.hidden = true;
+    menuEl.replaceChildren();
+    activeMenu = null;
+    activeTrigger = null;
+    activeSelect = null;
+    if (returnFocus) prev.focus();
+  }
+
+  function positionSelectMenu(trigger) {
+    const rect = trigger.getBoundingClientRect();
+    const minW = Math.max(rect.width, 148);
+    menuEl.style.minWidth = minW + "px";
+    menuEl.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - minW - 8)) + "px";
+    const spaceBelow = window.innerHeight - rect.bottom - 10;
+    const estH = Math.min(260, menuEl.scrollHeight || 180);
+    if (spaceBelow < estH && rect.top > estH + 10) {
+      menuEl.style.top = Math.max(8, rect.top - estH - 6) + "px";
+    } else {
+      menuEl.style.top = (rect.bottom + 6) + "px";
+    }
+  }
+
+  function openSelectMenu(sel, trigger) {
+    if (activeTrigger === trigger) { closeSelectMenu(); return; }
+    closeSelectMenu();
+    activeSelect = sel;
+    activeTrigger = trigger;
+    activeMenu = menuEl;
+    trigger.setAttribute("aria-expanded", "true");
+    menuEl.replaceChildren();
+    const opts = [...sel.options];
+    opts.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cb-select-opt";
+      btn.setAttribute("role", "option");
+      btn.setAttribute("aria-selected", String(opt.selected));
+      btn.dataset.idx = String(idx);
+      const txt = document.createElement("span");
+      txt.textContent = opt.textContent;
+      const chk = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      chk.setAttribute("viewBox", "0 0 14 14");
+      chk.setAttribute("fill", "none");
+      chk.setAttribute("class", "cb-select-check");
+      chk.innerHTML = `<path d="M2.8 7.4L5.6 10.2L11.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+      btn.append(txt, chk);
+      btn.addEventListener("click", () => {
+        if (sel.selectedIndex !== idx) {
+          sel.selectedIndex = idx;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        syncTriggerLabel(sel, trigger);
+        closeSelectMenu(true);
+      });
+      menuEl.append(btn);
+    });
+    menuEl.hidden = false;
+    positionSelectMenu(trigger);
+  }
+
+  function syncTriggerLabel(sel, trigger) {
+    const lbl = trigger.querySelector(".cb-select-trigger-label");
+    if (!lbl) return;
+    const chosen = sel.options[sel.selectedIndex];
+    lbl.textContent = chosen ? chosen.textContent : "";
+  }
+
+  function enhanceSelect(sel) {
+    if (!sel || sel.dataset.cbEnhanced === "1" || sel.multiple) return;
+    sel.dataset.cbEnhanced = "1";
+    const wrap = document.createElement("span");
+    const isAuto = sel.style.width === "auto" || Boolean(sel.closest(".graph-toolbar, .wallet-utc-bar, .head-actions"));
+    wrap.className = "cb-select" + (isAuto ? " is-auto" : "");
+    if (sel.style.width && sel.style.width !== "auto") wrap.style.width = sel.style.width;
+    if (sel.style.flex) wrap.style.flex = sel.style.flex;
+    sel.parentNode.insertBefore(wrap, sel);
+    sel.classList.add("cb-native-select");
+    sel.tabIndex = -1;
+    wrap.append(sel);
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "cb-select-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    if (sel.getAttribute("aria-label")) trigger.setAttribute("aria-label", sel.getAttribute("aria-label"));
+    const lbl = document.createElement("span");
+    lbl.className = "cb-select-trigger-label";
+    const chev = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    chev.setAttribute("viewBox", "0 0 12 12");
+    chev.setAttribute("fill", "none");
+    chev.setAttribute("aria-hidden", "true");
+    chev.setAttribute("class", "cb-select-chev");
+    chev.innerHTML = `<path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    trigger.append(lbl, chev);
+    wrap.append(trigger);
+
+    syncTriggerLabel(sel, trigger);
+    trigger.addEventListener("click", ev => {
+      ev.stopPropagation();
+      openSelectMenu(sel, trigger);
+    });
+    trigger.addEventListener("keydown", ev => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === " ") {
+        ev.preventDefault();
+        openSelectMenu(sel, trigger);
+      }
+    });
+    sel.addEventListener("change", () => syncTriggerLabel(sel, trigger));
+    sel.form?.addEventListener("reset", () => requestAnimationFrame(() => syncTriggerLabel(sel, trigger)));
+
+    const mo = new MutationObserver(() => syncTriggerLabel(sel, trigger));
+    mo.observe(sel, { childList: true, subtree: true, attributes: true });
+  }
+
+  document.querySelectorAll("select").forEach(enhanceSelect);
+
+  document.addEventListener("click", ev => {
+    if (activeMenu && !menuEl.contains(ev.target) && ev.target !== activeTrigger && !activeTrigger?.contains(ev.target)) {
+      closeSelectMenu();
+    }
+  });
+  document.addEventListener("keydown", ev => {
+    if (!activeMenu) return;
+    const items = [...menuEl.querySelectorAll(".cb-select-opt")];
+    if (ev.key === "Escape") { ev.preventDefault(); closeSelectMenu(true); return; }
+    if (!items.length) return;
+    const cur = items.findIndex(i => i.classList.contains("is-focused"));
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      items.forEach(i => i.classList.remove("is-focused"));
+      const next = items[(cur + 1) % items.length];
+      next.classList.add("is-focused");
+      next.scrollIntoView({ block: "nearest" });
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      items.forEach(i => i.classList.remove("is-focused"));
+      const prev = items[(cur <= 0 ? items.length : cur) - 1];
+      prev.classList.add("is-focused");
+      prev.scrollIntoView({ block: "nearest" });
+    } else if (ev.key === "Enter" && cur >= 0) {
+      ev.preventDefault();
+      items[cur].click();
+    }
+  });
+  window.addEventListener("resize", () => closeSelectMenu());
+  window.addEventListener("scroll", () => closeSelectMenu(), true);
+
+  /* --- 2. Floating Viewport-Aware Casebook Tooltip --- */
+  const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  if (canHover) {
+    const tipEl = document.createElement("div");
+    tipEl.className = "cb-tooltip";
+    tipEl.setAttribute("role", "tooltip");
+    document.body.append(tipEl);
+
+    let tipTimer = null;
+    let tipTarget = null;
+
+    function hideTip() {
+      clearTimeout(tipTimer);
+      tipTimer = null;
+      tipTarget = null;
+      tipEl.classList.remove("is-visible");
+    }
+
+    function showTipFor(target) {
+      const text = target?.getAttribute("data-tip");
+      if (!text) return;
+      tipEl.textContent = text;
+      tipEl.style.left = "-9999px";
+      tipEl.style.top = "-9999px";
+      tipEl.classList.add("is-visible");
+      const r = target.getBoundingClientRect();
+      const tw = tipEl.offsetWidth;
+      const th = tipEl.offsetHeight;
+      const preferBelow = Boolean(target.closest(".topbar")) || r.top < th + 14;
+      const left = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, window.innerWidth - tw - 8));
+      const top = preferBelow ? Math.min(window.innerHeight - th - 8, r.bottom + 8) : Math.max(8, r.top - th - 8);
+      tipEl.style.left = Math.round(left) + "px";
+      tipEl.style.top = Math.round(top) + "px";
+    }
+
+    document.addEventListener("pointerover", ev => {
+      const host = ev.target?.closest?.("[data-tip]");
+      if (!host) { if (tipTarget) hideTip(); return; }
+      if (host === tipTarget) return;
+      hideTip();
+      tipTarget = host;
+      tipTimer = setTimeout(() => {
+        if (tipTarget === host && document.contains(host)) showTipFor(host);
+      }, 220);
+    });
+    document.addEventListener("pointerout", ev => {
+      if (!tipTarget) return;
+      const related = ev.relatedTarget?.closest?.("[data-tip]");
+      if (related !== tipTarget) hideTip();
+    });
+    document.addEventListener("pointerdown", hideTip, true);
+    document.addEventListener("click", hideTip, true);
+    document.addEventListener("keydown", hideTip, true);
+    window.addEventListener("scroll", hideTip, true);
+  }
+})();

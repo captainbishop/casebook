@@ -1354,7 +1354,7 @@
         card.append(top, element("span", s.desc));
         card.addEventListener("click", () => {
           const box = el("anadu-chat-input");
-          if (box) { box.value = s.prefill; box.focus(); }
+          if (box) { box.value = s.prefill; autoSizeComposer(box); box.focus(); }
         });
         grid.append(card);
       }
@@ -1935,7 +1935,18 @@
     fetch("/api/anadu-warmup", { headers: { Accept: "application/json" } }).catch(() => {});
   }
 
+  function autoSizeComposer(box = el("anadu-chat-input")) {
+    if (!box) return;
+    box.style.height = "auto";
+    const maxH = 200;
+    const nextH = Math.min(Math.max(box.scrollHeight, 40), maxH);
+    box.style.height = nextH + "px";
+    box.classList.toggle("is-scrollable", box.scrollHeight > maxH);
+  }
+
   el("anadu-chat-input")?.addEventListener("focus", warmAnaduEngine);
+  el("anadu-chat-input")?.addEventListener("input", () => autoSizeComposer());
+  autoSizeComposer();
   window.Casebook?.onRoute?.(route => {
     if (route.view === "investigate") warmAnaduEngine();
   });
@@ -1974,6 +1985,7 @@
     const text = box.value.trim();
     if (!text && !attachedCaseFile && !attachedImageLead) return;
     box.value = "";
+    autoSizeComposer(box);
     submitAnaduChat(text);
   });
   el("anadu-chat-input").addEventListener("keydown", e => {
