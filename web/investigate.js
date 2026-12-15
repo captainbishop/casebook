@@ -982,7 +982,11 @@
         btn.type = "button";
         btn.addEventListener("click", () => window.Casebook.openTrace(tx.signature));
         const right = element("div", undefined, "head-actions");
-        right.append(element("span", `Slot ${integer.format(tx.slot)}`, "mono xs muted"), badge("Trace", "info"));
+        const traceBtn = element("button", "Trace CPI", "btn ghost xs");
+        traceBtn.type = "button";
+        traceBtn.setAttribute("data-tip", "Decode nested Solana CPI calls & Lean 4 balance check");
+        traceBtn.addEventListener("click", () => window.Casebook.openTrace(tx.signature));
+        right.append(element("span", `Slot ${integer.format(tx.slot)}`, "mono xs muted"), traceBtn);
         row.append(btn, right);
         solList.append(row);
       }
@@ -1023,7 +1027,11 @@
         btn.type = "button";
         btn.addEventListener("click", () => window.Casebook.openMultichain(tx.hash, "ethereum"));
         const right = element("div", undefined, "head-actions");
-        right.append(element("span", `Block #${integer.format(tx.block)}`, "mono xs muted"), badge("Inspect", "neutral"));
+        const decBtn = element("button", "Decode Tx", "btn ghost xs");
+        decBtn.type = "button";
+        decBtn.setAttribute("data-tip", "Decode Ethereum ERC-20 transfers, approvals & gas");
+        decBtn.addEventListener("click", () => window.Casebook.openMultichain(tx.hash, "ethereum"));
+        right.append(element("span", `Block #${integer.format(tx.block)}`, "mono xs muted"), decBtn);
         row.append(btn, right);
         ethList.append(row);
       }

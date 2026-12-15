@@ -472,17 +472,20 @@ function paintCoverage() {
     output.append(container, element("p", report.definition, "desk-note"));
   }
   const rows = [
-    ["Autonomous Investigation Agent (Anadu)", "16-step multi-chain tool loop, auto-assembled interactive Case Graphs, and 14/14 blind live mainnet verification.", "Live · /api/anadu-chat"],
-    ["Auto-Trace & Interactive Case Graph", "1 to 3 hop chronological fund tracing, directional Smart Expand, inflow/outflow/retained markers, JSON Canvas v1.0 & Mermaid export.", "Live · /api/graph/* & /api/cases"],
+    ["Autonomous Investigation Agent (Anadu)", "Multi-chain tool loop (28 live tools), multi-format case file & screenshot intake, auto-assembled interactive Case Graphs, and 14/14 blind live mainnet verification.", "Live · /api/anadu-chat"],
+    ["Solana Trench & Team-Bundle Scanner", "Pump.fun, PumpSwap, Raydium & SPL launch scanner detecting slot-0 team bundles, Jito tips, shared SOL funder rings, Token-2022 traps, CEX links & Lean 4 bundle sum proofs.", "Live · /api/trench-scan"],
+    ["Law-Enforcement & Exchange Freeze Dossiers", "Automated CEX hot-wallet & 1-hop deposit-sweep extraction, ZachXBT-style freeze target tables, Ed25519-signed proof bundles (#case/<id>), and SHA-256 receipt lockers.", "Live · /api/anadu-report & /api/bundles"],
+    ["Solana Agent Inscription (Tier 2 & Tier 3)", "Read-only cryptographic packager for Arweave/Irys (paid in SOL) manifests and chunked Solana Memo v2 raw-bytes frames (Casebook.lean + brain spec) with lossless SHA-256 verification.", "Live · /api/agent/inscription-manifest"],
+    ["Auto-Trace & Interactive Case Graph", "1 to 3 hop chronological fund tracing, directional Smart Expand, Focus Canvas mode, inflow/outflow/retained markers, JSON Canvas v1.0 & PNG/SVG/Mermaid export.", "Live · /api/graph/* & /api/cases"],
     ["Exploit & Flash-Loan Net-Flow Scorecard", "Exact atomic SOL/SPL delta aggregation across 1 to 15 txs separating pool burns, attacker gains, flash-loan lenders & MEV tips with Lean 4 proofs.", "Live · /api/exploit-scorecard"],
-    ["Wallet & Program Clustering", "Evidence-tiered linking across upgrade authorities, shared SOL funders, fee payers, and same-slot cohorts (isolating public bridges).", "Live · /api/cluster"],
-    ["Multi-Chain Wallet & Tx Explorer", "Finalized Solana, Ethereum, Arbitrum, Base, Bitcoin & Tron profiles with automated EVM address-poisoning dust detection.", "Live · /api/multichain & /api/wallet-history"],
-    ["Cross-Chain Bridge Tracker", "Unified tracing across CCTP V2 attestations, Relay Depository IDL, Mayan Swift, deBridge DLN, and Socket V3 routes.", "Live · /api/bridge & /api/bridge-agg"],
+    ["Wallet & Program Clustering", "Time-budgeted evidence-tiered linking across upgrade authorities, shared SOL funders, fee payers, and same-slot cohorts (isolating public bridges).", "Live · /api/cluster"],
+    ["Multi-Chain Wallet & Tx Explorer", "Finalized Solana, Ethereum, Arbitrum, Base, Bitcoin (parallel multi-provider racing) & Tron profiles with automated EVM address-poisoning dust detection.", "Live · /api/multichain & /api/wallet-history"],
+    ["Cross-Chain Bridge Tracker", "Parallel 5-provider tracing across CCTP V2 attestations, Relay Depository IDL, Mayan Swift, deBridge DLN, and Socket V3 routes.", "Live · /api/bridge & /api/bridge-agg"],
     ["Multi-Chain Breakout Monitors & Live Feed", "Persistent Solana wallet/program & EVM balance/nonce monitors, background daemon, webhook alerts & classified multi-wallet feed.", "Live · /api/monitors/* & /api/feed"],
-    ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans.", "Live · /api/pnl & /api/impersonator"],
+    ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans & tx dry-run simulation.", "Live · /api/pnl & /api/impersonator"],
     ["Forensic SQL & Market Replay", "Read-only SQLite SQL over live indexed wallet_transfers, programs, cases & fills, plus Lean-verified Spot/Perps/Prediction replays.", "Live · /api/sql/run & /api/replay"],
-    ["Native Identity, Network & Immutable Snapshots", "Direct on-chain .sol PDA lookup, .eth ENS, Discord Snowflake math, IP/ASN/RDAP/DNS telemetry, local SHA-256 webpage snapshots & archives.", "Live · /api/native-osint/* & /api/web-archive"],
-    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, PnL & replay flows.", "Live · 80/80 tests verified"],
+    ["Incident Intake, Identity & Snapshots", "Multi-format document & OCR screenshot intake, DefiLlama/GitHub protocol discovery, X post extraction, .sol/.eth resolution, RDAP/DoH/ASN telemetry & local SHA-256 webpage snapshots.", "Live · /api/incident/* & /api/native-osint/*"],
+    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 111/111 tests verified"],
   ];
   const matrix = find("#capability-rows");
   matrix.replaceChildren();
@@ -501,7 +504,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = next;
   localStorage.setItem("casebook-theme", next);
   document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
-    meta.content = next === "dark" ? "#0c0c14" : "#f8f9fc";
+    meta.content = next === "dark" ? "#050506" : "#f6f6f7";
   });
   window.dispatchEvent(new CustomEvent("casebook:theme", { detail: { theme: next } }));
 }

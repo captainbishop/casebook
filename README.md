@@ -30,7 +30,7 @@
 
 Solana sees relentless daily volume across token launches, DEXs, and DeFi protocols, yet the ecosystem has almost no dedicated onchain investigators. High-profile independent sleuths in crypto have openly declined to take on Solana cases, leaving traders in the trenches and smaller protocol teams with nowhere to turn when a wallet gets drained, a launch is bundled by insiders, or a pool is exploited.
 
-Casebook exists to put forensic capability into every trader's hands. Its autonomous agent, **Anadu**, pairs a fine-tuned Qwen4-35B-A3B model with 20 live read-only tools across Solana CPI trees, EVM token drains, five cross-chain bridges, multi-hop flow graphs, clustering, cost-basis PnL, local SQL, and off-chain identity checks. You do not need to decode Anchor discriminators by hand or spot spoofed ERC-20 poisoning contracts yourself to follow stolen funds or check a wallet before trading.
+Casebook exists to put forensic capability into every trader's hands. Its autonomous agent, **Anadu**, pairs a fine-tuned Qwen4-35B-A3B model with 28 live read-only tools across Solana CPI trees, Trench team-bundle & rug scans, EVM token drains, five cross-chain bridges, multi-hop flow graphs, clustering, cost-basis PnL, local SQL, incident intake, and off-chain identity checks. You do not need to decode Anchor discriminators by hand or spot spoofed ERC-20 poisoning contracts yourself to follow stolen funds or check a wallet before trading.
 
 Every calculation and timeline check runs through **Lean 4** (`proofs/Casebook.lean`), verifying native lamport conservation, multi-transaction exploit sums, cost-basis totals, and funding slot order directly against finalized receipts. Every run builds a SHA-256 evidence locker, a navigable flow graph, and a numbered report structured for protocol war rooms and white-hat recovery claims. [Formal math checks in Lean 4](#formal-math-checks-in-lean-4)
 
@@ -176,7 +176,7 @@ Run the automated test suite from the repository root (works without deployment 
 .\.venv\Scripts\python.exe -m unittest discover -s test
 ```
 
-All 104 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
+All 111 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/train_qwen4.py verify-data
@@ -198,7 +198,7 @@ All 104 unit tests pass with Lean 4 enabled. You can also verify the pinned trai
 | [scripts/](scripts/) | Local API server, Anadu agent, forensic engines, training and benchmark CLI |
 | [proofs/](proofs/) | Pinned Lean 4.36.0 toolchain and formal verification theorems (`Casebook.lean`) |
 | [model/](model/) | Frozen market replay fills, protocol benchmarks, case artifacts, and Qwen4 training records |
-| [test/](test/) | 104 unit and Lean 4 integration tests covering every engine |
+| [test/](test/) | 111 unit and Lean 4 integration tests covering every engine |
 | [docs/](docs/) | Banner, architecture diagrams, live UI captures, architecture spec, and product design |
 
 ## License
