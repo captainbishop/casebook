@@ -10,7 +10,7 @@
   <a href="#what-you-can-do-today"><img src="https://img.shields.io/badge/Multi--chain-SOL%20%2B%20EVM%20%2B%20BTC%20%2B%20Tron-394149?style=flat-square" alt="Multi-chain Solana, EVM, Bitcoin, and Tron"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Bridges-CCTP%20%2B%20Relay%20%2B%20Mayan%20%2B%20deBridge%20%2B%20Socket-394149?style=flat-square" alt="Five bridge protocols"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Pricing-CoinGecko%20%2B%20GeckoTerminal-246047?style=flat-square" alt="CoinGecko and GeckoTerminal pricing"></a>
-  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-80%20passing-246047?style=flat-square" alt="80 passing tests"></a>
+  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-88%20passing-246047?style=flat-square" alt="88 passing tests"></a>
 </p>
 
 <p align="center">
@@ -40,10 +40,10 @@ Bringing real investigative tools to everyday users opens up a healthier meta fo
 
 Open the hosted terminal at **[casebook.up.railway.app](https://casebook.up.railway.app)** (or run `python scripts/serve.py` locally and open [http://127.0.0.1:8787](http://127.0.0.1:8787)). Search directly from the landing command bar, press `/` anywhere in the header, open the **Tools** dropdown, or walk through these four flows:
 
-1. Open **Anadu** and paste any Solana wallet, program ID, transaction signature, EVM `0x` drain hash, `.sol` SNS name, or `.eth` ENS domain. Watch Anadu stream its reasoning and live tool calls, interrupt with **Stop & Steer** if you want to redirect a lead, and watch the **Live Flow Canvas** assemble chronologically on the right.
-2. When Anadu completes an onchain investigation, click **Write Full Report** on the response card to generate a numbered forensic thread (`1/ ... 2/ ...`) and downloadable Markdown dossier backed by SHA-256 receipts and Lean 4 verdicts. Use **Export** on the graph toolbar to download high-DPI PNG images, vector SVG diagrams, Mermaid flowcharts, or JSON Canvas files.
+1. Open **Anadu** and paste any Solana wallet, program ID, transaction signature, EVM `0x` drain hash, `.sol` SNS name, or `.eth` ENS domain—or connect your Solana wallet via Ed25519 sign-in for persistent wallet-scoped history. Watch Anadu stream its reasoning and live tool calls, interrupt with **Stop & Steer** if you want to redirect a lead, send leads back from any canvas node (`Anadu: Trace Outflows` or `Anadu: Attribution`), and watch the **Live Flow Canvas** assemble chronologically on the right.
+2. When Anadu completes an investigation, click **Write Full Report** on the response card to synthesize the whole thread into a numbered forensic dossier, a ≤280-character social thread (`1/N ...`), a downloadable Markdown dossier, or a printable PDF forensic brief backed by SHA-256 receipts and Lean 4 verdicts. Use **Export** on the graph toolbar to download high-DPI PNG images, vector SVG diagrams, Mermaid flowcharts, or JSON Canvas files.
 3. Open **Explorer** to view the pre-warmed **Live Network Pulse** (Solana finalized slots, live TPS, epoch progress, Ethereum latest blocks, base fees, and SOL, ETH, and BTC USD prices). Click any recent transaction to trace it, or paste an identifier into the smart lookup bar to decode Solana CPI trees, EVM ERC-20/NFT transfers and approvals, multi-tx exploit scorecards, program upgrade diffs, or 5-protocol bridges.
-4. Open **Alerts**, **SQL**, or **Tools** to manage saved SQLite cases and private labels, start background multi-chain breakout and program-upgrade monitors, run `SELECT`-only SQL queries over indexed transfers and events, review historical Spot, Perps, and Prediction market replays, or capture local SHA-256 webpage snapshots. [Product design](docs/product.md)
+4. Open **Alerts**, **SQL**, or **Tools** to manage your wallet-scoped **Analyst Dashboard** (threads, saved SQLite cases, private labels, and watchlists, with one-click local-to-wallet claiming), start background multi-chain breakout and program-upgrade monitors, run `SELECT`-only SQL queries over indexed transfers and events, review historical Spot, Perps, and Prediction market replays, or capture local SHA-256 webpage snapshots. [Product design](docs/product.md)
 
 ### Verify on mainnet
 
@@ -69,7 +69,7 @@ The **Home** front door puts global search, live Solana and Ethereum mainnet tel
 
 ### From a lead to a flow graph and report
 
-Anadu accepts plain English, crypto slang, naming services (`.sol` on-chain SNS PDAs and `.eth` ENS domains), raw Solana base58 keys, EVM `0x` addresses and hashes, Bitcoin, Tron, URLs, and Discord IDs. It streams its reasoning tokens over Server-Sent Events (`/api/anadu-stream`), executes live read-only tools one step at a time, updates the flow canvas after every read, and cites every fact back to an evidence handle (`[E1]`, `[E2]`, ...). If a remote inference server is unset or paused, Casebook fails over cleanly to its local deterministic multi-hop engine so live tracing still completes. [Agent runner](scripts/anadu_chat.py) · [Tool registry](scripts/anadu_study.py) · [Report generator](scripts/report_gen.py)
+Anadu accepts plain English, crypto slang, naming services (`.sol` on-chain SNS PDAs and `.eth` ENS domains), raw Solana base58 keys, EVM `0x` addresses and hashes, Bitcoin, Tron, URLs, and Discord IDs. It streams its reasoning tokens over Server-Sent Events (`/api/anadu-stream`), executes live read-only tools one step at a time, updates the flow canvas after every read, automatically runs deterministic Lean 4 checks (chronology, split sums, native balance) over observed receipts, persists investigation threads per wallet, and cites every fact back to an evidence handle (`[E1]`, `[E2]`, ...). If a remote inference server is unset or paused, Casebook fails over cleanly to its local deterministic multi-hop engine so live tracing still completes. [Agent runner](scripts/anadu_chat.py) · [Tool registry](scripts/anadu_study.py) · [Report generator](scripts/report_gen.py)
 
 ### Formal math checks in Lean 4
 
@@ -96,7 +96,8 @@ Anadu uses a rank-16 LoRA adapter (`14,254,080` trainable parameters, verified t
 
 | Area | Available in Casebook |
 | --- | --- |
-| Autonomous agent and reports | Chat naturally with Anadu, inspect streamed reasoning and live tool steps, stop and steer mid-run, and generate numbered forensic threads and Markdown dossiers. |
+| Autonomous agent and reports | Chat naturally with Anadu, inspect streamed reasoning and live tool steps, stop and steer mid-run, trigger Canvas-to-Anadu node actions (`Trace Outflows`, `Attribution`), verify observations automatically with Lean 4, and generate whole-thread forensic dossiers, ≤280-char social threads, Markdown exports, and printable PDF briefs. |
+| Wallet auth and Analyst Dashboard | Sign in with any Solana wallet via Ed25519 challenge-response (`wallet_auth.py`), persist wallet-scoped threads, saved flow canvases, labels, and watchlists, and claim prior local workspace items in one click. |
 | Live network pulse | View pre-warmed Solana finalized slots, TPS, epoch progress, Ethereum head blocks, gas fees, clickable recent transactions, and live SOL/ETH/BTC prices on Inspect. |
 | Solana CPI and program auditing | Decode nested CPI trees, address lookup tables, Anchor IDLs bound to deployment slots, upgrade diffs, executable SHA-256 hashes, verified builds, raw Anchor PDAs, and Token-2022 extensions. |
 | Multi-tx exploit scorecard | Aggregate 1 to 15 finalized Solana signatures to separate pool burns, attacker extraction, flash-loan lenders, and validator tips with Lean 4 per-mint proofs. |
@@ -173,7 +174,7 @@ Run the automated test suite from the repository root (works without deployment 
 .\.venv\Scripts\python.exe -m unittest discover -s test
 ```
 
-All 80 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
+All 88 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/train_qwen4.py verify-data
@@ -195,7 +196,7 @@ All 80 unit tests pass with Lean 4 enabled. You can also verify the pinned train
 | [scripts/](scripts/) | Local API server, Anadu agent, forensic engines, training and benchmark CLI |
 | [proofs/](proofs/) | Pinned Lean 4.36.0 toolchain and formal verification theorems (`Casebook.lean`) |
 | [model/](model/) | Frozen market replay fills, protocol benchmarks, case artifacts, and Qwen4 training records |
-| [test/](test/) | 80 unit and Lean 4 integration tests covering every engine |
+| [test/](test/) | 88 unit and Lean 4 integration tests covering every engine |
 | [docs/](docs/) | Banner, architecture diagrams, live UI captures, architecture spec, and product design |
 
 ## License

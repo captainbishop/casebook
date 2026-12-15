@@ -6,9 +6,9 @@ Casebook is a Solana and cross-chain forensic terminal for security researchers,
 
 | Workspace | What an analyst does there |
 | --- | --- |
-| Investigate | Chat with Anadu in plain language or crypto slang, watch streamed reasoning and tool calls, interrupt and steer mid-run, navigate an isolated live flow canvas (pan, zoom, drag, auto-layout, double-click expand, PNG/SVG/Mermaid/JSON Canvas export), and generate numbered forensic reports. |
+| Investigate | Chat with Anadu in plain language or crypto slang, watch streamed reasoning and tool calls, interrupt and steer mid-run, trigger Canvas-to-Anadu node actions (`Anadu: Trace Outflows`, `Anadu: Attribution`), navigate an isolated live flow canvas (pan, zoom, drag, auto-layout, double-click expand, PNG/SVG/Mermaid/JSON Canvas export), persist threads, and generate whole-thread forensic dossiers, ≤280-char social threads, and printable PDF briefs. |
 | Inspect | Monitor live Solana and Ethereum blocks plus SOL/ETH/BTC prices on arrival. Paste any wallet, transaction, program, PDA, `.sol`, or `.eth` name into one smart bar to inspect Solana CPI trees, EVM ERC-20/NFT transfers and approvals, multi-tx exploit scorecards, program upgrade diffs, 5-protocol bridges, and wallet clusters. |
-| Workspace | Manage saved SQLite cases and private labels, run background multi-chain breakout and upgrade monitors, read classified multi-wallet feeds, query indexed tables with SQL, review Spot/Perps/Prediction market replays, run identity/network/Wayback/SHA-256 webpage snapshot tools, and inspect benchmarks. |
+| Workspace | Sign in with a Solana wallet via Ed25519 challenge-response, manage the wallet-scoped Analyst Dashboard (threads, saved SQLite cases, private labels, and watchlists, with one-click local claiming), run background multi-chain breakout and upgrade monitors, read classified multi-wallet feeds, query indexed tables with SQL, review Spot/Perps/Prediction market replays, run identity/network/Wayback/SHA-256 webpage snapshot tools, and inspect benchmarks. |
 
 ## Evidence standards
 
@@ -26,7 +26,7 @@ Floating-point math and language-model estimates introduce silent rounding error
 
 ### Reproducible artifacts
 
-Saved cases store graph geometry, SHA-256-hashed observations, Lean 4 verdicts, and webpage snapshots in `~/.casebook/cases.sqlite3`. Analysts can export PNG images, SVG diagrams, Mermaid flowcharts, JSON Canvas v1.0 files, CSV PnL ledgers, and numbered Markdown forensic reports.
+Saved cases, Anadu investigation threads, private labels, and watchlists store `owner_wallet`-scoped graph geometry, SHA-256-hashed observations, Lean 4 verdicts, and webpage snapshots in `~/.casebook/cases.sqlite3`. Analysts can export PNG images, SVG diagrams, Mermaid flowcharts, JSON Canvas v1.0 files, CSV PnL ledgers, ≤280-character numbered social threads, Markdown dossiers, and printable PDF forensic briefs.
 
 ## Investigation domains
 

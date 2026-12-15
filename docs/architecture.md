@@ -32,10 +32,11 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 
 | Module | Role |
 | --- | --- |
-| `serve.py` | Multi-threaded localhost HTTP server (`ThreadingHTTPServer`). Serves static files from `web/`, loads local `.env`, pre-warms live network pulse on startup, validates the `Host` header, and exposes REST and SSE endpoints. |
+| `serve.py` | Multi-threaded HTTP server (`ThreadingHTTPServer`). Serves static files from `web/`, loads local `.env`, pre-warms live network pulse on startup, exposes `/healthz`, binds `CASEBOOK_BIND_HOST` (`127.0.0.1` locally or `0.0.0.0` in Docker/cloud) with strict `Host` validation, enforces public-mode per-IP Anadu rate limiting (`CASEBOOK_ANADU_RPM`), and serves REST and SSE endpoints. |
 | `anadu_study.py` | Runs `converse()` (natural chat and autonomous tool calling) and `study()` (structured benchmark loop). Houses the 20-tool registry (`read_tool`), Lean 4 `verify_live_claim`, embedded JSON tool extraction (`parse_decision`), and a synthesis pass if a tool call truncates. |
-| `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, and executes deterministic failover when needed. |
-| `report_gen.py` | Formats completed investigations, observations, and Lean 4 proofs into numbered threads (`1/ ... 2/ ...`) and Markdown reports with a SHA-256 receipt appendix. |
+| `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, runs `auto_verify_observations` for deterministic Lean 4 checks (chronology, split sums, native balance) over observed receipts, and executes deterministic failover when needed. |
+| `report_gen.py` | Synthesizes whole-thread investigations, observations, and Lean 4 proofs into chronological fund-flow tables, verified attribution vs. unverified off-chain lead sections, filtered spoof summaries, ≤280-character numbered social threads (`1/N ...`), and Markdown / printable PDF forensic dossiers with a SHA-256 receipt appendix. |
+| `wallet_auth.py` | Implements Solana Ed25519 challenge-response sign-in, replay-protected single-use nonces, and HMAC-SHA256 signed analyst session tokens (`CASEBOOK_SESSION_SECRET` or `~/.casebook/session.key`). |
 | `evidence.py` | Finalized Solana JSON-RPC client (`CASEBOOK_SOLANA_RPC` with HTTP 401/403 failover to public mainnet RPC), base58 key validation, transfer parsing, and bounded backward SOL funding paths. |
 | `solana_trace.py` | Reconstructs outer and inner CPI trees, resolves address lookup tables, decodes Anchor IDLs against historical deployment slots, and calls Lean 4 for native lamport reconciliation. |
 | `programs.py`, `solana_accounts.py` | Reads Solana deployment slots, upgrade authorities, executable SHA-256 hashes, upgrade diffs (`~/.casebook/programs.sqlite3`), verified source commits, raw Anchor PDA accounts, Token-2022 extensions, stake accounts, and lookup tables. |
@@ -49,7 +50,7 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 | `wallet.py`, `wallet_archive.py`, `wallet_feed.py` | Paginates finalized mentions, reads Kamino snapshots, maintains a resumable SQLite token-account archive (`~/.casebook/wallets.sqlite3`), and classifies multi-wallet activity. |
 | `network_pulse.py` | Fetches live Solana and Ethereum blocks plus SOL, ETH, and BTC prices in parallel with stale-while-revalidate caching. |
 | `sql_studio.py` | Executes `SELECT` and `WITH` SQL queries against local SQLite tables with `PRAGMA query_only = ON` and blocked mutating keywords. |
-| `monitor.py`, `cases.py` | Stores cases, evidence lockers, private labels, watchlists (`~/.casebook/cases.sqlite3`), and runs a background multi-chain breakout and program-upgrade watcher (`~/.casebook/monitors.sqlite3`) with optional HTTPS webhooks. |
+| `monitor.py`, `cases.py` | Stores `owner_wallet`-scoped Anadu threads, saved cases, evidence lockers, private labels, watchlists, workspace summaries, and local-to-wallet claiming (`~/.casebook/cases.sqlite3`), and runs a background multi-chain breakout and program-upgrade watcher (`~/.casebook/monitors.sqlite3`) with optional HTTPS webhooks. |
 | `native_osint.py`, `web_archive.py`, `osint_hub.py` | Resolves on-chain `.sol` SNS PDAs, `.eth` ENS names, GitHub profiles, Discord Snowflake timestamps, RDAP, DoH, and ASN telemetry, Wayback CDX history, and local SHA-256 webpage snapshots. |
 | `verification.py`, `workflow.py` | Subprocess bridge to Lean 4 (`proofs/Casebook.lean`) and LangGraph market replay candidate ranking. |
 
@@ -63,13 +64,19 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 
 ### Explorer, analysis, and storage endpoints
 
-- `GET /api/status`, `GET /api/network/pulse` (`?refresh=1` forces a fresh RPC read).
+- `GET /healthz`, `GET /api/status`, `GET /api/anadu-warmup`, `GET /api/network/pulse` (`?refresh=1` forces a fresh RPC read).
 - `GET /api/multichain`, `GET /api/trace`, `GET /api/program`, `GET /api/account`, `GET /api/wallet-history`, `GET /api/portfolio`, `GET /api/address-archive`, `GET /api/positions`, `GET /api/funding`, `GET /api/funding-timing`, `GET /api/attribution`, `GET /api/launch`, `GET /api/bridge`, `GET /api/bridge-agg`, `GET /api/pnl`, `GET /api/pnl.csv`, `GET /api/impersonator`, `GET /api/wallet-feed`.
 - `POST /api/graph/auto-trace`, `POST /api/graph/expand`, `POST /api/graph/export` (`canvas` or `mermaid`).
 - `POST /api/cluster`, `POST /api/exploit-scorecard`, `POST /api/simulate`.
 - `GET /api/sql/presets`, `POST /api/sql/run`.
 - `GET / POST / DELETE` on `/api/cases`, `/api/cases/<id>`, `/api/cases/<id>/pin`, `/api/labels`, `/api/watchlists`, `/api/monitors`, `/api/monitors/alerts`, `/api/monitors/poll`, `/api/monitors/daemon`.
 - `GET /api/native-osint/identity`, `GET /api/native-osint/net`, `GET / POST /api/native-osint/snapshot(s)`, `GET /api/web-archive`, `GET / POST /api/osint/*`.
+
+### Auth, threads, and workspace endpoints
+
+- `GET /api/auth/me`, `POST /api/auth/challenge`, `POST /api/auth/verify`.
+- `GET / POST /api/threads`, `GET / DELETE /api/threads/<id>`, `POST /api/threads/claim`.
+- `GET /api/workspace`, `POST /api/workspace/claim`.
 
 ## Inference and LoRA serving
 
@@ -83,7 +90,7 @@ When serving via CUDA `llama-server` (`llama.cpp`):
 
 ## Security and local storage
 
-- `scripts/serve.py` binds to `127.0.0.1` and rejects requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`.
+- `scripts/serve.py` defaults `CASEBOOK_BIND_HOST` to `127.0.0.1` and enforces strict `Host` validation, while Docker/hosted deployments can bind `0.0.0.0` with per-IP Anadu rate limiting (`CASEBOOK_ANADU_RPM`).
 - `scripts/sql_studio.py` permits only `SELECT` and `WITH` statements, rejects mutating SQL keywords and `ATTACH`/`PRAGMA`, and opens SQLite with `PRAGMA query_only = ON`.
 - Local keys live in `.env` (gitignored). A repository pre-commit check scans staged paths before every commit.
-- Local SQLite databases live under `~/.casebook/`: `cases.sqlite3` (cases, evidence lockers, labels, watchlists, snapshots, OSINT notes), `wallets.sqlite3` (resumable Solana transfer archive), `programs.sqlite3` (program deployment observations and upgrade diffs), and `monitors.sqlite3` (breakout monitors and alert log).
+- Local state and SQLite databases live under `~/.casebook/`: `session.key` (or `CASEBOOK_SESSION_SECRET`, used to sign Solana wallet session tokens), `cases.sqlite3` (`owner_wallet`-scoped Anadu threads, cases, evidence lockers, labels, watchlists, snapshots, OSINT notes), `wallets.sqlite3` (resumable Solana transfer archive), `programs.sqlite3` (program deployment observations and upgrade diffs), and `monitors.sqlite3` (breakout monitors and alert log).

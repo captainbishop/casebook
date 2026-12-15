@@ -217,7 +217,7 @@ class InvestigatorStackTests(unittest.TestCase):
             model="anadu-round8",
         )
         self.assertGreaterEqual(rep["post_count"], 4)
-        self.assertIn("1/ Investigation Report", rep["posts"][0])
+        self.assertIn("1/ Forensic Investigation Summary", rep["posts"][0])
         self.assertIn("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", rep["thread_text"])
         self.assertEqual(rep["receipt_count"], 2)
         self.assertEqual(rep["proof_count"], 1)
