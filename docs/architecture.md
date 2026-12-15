@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-  UI["Web terminal (web/)<br/>Investigate, Inspect, Workspace"]
+  UI["Web terminal (web/)<br/>Anadu & Canvas, Explorer, Workspace, #case"]
   API["Local Python server (scripts/serve.py)<br/>REST and SSE"]
   ANADU["Anadu runner<br/>anadu_chat.py, anadu_study.py"]
   LLM["OpenAI-compatible model endpoint<br/>Qwen4-35B-A3B + LoRA (llama.cpp CUDA)"]
@@ -33,22 +33,23 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 | Module | Role |
 | --- | --- |
 | `serve.py` | Multi-threaded HTTP server (`ThreadingHTTPServer`). Serves static files from `web/`, loads local `.env`, pre-warms live network pulse on startup, exposes `/healthz`, binds `CASEBOOK_BIND_HOST` (`127.0.0.1` locally or `0.0.0.0` in Docker/cloud) with strict `Host` validation, enforces public-mode per-IP Anadu rate limiting (`CASEBOOK_ANADU_RPM`), and serves REST and SSE endpoints. |
-| `anadu_study.py` | Runs `converse()` (natural chat and autonomous tool calling) and `study()` (structured benchmark loop). Houses the 20-tool registry (`read_tool`), Lean 4 `verify_live_claim`, embedded JSON tool extraction (`parse_decision`), and a synthesis pass if a tool call truncates. |
-| `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, runs `auto_verify_observations` for deterministic Lean 4 checks (chronology, split sums, native balance) over observed receipts, and executes deterministic failover when needed. |
+| `anadu_study.py` | Runs `converse()` (natural chat and autonomous tool calling) and `study()` (structured benchmark loop). Houses the 20+ tool registry (`read_tool`), cross-chain Solana & EVM per-turn Lean 4 verification (`verify_live_claim`, `verify_turn_evidence`), embedded JSON tool extraction (`parse_decision`), and a synthesis pass if a tool call truncates. |
+| `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, merges uploaded screenshot OCR leads, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, runs `auto_verify_observations` for deterministic Lean 4 checks over observed receipts, and executes deterministic failover when needed. |
+| `incident_intake.py` | Extracts SHA-256-hashed OCR incident leads from PNG/JPEG/WebP screenshots, fetches public X/Twitter post text and metadata, and discovers candidate protocol contracts, repositories, and 7-day TVL deltas via DefiLlama and GitHub. |
 | `report_gen.py` | Synthesizes whole-thread investigations, observations, and Lean 4 proofs into chronological fund-flow tables, verified attribution vs. unverified off-chain lead sections, filtered spoof summaries, ≤280-character numbered social threads (`1/N ...`), and Markdown / printable PDF forensic dossiers with a SHA-256 receipt appendix. |
 | `wallet_auth.py` | Implements Solana Ed25519 challenge-response sign-in, replay-protected single-use nonces, and HMAC-SHA256 signed analyst session tokens (`CASEBOOK_SESSION_SECRET` or `~/.casebook/session.key`). |
 | `proof_bundle.py` | Packages canonical `casebook.proof-bundle.v1` artifacts (SHA-256 receipt digests, receipts Merkle root, Lean 4 proofs, graph, report), verifies Ed25519 off-chain attestations and live Lean 4 re-checks, and stores published bundles in `cases.sqlite3`. |
 | `evidence.py` | Finalized Solana JSON-RPC client (`CASEBOOK_SOLANA_RPC` with HTTP 401/403 failover to public mainnet RPC), base58 key validation, transfer parsing, and bounded backward SOL funding paths. |
 | `solana_trace.py` | Reconstructs outer and inner CPI trees, resolves address lookup tables, decodes Anchor IDLs against historical deployment slots, and calls Lean 4 for native lamport reconciliation. |
 | `programs.py`, `solana_accounts.py` | Reads Solana deployment slots, upgrade authorities, executable SHA-256 hashes, upgrade diffs (`~/.casebook/programs.sqlite3`), verified source commits, raw Anchor PDA accounts, Token-2022 extensions, stake accounts, and lookup tables. |
-| `multichain.py` | Inspects Ethereum, Arbitrum, Base, Bitcoin, and Tron. Decodes EVM transactions directly over JSON-RPC (ERC-20 and ERC-721 `Transfer`, `Approval`, `ApprovalForAll`, WETH wraps, 4-byte selectors, `symbol()` and `decimals()`, gas fees, timestamps, USD estimates), queries Etherscan V2, Blockscout, or `eth_getLogs` for address history, and flags Unicode homoglyphs and non-canonical spoof token contracts. |
+| `multichain.py` | Inspects Ethereum, Arbitrum, Base, Bitcoin (with Mempool.space, Blockstream, and Blockchain.info failover), and Tron. Decodes EVM transactions directly over JSON-RPC (ERC-20 and ERC-721 `Transfer`, `Approval`, `ApprovalForAll`, WETH wraps, 4-byte selectors, `symbol()` and `decimals()`, gas fees, timestamps, USD estimates), queries Etherscan V2, Blockscout, or `eth_getLogs` for address history, and flags Unicode homoglyphs and non-canonical spoof token contracts. |
 | `bridge_agg.py`, `cctp.py` | Aggregates bridge tracking across Circle CCTP V2, Relay Depository (`deposit_native` Anchor decoding), Mayan Swift and Wormhole, deBridge DLN, and Socket V3, with EVM destination receipt checks. |
 | `graph_engine.py` | Runs directional expansion (`expand_node_graph`), chronological multi-hop BFS (`auto_trace`) across Solana and EVM (including ERC-20 drains while filtering Jito tips, vanity dust, and spoof tokens), live graph assembly from Anadu observations, node markers, Mermaid export, and JSON Canvas v1.0 export. |
 | `clustering.py` | Clusters Solana wallets and programs by shared upgrade authority, shared SOL funder, and shared fee payer while excluding known public bridge and router infrastructure. |
 | `exploit_scorecard.py` | Aggregates 1 to 15 finalized Solana signatures to separate pool burns, attacker extraction, flash-loan lenders, and validator tips with Lean 4 per-mint checks. |
 | `portfolio.py`, `pnl_engine.py` | Values SOL, SPL, and Token-2022 balances via CoinGecko Pro, Demo, Public, GeckoTerminal, or DexScreener fallback, and computes FIFO, LIFO, and average-cost PnL with Lean 4 cent reconciliation. |
 | `impersonator.py` | Scans SPL and Token-2022 accounts for active delegates, external close authorities, and frozen states, and runs non-broadcast Solana transaction simulation. |
-| `wallet.py`, `wallet_archive.py`, `wallet_feed.py` | Paginates finalized mentions, reads Kamino snapshots, maintains a resumable SQLite token-account archive (`~/.casebook/wallets.sqlite3`), and classifies multi-wallet activity. |
+| `wallet.py`, `wallet_archive.py`, `wallet_feed.py` | Paginates finalized mentions, scans bounded UTC incident windows (`wallet_history_window`), reads Kamino snapshots, maintains a resumable SQLite token-account archive (`~/.casebook/wallets.sqlite3`), and classifies multi-wallet activity. |
 | `network_pulse.py` | Fetches live Solana and Ethereum blocks plus SOL, ETH, and BTC prices in parallel with stale-while-revalidate caching. |
 | `sql_studio.py` | Executes `SELECT` and `WITH` SQL queries against local SQLite tables with `PRAGMA query_only = ON` and blocked mutating keywords. |
 | `monitor.py`, `cases.py` | Stores `owner_wallet`-scoped Anadu threads, saved cases, evidence lockers, private labels, watchlists, workspace summaries, and local-to-wallet claiming (`~/.casebook/cases.sqlite3`), and runs a background multi-chain breakout and program-upgrade watcher (`~/.casebook/monitors.sqlite3`) with optional HTTPS webhooks. |
@@ -61,12 +62,14 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 
 - `POST /api/anadu-stream` returns `text/event-stream` events: `thinking`, `thought` (streamed `<think>` deltas), `answer_delta`, `tool_start`, `tool_done` (with incremental `assembled_case`), `proof`, `tool_error`, and `done`.
 - `POST /api/anadu-chat` returns the same final payload as a single JSON response.
+- `POST /api/anadu-intake-image` hashes an uploaded PNG/JPEG/WebP incident screenshot with SHA-256, runs OCR, and returns structured incident leads.
 - `POST /api/anadu-report` converts an investigation result into numbered sections and a Markdown dossier.
 
 ### Explorer, analysis, and storage endpoints
 
 - `GET /healthz`, `GET /api/status`, `GET /api/anadu-warmup`, `GET /api/network/pulse` (`?refresh=1` forces a fresh RPC read).
-- `GET /api/multichain`, `GET /api/trace`, `GET /api/program`, `GET /api/account`, `GET /api/wallet-history`, `GET /api/portfolio`, `GET /api/address-archive`, `GET /api/positions`, `GET /api/funding`, `GET /api/funding-timing`, `GET /api/attribution`, `GET /api/launch`, `GET /api/bridge`, `GET /api/bridge-agg`, `GET /api/pnl`, `GET /api/pnl.csv`, `GET /api/impersonator`, `GET /api/wallet-feed`.
+- `GET /api/multichain`, `GET /api/trace`, `GET /api/program`, `GET /api/account`, `GET /api/wallet-history` (supports `?around_utc=&window_minutes=`), `GET /api/portfolio`, `GET /api/address-archive`, `GET /api/positions`, `GET /api/funding`, `GET /api/funding-timing`, `GET /api/attribution`, `GET /api/launch`, `GET /api/bridge`, `GET /api/bridge-agg`, `GET /api/pnl`, `GET /api/pnl.csv`, `GET /api/impersonator`, `GET /api/feed`.
+- `GET /api/incident/protocol`, `GET /api/incident/social`.
 - `POST /api/graph/auto-trace`, `POST /api/graph/expand`, `POST /api/graph/export` (`canvas` or `mermaid`).
 - `POST /api/cluster`, `POST /api/exploit-scorecard`, `POST /api/simulate`.
 - `GET /api/sql/presets`, `POST /api/sql/run`.

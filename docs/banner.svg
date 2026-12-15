@@ -1,118 +1,94 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="432" viewBox="0 0 1440 432" role="img" aria-labelledby="title description">
   <title id="title">Casebook</title>
-  <desc id="description">Autonomous Solana and cross-chain forensic investigation terminal with Lean 4 formal verification.</desc>
+  <desc id="description">Autonomous Solana and cross-chain forensic investigation terminal with per-turn Lean 4 formal proofs and tamper-evident Ed25519 proof bundles.</desc>
   <defs>
-    <radialGradient id="night" cx=".76" cy=".44" r=".68">
-      <stop stop-color="#172622"/>
-      <stop offset=".5" stop-color="#0b1113"/>
-      <stop offset="1" stop-color="#06080b"/>
+    <radialGradient id="obsidian" cx=".74" cy=".42" r=".7">
+      <stop stop-color="#14161e"/>
+      <stop offset=".52" stop-color="#09090c"/>
+      <stop offset="1" stop-color="#050506"/>
     </radialGradient>
     <linearGradient id="flow-main" x1="0" y1="0" x2="1" y2="0">
-      <stop stop-color="#10b981" stop-opacity=".2"/>
-      <stop offset=".45" stop-color="#10b981"/>
-      <stop offset="1" stop-color="#38bdf8"/>
+      <stop stop-color="#38bdf8" stop-opacity=".28"/>
+      <stop offset=".48" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#22c55e"/>
     </linearGradient>
     <linearGradient id="flow-bridge" x1="0" y1="0" x2="1" y2="0">
-      <stop stop-color="#38bdf8"/>
+      <stop stop-color="#22c55e"/>
       <stop offset="1" stop-color="#f59e0b"/>
     </linearGradient>
-    <linearGradient id="logo-bar" x1="0" y1="0" x2="1" y2="0">
-      <stop stop-color="#10b981"/>
-      <stop offset="1" stop-color="#34d399"/>
-    </linearGradient>
-    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
-      <path d="M44 0H0v44" fill="none" stroke="#94a3b8" stroke-opacity=".08"/>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#ffffff" fill-opacity=".08"/>
     </pattern>
     <linearGradient id="grid-fade">
       <stop stop-color="#fff" stop-opacity="0"/>
-      <stop offset=".24" stop-color="#fff"/>
+      <stop offset=".22" stop-color="#fff"/>
       <stop offset=".88" stop-color="#fff"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
-    <mask id="grid-mask"><path fill="url(#grid-fade)" d="M620 36h780v360H620z"/></mask>
+    <mask id="grid-mask"><path fill="url(#grid-fade)" d="M610 24h800v384H610z"/></mask>
   </defs>
 
-  <rect width="1440" height="432" fill="#06080b"/>
-  <rect width="1440" height="432" fill="url(#night)"/>
-  <rect x="620" y="36" width="780" height="360" fill="url(#grid)" mask="url(#grid-mask)"/>
+  <rect width="1440" height="432" fill="#050506"/>
+  <rect width="1440" height="432" fill="url(#obsidian)"/>
+  <rect x="610" y="24" width="800" height="384" fill="url(#dots)" mask="url(#grid-mask)"/>
 
-  <!-- Subtle forensic reference lines -->
-  <g stroke="#94a3b8" stroke-opacity=".14" fill="none" stroke-dasharray="2 7">
-    <path d="M655 110h705M655 216h705M655 322h705"/>
+  <g stroke="#ffffff" stroke-opacity=".07" fill="none" stroke-dasharray="2 7">
+    <path d="M645 108h725M645 216h725M645 324h725"/>
   </g>
 
-  <!-- Forensic flow graph edges on right side -->
+  <!-- Forensic flow graph edges -->
   <g fill="none" stroke-linecap="round">
-    <!-- Primary multi-hop trace -->
-    <path d="M710 216 C775 216, 785 138, 862 138" stroke="url(#flow-main)" stroke-width="2.6"/>
-    <path d="M710 216 C775 216, 785 288, 862 288" stroke="#10b981" stroke-opacity=".55" stroke-width="2"/>
-    <path d="M1018 138 C1082 138, 1086 196, 1148 196" stroke="url(#flow-bridge)" stroke-width="2.6"/>
-    <path d="M1018 288 C1078 288, 1086 196, 1148 196" stroke="#38bdf8" stroke-opacity=".55" stroke-width="1.8"/>
-    <path d="M1302 196 C1330 196, 1340 120, 1372 120" stroke="#f59e0b" stroke-opacity=".8" stroke-width="2.2"/>
-    <!-- Filtered address-poisoning decoy branch (dashed rose) -->
-    <path d="M1018 288 C1085 288, 1100 342, 1178 342" stroke="#f43f5e" stroke-opacity=".75" stroke-width="1.8" stroke-dasharray="5 5"/>
+    <path d="M776 216 C815 216, 820 138, 862 138" stroke="url(#flow-main)" stroke-width="2.4"/>
+    <path d="M776 216 C815 216, 820 288, 862 288" stroke="#38bdf8" stroke-opacity=".55" stroke-width="1.9"/>
+    <path d="M1022 138 C1082 138, 1088 196, 1148 196" stroke="url(#flow-bridge)" stroke-width="2.4"/>
+    <path d="M1022 288 C1080 288, 1088 196, 1148 196" stroke="#22c55e" stroke-opacity=".55" stroke-width="1.8"/>
+    <path d="M1308 196 C1336 196, 1344 120, 1374 120" stroke="#f59e0b" stroke-opacity=".85" stroke-width="2.2"/>
+    <path d="M1022 288 C1088 288, 1102 344, 1176 344" stroke="#f43f5e" stroke-opacity=".75" stroke-width="1.7" stroke-dasharray="5 5"/>
   </g>
 
-  <!-- Node cards in forensic canvas -->
-  <g font-family="Consolas, ui-monospace, monospace">
-    <!-- Seed / Victim Node -->
-    <rect x="634" y="186" width="144" height="60" rx="10" fill="#0d151d" stroke="#10b981" stroke-width="1.5"/>
-    <circle cx="652" cy="207" r="4" fill="#10b981"/>
-    <text x="664" y="211" fill="#f1f5f9" font-size="11.5" font-weight="700">SOLANA RECEIPT</text>
-    <text x="648" y="232" fill="#94a3b8" font-size="10.5">CPI · Lean 4 OK</text>
+  <!-- Node cards in obsidian forensic canvas -->
+  <g font-family="IBM Plex Mono, Consolas, ui-monospace, monospace">
+    <rect x="628" y="186" width="148" height="60" rx="10" fill="#0d0d11" stroke="#38bdf8" stroke-width="1.4"/>
+    <circle cx="646" cy="207" r="3.8" fill="#38bdf8"/>
+    <text x="658" y="211" fill="#f5f5f7" font-size="11.2" font-weight="600">SOLANA RECEIPT</text>
+    <text x="642" y="232" fill="#93939f" font-size="10.2">CPI · Lean 4 ✓</text>
 
-    <!-- Bridge Node -->
-    <rect x="862" y="108" width="156" height="60" rx="10" fill="#0d151d" stroke="#38bdf8" stroke-width="1.5"/>
-    <circle cx="880" cy="129" r="4" fill="#38bdf8"/>
-    <text x="892" y="133" fill="#f1f5f9" font-size="11.5" font-weight="700">BRIDGE LEG</text>
-    <text x="876" y="154" fill="#94a3b8" font-size="10.5">CCTP · Relay · Mayan</text>
+    <rect x="862" y="108" width="160" height="60" rx="10" fill="#0d0d11" stroke="#22c55e" stroke-width="1.4"/>
+    <circle cx="880" cy="129" r="3.8" fill="#22c55e"/>
+    <text x="892" y="133" fill="#f5f5f7" font-size="11.2" font-weight="600">BRIDGE LEG</text>
+    <text x="876" y="154" fill="#93939f" font-size="10.2">CCTP · Relay · Mayan</text>
 
-    <!-- Cluster Node -->
-    <rect x="862" y="258" width="156" height="60" rx="10" fill="#0d151d" stroke="#10b981" stroke-opacity=".7" stroke-width="1.4"/>
-    <circle cx="880" cy="279" r="4" fill="#10b981"/>
-    <text x="892" y="283" fill="#f1f5f9" font-size="11.5" font-weight="700">ENTITY CLUSTER</text>
-    <text x="876" y="304" fill="#94a3b8" font-size="10.5">Authority · Funder</text>
+    <rect x="862" y="258" width="160" height="60" rx="10" fill="#0d0d11" stroke="#a78bfa" stroke-opacity=".85" stroke-width="1.4"/>
+    <circle cx="880" cy="279" r="3.8" fill="#a78bfa"/>
+    <text x="892" y="283" fill="#f5f5f7" font-size="11.2" font-weight="600">PROOF BUNDLE</text>
+    <text x="876" y="304" fill="#93939f" font-size="10.2">SHA-256 · Ed25519</text>
 
-    <!-- Destination EVM Collector -->
-    <rect x="1148" y="166" width="154" height="60" rx="10" fill="#0d151d" stroke="#f59e0b" stroke-width="1.5"/>
-    <circle cx="1166" cy="187" r="4" fill="#f59e0b"/>
-    <text x="1178" y="191" fill="#f1f5f9" font-size="11.5" font-weight="700">EVM COLLECTOR</text>
-    <text x="1162" y="212" fill="#94a3b8" font-size="10.5">ERC-20 · Multi-hop</text>
+    <rect x="1148" y="166" width="160" height="60" rx="10" fill="#0d0d11" stroke="#f59e0b" stroke-width="1.4"/>
+    <circle cx="1166" cy="187" r="3.8" fill="#f59e0b"/>
+    <text x="1178" y="191" fill="#f5f5f7" font-size="11.2" font-weight="600">EVM COLLECTOR</text>
+    <text x="1162" y="212" fill="#93939f" font-size="10.2">ERC-20 · Multi-hop</text>
 
-    <!-- Spoofed Decoy Tag -->
-    <rect x="1178" y="320" width="166" height="44" rx="8" fill="#180e14" stroke="#f43f5e" stroke-opacity=".75" stroke-width="1.2" stroke-dasharray="4 3"/>
-    <text x="1192" y="346" fill="#fda4af" font-size="10.5" font-weight="700">SPOOF DECOY FILTERED</text>
+    <rect x="1176" y="322" width="168" height="44" rx="8" fill="#140b0f" stroke="#f43f5e" stroke-opacity=".75" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="1192" y="348" fill="#fda4af" font-size="10.4" font-weight="600">SPOOF DECOY DROPPED</text>
 
-    <!-- Terminal indicator dot -->
-    <circle cx="1372" cy="120" r="6" fill="#f59e0b"/>
-    <circle cx="1372" cy="120" r="14" fill="none" stroke="#f59e0b" stroke-opacity=".42"/>
+    <circle cx="1374" cy="120" r="5.5" fill="#f59e0b"/>
+    <circle cx="1374" cy="120" r="13.5" fill="none" stroke="#f59e0b" stroke-opacity=".42"/>
   </g>
 
-  <!-- Subtle stars / ambient markers -->
-  <g fill="#cbd5e1">
-    <circle cx="688" cy="74" r="1.2" opacity=".45"/>
-    <circle cx="826" cy="70" r="1.5" opacity=".4"/>
-    <circle cx="1095" cy="78" r="1.4" opacity=".6"/>
-    <circle cx="1296" cy="76" r="1.3" opacity=".5"/>
-    <circle cx="1364" cy="270" r="1.4" opacity=".55"/>
-    <circle cx="760" cy="360" r="1.2" opacity=".4"/>
-  </g>
-
-  <!-- Left brand mark + editorial typography -->
+  <!-- Left brand mark + typography -->
   <g font-family="Inter, Segoe UI, Arial, Helvetica, sans-serif">
-    <!-- Casebook 3-slant-bar emblem -->
-    <g transform="translate(86 98)">
-      <rect width="74" height="74" rx="18" fill="#0d1b18" stroke="#10b981" stroke-opacity=".55" stroke-width="1.8"/>
-      <path d="M18 26l38-8.2v8L18 34z" fill="url(#logo-bar)"/>
-      <path d="M18 40l29-6.2v8L18 48z" fill="url(#logo-bar)" opacity=".9"/>
-      <path d="M18 54l20-4.3v8L18 62z" fill="url(#logo-bar)" opacity=".78"/>
+    <g transform="translate(86 96)">
+      <rect width="74" height="74" rx="16" fill="#ffffff"/>
+      <path d="M18 26l38-8.2v8L18 34z" fill="#050506"/>
+      <path d="M18 40l29-6.2v8L18 48z" fill="#050506"/>
+      <path d="M18 54l20-4.3v8L18 62z" fill="#050506"/>
     </g>
-    <text x="180" y="159" fill="#f8fafc" font-size="70" font-weight="700" letter-spacing="-3.2">Casebook</text>
-    <text x="90" y="242" fill="#f8fafc" font-size="40" font-weight="700" letter-spacing="-1.4">Autonomous onchain</text>
-    <text x="90" y="290" fill="#f8fafc" font-size="40" font-weight="700" letter-spacing="-1.4">investigations.</text>
-    <path d="M90 332h26" stroke="#10b981" stroke-width="2.5"/>
-    <text x="128" y="338" fill="#94a3b8" font-size="18">Cross-chain fund flows and Lean 4 proofs on Solana</text>
+    <text x="180" y="157" fill="#f5f5f7" font-size="68" font-weight="600" letter-spacing="-2.8">Casebook</text>
+    <text x="90" y="240" fill="#f5f5f7" font-size="38" font-weight="300" letter-spacing="-1.2">Autonomous onchain</text>
+    <text x="90" y="286" fill="#f5f5f7" font-size="38" font-weight="300" letter-spacing="-1.2">investigations.</text>
+    <path d="M90 330h26" stroke="#38bdf8" stroke-width="2.5"/>
+    <text x="128" y="336" fill="#93939f" font-size="17">Cross-chain flows, per-turn Lean 4 proofs &amp; Ed25519 proof bundles</text>
   </g>
 
-  <rect x=".5" y=".5" width="1439" height="431" fill="none" stroke="#243038"/>
+  <rect x=".5" y=".5" width="1439" height="431" fill="none" stroke="rgba(255,255,255,0.12)"/>
 </svg>
