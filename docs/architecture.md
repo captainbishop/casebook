@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-  UI["Web terminal (web/)<br/>Anadu & Canvas, Explorer, Workspace, #case"]
+  UI["Web terminal (web/)<br/>Anadu & Canvas, Explorer, Workspace, #profile, #case"]
   API["Local Python server (scripts/serve.py)<br/>REST and SSE"]
   ANADU["Anadu runner<br/>anadu_chat.py, anadu_study.py"]
   LLM["OpenAI-compatible model endpoint<br/>Qwen4-35B-A3B + LoRA (llama.cpp CUDA)"]
@@ -37,7 +37,7 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 | `anadu_chat.py` | Extracts Solana, EVM, Bitcoin, Tron, `.sol`, `.eth`, URL, and Discord Snowflake seeds, pre-resolves ENS and SNS domains, merges uploaded screenshot OCR leads, streams `/v1/chat/stream` with `/v1/chat/completions` fallback, runs `auto_verify_observations` for deterministic Lean 4 checks over observed receipts, and executes deterministic failover when needed. |
 | `incident_intake.py` | Extracts SHA-256-hashed OCR incident leads from PNG/JPEG/WebP screenshots, parses multi-format case files (`.pdf`, `.docx`, `.xlsx`, `.csv`, `.tsv`, `.md`, `.txt`, `.html`, `.canvas`, `.json`) using stdlib decoders, fetches public X/Twitter post text and metadata, and pre-warms/queries DefiLlama and GitHub in parallel for protocol discovery. |
 | `trench_scan.py`, `attribution.py` | Scans Pump.fun/PumpSwap/Raydium/SPL mints for slot-0 team-wallet bundling, Jito tips, shared SOL funder rings, Token-2022 traps, and Lean 4 bundled supply proofs; provides cross-chain Solana + EVM CEX/mixer registry lookups (`lookup_entity_fast`) and 1-hop deposit-sweep freeze-target detection (`detect_cex_freeze_targets`). |
-| `inscribe_agent.py` | Read-only cryptographic packager generating Tier 2 Arweave/Irys (paid in SOL) upload manifests and Tier 3 chunked Solana Memo v2 (`<= 500` UTF-8 bytes/tx) raw-bytes frames for `proofs/Casebook.lean` and Anadu's brain specification with deterministic lossless SHA-256 reassembly verification. |
+| `inscribe_agent.py` | Non-custodial Solana SPL Memo v2 inscription builder and live mainnet RPC verifier (`<= 500` UTF-8 bytes/tx raw-bytes frames for `proofs/Casebook.lean` and Anadu's brain spec with deterministic lossless SHA-256 reassembly) plus Arweave/Irys (paid in SOL) manifests. |
 | `report_gen.py` | Synthesizes whole-thread investigations, observations, and Lean 4 proofs into chronological fund-flow tables, automated Exchange Freeze & Subpoena Target tables, verified attribution vs. unverified off-chain lead sections, filtered spoof summaries, ≤280-character numbered social threads (`1/N ...`), Law-Enforcement & Exchange Freeze Dossiers, and Markdown / printable PDF forensic briefs with a SHA-256 receipt appendix. |
 | `wallet_auth.py` | Implements Solana Ed25519 challenge-response sign-in, replay-protected single-use nonces, and HMAC-SHA256 signed analyst session tokens (`CASEBOOK_SESSION_SECRET` or `~/.casebook/session.key`). |
 | `proof_bundle.py` | Packages canonical `casebook.proof-bundle.v1` artifacts (SHA-256 receipt digests, receipts Merkle root, Lean 4 proofs, graph, report), verifies Ed25519 off-chain attestations and live Lean 4 re-checks, and stores published bundles in `cases.sqlite3`. |
@@ -67,7 +67,7 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 - `POST /api/anadu-intake-image` hashes an uploaded PNG/JPEG/WebP incident screenshot with SHA-256, runs OCR, and returns structured incident leads.
 - `POST /api/anadu-intake-file` extracts addresses, tx hashes, UTC timestamps, and structured excerpts from `.pdf`, `.docx`, `.xlsx`, `.csv`, `.tsv`, `.md`, `.txt`, `.html`, `.canvas`, and `.json` case files.
 - `POST /api/anadu-report` converts an investigation result into numbered sections, a Law-Enforcement & Exchange Freeze Dossier (`law_enforcement_brief` + `cex_freeze_targets`), and a Markdown dossier.
-- `GET /api/agent/inscription-manifest` builds Tier 2 (Arweave/Irys in SOL) and Tier 3 (chunked Solana Memo v2) inscription payloads with round-trip verification.
+- `GET /api/agent/inscription-manifest`, `POST /api/agent/inscription-tx`, `POST /api/agent/inscription-broadcast`, and `GET /api/agent/inscription-verify` package, non-custodially sign, broadcast, and verify Solana SPL Memo v2 and Arweave/Irys inscriptions directly against Solana mainnet RPC.
 
 ### Explorer, analysis, and storage endpoints
 
@@ -83,6 +83,7 @@ Casebook separates data collection, formal math checks, model reasoning, and loc
 ### Auth, threads, and workspace endpoints
 
 - `GET /api/auth/me`, `POST /api/auth/challenge`, `POST /api/auth/verify`.
+- `GET / POST /api/profile` (wallet-scoped minimalist Analyst Profile metadata + unified chronological past activity).
 - `GET / POST /api/threads`, `GET / DELETE /api/threads/<id>`, `POST /api/threads/claim`.
 - `GET /api/workspace`, `POST /api/workspace/claim`.
 - `GET /api/bundles`, `GET / DELETE /api/bundles/<id>`, `POST /api/bundles/prepare`, `POST /api/bundles`, `POST /api/bundles/verify`.
@@ -102,4 +103,4 @@ When serving via CUDA `llama-server` (`llama.cpp`):
 - `scripts/serve.py` defaults `CASEBOOK_BIND_HOST` to `127.0.0.1` and enforces strict `Host` validation, while Docker/hosted deployments can bind `0.0.0.0` with per-IP Anadu rate limiting (`CASEBOOK_ANADU_RPM`).
 - `scripts/sql_studio.py` permits only `SELECT` and `WITH` statements, rejects mutating SQL keywords and `ATTACH`/`PRAGMA`, and opens SQLite with `PRAGMA query_only = ON`.
 - Local keys live in `.env` (gitignored). A repository pre-commit check scans staged paths before every commit.
-- Local state and SQLite databases live under `~/.casebook/`: `session.key` (or `CASEBOOK_SESSION_SECRET`, used to sign Solana wallet session tokens), `cases.sqlite3` (`owner_wallet`-scoped Anadu threads, cases, evidence lockers, labels, watchlists, snapshots, OSINT notes), `wallets.sqlite3` (resumable Solana transfer archive), `programs.sqlite3` (program deployment observations and upgrade diffs), and `monitors.sqlite3` (breakout monitors and alert log).
+- Local state and SQLite databases live under `~/.casebook/`: `session.key` (or `CASEBOOK_SESSION_SECRET`, used to sign Solana wallet session tokens), `cases.sqlite3` (`owner_wallet`-scoped Anadu threads, `analyst_profiles`, cases, evidence lockers, labels, watchlists, snapshots, OSINT notes), `wallets.sqlite3` (resumable Solana transfer archive), `programs.sqlite3` (program deployment observations and upgrade diffs), and `monitors.sqlite3` (breakout monitors and alert log).

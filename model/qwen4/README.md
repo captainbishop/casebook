@@ -18,6 +18,8 @@ The Round 7 protocol-mastery update continued from the live-agent adapter (`f84f
 
 The Round 8 autonomous investigator update continued from the Round 7 adapter (`6d9fd8bf9f18...`) on one NVIDIA L40S for 21 optimizer steps (`lr=4e-5`, 6,144-token training window, 523.5 s) over 81 Lean-verified dialogues covering multi-chain EVM/BTC/Tron tracking & address-poisoning detection, cross-chain bridge aggregation (Relay, Mayan, CCTP, Socket, deBridge), cost-basis PnL, forensic SQL, native `.sol` SNS / Discord Snowflake / Wayback provenance, read-only delegate inspection, and 6-tool open-ended autonomous investigations (trained SHA-256 `4e0fe3d0f993ae8e31b5f1d1312014a3919a2d2e00c7520c4745348f3aa555f9`). All training keys were verified disjoint from every live mainnet benchmark case.
 
+Candidate follow-on rounds (Round 9 and Round 10) evaluated expanded curricula up to 30 families / 180 Lean-verified dialogues covering Pump.fun slot-0 bundling, protocol-mechanics tracing, multi-format intake, and law-enforcement freeze dossiers on one NVIDIA L40S (`lr=3.5e-5`, 6,144-token window). Round 10 (`981f675d...`) passed 11/11 evaluated live mainnet study cases before early termination, but regressed on 2/3 early public protocol regressions (`stake-pool-exit` and `stake-pool-reversed-chronology`). Under Casebook's strict zero-regression promotion gate, Round 10 was not promoted; **Round 8 (`4e0fe3d0...`)** remains the active production adapter paired with the upgraded 28-tool generalist runtime and per-turn Lean 4 verification loop.
+
 Use a CUDA-enabled Linux Python environment with PyTorch `2.14.1+cu130` and a compatible NVIDIA driver. Install the packages used by the training recipe.
 
 ```sh
@@ -50,7 +52,8 @@ For the proof-backed protocol exercises, also install the root `requirements.txt
 | Extended (evidence cards) | 153 | 77 | 39 | 23/77 | 53/77 |
 | Live-agent (6-case mainnet study) | 64 | 6 | 16 | 4/6 | 5/6 |
 | Round 7 (8-case mainnet study) | 44 | 8 | 11 | 6/8 | 7/8 |
-| Round 8 (14-case blind mainnet + Hylo study) | 81 | 14 | 21 | 3/6 (new 6) | 14/14 |
+| Round 8 (14-case blind mainnet + Hylo study · **Active**) | 81 | 14 | 21 | 3/6 (new 6) | 14/14 |
+| Round 10 (30-family curriculum · **Held at gate**) | 180 | 11 eval'd | 45 | - | 11/11 live · regressed 2/3 protocol |
 
 On the 77 held-out evidence cards, the extended adapter matched 53/77 in bare JSON (37/51 investigation, 12/16 market, 4/10 case replay) versus 23/77 for the base checkpoint (0 bare JSON). On the expanded 14-case blind live mainnet benchmark (`scripts/live_study_benchmark.py`), the Round 8 adapter (`4e0fe3d0...`) passed 14/14 (100%) grounded cases in 21 total tool reads and 35 turns, covering all 8 original Solana cases (including `nested-swap`), all 5 blind Hylo exploit cases (exploit program and authority, Mayan Swift cross-chain fill, Relay `deposit_native` decoding, Ethereum breakout tx, and Squads white-hat bounty memo), and direct on-chain `.sol` PDA, Discord Snowflake, and Wayback provenance (versus Base 3/6 in 33 turns on the 6 new blind cases). On the five public protocol regressions at 4,096 context, Round 8 improved to 4/5 (recovering both `stake-pool-withdrawal` and `privacy-cash-balance-changes`).
 

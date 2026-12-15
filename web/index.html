@@ -1611,8 +1611,8 @@
           <section class="panel">
             <div class="panel-head">
               <div>
-                <h2>Solana Agent Inscription (Tier 2 &amp; Tier 3)</h2>
-                <p>Package Anadu's brain specification and Lean 4 kernel (<code>proofs/Casebook.lean</code>) for Arweave/Irys permanent storage paid in SOL (Tier 2) or direct chunked Solana Memo v2 raw-bytes inscription (Tier 3).</p>
+                <h2>Solana On-Chain Inscription</h2>
+                <p>Inscribe Anadu's SHA-256 manifest and Lean 4 kernel (<code>proofs/Casebook.lean</code>) directly onto Solana mainnet via the official SPL Memo v2 program, or package an Arweave/Irys permanent-storage manifest paid in SOL.</p>
               </div>
               <div class="head-actions">
                 <button type="button" id="inscribe-build-btn" class="btn primary compact">Build Manifest</button>
@@ -1670,72 +1670,56 @@
            VIEW 6: WALLET-SCOPED ANALYST PROFILE (#profile)
            ================================================================ -->
       <section id="profile-view" data-view="profile" aria-labelledby="profile-view-title" hidden>
-        <div class="app-bar">
-          <div class="app-bar-top">
-            <h1 id="profile-view-title" class="app-bar-title">Analyst Profile</h1>
-            <div class="head-actions">
-              <button type="button" id="profile-refresh-btn" class="btn ghost xs">Refresh Activity</button>
-              <a href="#investigate" class="btn primary xs">New Investigation</a>
-            </div>
-          </div>
-        </div>
+        <div class="profile-shell">
+          <p id="profile-status" class="status-line" style="border-radius:8px;margin-bottom:14px" role="status" hidden></p>
 
-        <p id="profile-status" class="status-line" style="border-radius:8px;margin-bottom:14px" role="status" hidden></p>
-
-        <div class="stack">
-          <section class="panel profile-hero-card">
+          <header class="profile-hero-card">
             <div class="profile-hero-left">
               <div id="profile-identicon" class="profile-identicon" aria-hidden="true"></div>
               <div class="profile-hero-meta">
                 <div class="profile-title-row">
-                  <h2 id="profile-display-name">Analyst Profile</h2>
+                  <h1 id="profile-display-name" class="profile-name">Analyst</h1>
                   <div id="profile-badges" class="head-actions"></div>
                 </div>
-                <div id="profile-handle" class="small muted"></div>
-                <p id="profile-bio" class="small" style="margin-top:6px;max-width:680px"></p>
-                <div id="profile-wallet-addr" class="mono xs muted wrap" style="margin-top:6px"></div>
+                <div id="profile-handle" class="profile-sub mono xs muted"></div>
+                <p id="profile-bio" class="profile-bio small muted" hidden></p>
+                <div id="profile-wallet-addr" class="mono xs muted wrap" hidden></div>
               </div>
             </div>
             <div id="profile-header-actions" class="head-actions"></div>
-          </section>
+          </header>
 
-          <section id="profile-edit-panel" class="panel" hidden>
-            <div class="panel-head">
-              <div>
-                <h3>Edit Analyst Profile</h3>
-                <p class="muted xs">Saved locally per connected Solana wallet pubkey.</p>
-              </div>
-            </div>
+          <section id="profile-edit-panel" class="panel profile-edit-card" hidden>
             <form id="profile-edit-form" class="form-grid">
               <div class="form-row">
                 <label>Display Name<input name="display_name" maxlength="64" placeholder="e.g. captainbishop"></label>
                 <label>Handle<input name="handle" maxlength="32" placeholder="e.g. bishop_onchain"></label>
-                <label>Focus Area<input name="focus" maxlength="80" placeholder="e.g. Solana DeFi & Trench Forensics"></label>
+                <label>Focus<input name="focus" maxlength="80" placeholder="e.g. Solana Forensics"></label>
               </div>
-              <label>Bio<input name="bio" maxlength="280" placeholder="Short investigator bio or specialization…"></label>
+              <label>Bio<input name="bio" maxlength="280" placeholder="Short investigator bio…"></label>
               <div class="head-actions">
-                <button type="submit" class="btn primary compact">Save Profile</button>
+                <button type="submit" class="btn primary compact">Save</button>
               </div>
             </form>
           </section>
 
-          <div id="profile-kpis" class="kpi-strip"></div>
+          <div id="profile-kpis" class="profile-stat-bar" aria-label="Profile counts"></div>
 
-          <section class="panel">
-            <div class="panel-head">
-              <div>
-                <h3>Past Activity &amp; Investigation History</h3>
-                <p class="muted xs">Resume past Anadu threads, verify signed proof bundles, open saved Flow Canvases, or inspect watched addresses.</p>
+          <section class="profile-activity-section">
+            <div class="profile-activity-head">
+              <div class="workspace-tabs profile-tabs" role="tablist" aria-label="Profile activity sections">
+                <button type="button" role="tab" data-profile-tab="all" aria-selected="true">All</button>
+                <button type="button" role="tab" data-profile-tab="threads" aria-selected="false">Threads</button>
+                <button type="button" role="tab" data-profile-tab="bundles" aria-selected="false">Proofs</button>
+                <button type="button" role="tab" data-profile-tab="cases" aria-selected="false">Cases</button>
+                <button type="button" role="tab" data-profile-tab="watchlists" aria-selected="false">Watchlists</button>
+              </div>
+              <div class="head-actions">
+                <button type="button" id="profile-refresh-btn" class="btn ghost xs">Refresh</button>
+                <a href="#investigate" class="btn primary xs">New Case</a>
               </div>
             </div>
-            <div class="workspace-tabs" role="tablist" aria-label="Profile activity sections" style="padding:0 18px">
-              <button type="button" role="tab" data-profile-tab="all" aria-selected="true">All Activity</button>
-              <button type="button" role="tab" data-profile-tab="threads" aria-selected="false">Anadu Threads</button>
-              <button type="button" role="tab" data-profile-tab="bundles" aria-selected="false">Proof Bundles</button>
-              <button type="button" role="tab" data-profile-tab="cases" aria-selected="false">Cases &amp; Labels</button>
-              <button type="button" role="tab" data-profile-tab="watchlists" aria-selected="false">Watchlists</button>
-            </div>
-            <div id="profile-activity-list" class="panel-body stack"></div>
+            <div id="profile-activity-list" class="profile-feed"></div>
           </section>
         </div>
       </section>

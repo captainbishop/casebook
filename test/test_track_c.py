@@ -108,33 +108,69 @@ class LawEnforcementDossierTests(unittest.TestCase):
 
 
 class SolanaInscriptionTests(unittest.TestCase):
-    def test_tier2_and_tier3_manifest_and_roundtrip(self):
+    def test_manifest_memo_roundtrip_and_onchain_verify(self):
         manifest = inscribe_agent.build_inscription_manifest(adapter_sha256="deadbeef" * 8, adapter_size_mb=180.0)
         self.assertEqual(manifest["memo_program"], inscribe_agent.MEMO_V2_PROGRAM)
-        self.assertTrue(manifest["tier3_solana_memo_raw"]["roundtrip_verified"])
+        self.assertTrue(manifest["solana_memo_raw"]["roundtrip_verified"])
+        self.assertIn("arweave_irys", manifest)
 
-        lean_t3 = manifest["tier3_solana_memo_raw"]["lean_kernel"]
-        brain_t3 = manifest["tier3_solana_memo_raw"]["brain_spec"]
-        self.assertGreaterEqual(lean_t3["chunk_count"], 1)
-        self.assertGreaterEqual(brain_t3["chunk_count"], 1)
+        lean_memo = manifest["solana_memo_raw"]["lean_kernel"]
+        brain_memo = manifest["solana_memo_raw"]["brain_spec"]
+        self.assertGreaterEqual(lean_memo["chunk_count"], 1)
+        self.assertGreaterEqual(brain_memo["chunk_count"], 1)
 
         # Every single Solana Memo v2 frame must be <= 500 UTF-8 bytes
-        for chunk in lean_t3["chunks"] + brain_t3["chunks"]:
+        for chunk in lean_memo["chunks"] + brain_memo["chunks"]:
             self.assertLessEqual(len(chunk["memo_utf8"].encode("utf-8")), inscribe_agent.MAX_MEMO_BYTES)
 
         # Reassemble Lean kernel and confirm byte-identical SHA-256
         reassembled = inscribe_agent.verify_and_reassemble_memo_chunks(
-            lean_t3["chunks"],
+            lean_memo["chunks"],
             expected_sha256=manifest["artifacts"]["lean_kernel"]["sha256"],
         )
         self.assertTrue(reassembled["verified"])
         self.assertIn("theorem signedSumVerifiedIff", reassembled["content_utf8"])
 
+        # Verify on-chain SPL Memo v2 reassembly against mocked finalized Solana mainnet receipts
+        sig_to_memo = {}
+        sigs = []
+        b58_digits = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        for idx, ch in enumerate(lean_memo["chunks"]):
+            sig = "2" * 86 + b58_digits[idx % len(b58_digits)] + "1"
+            sigs.append(sig)
+            sig_to_memo[sig] = ch["memo_utf8"]
+
+        def fake_rpc(method, params):
+            self.assertEqual(method, "getTransaction")
+            sig = params[0]
+            return {
+                "slot": 481896016,
+                "blockTime": 1797356945,
+                "meta": {"err": None},
+                "transaction": {
+                    "message": {
+                        "accountKeys": [{"pubkey": "11111111111111111111111111111111", "signer": True}],
+                        "instructions": [
+                            {
+                                "program": "spl-memo",
+                                "programId": inscribe_agent.MEMO_V2_PROGRAM,
+                                "parsed": sig_to_memo[sig],
+                            }
+                        ],
+                    }
+                },
+            }
+
+        onchain = inscribe_agent.verify_onchain_inscription(",".join(sigs), rpc_fn=fake_rpc)
+        self.assertTrue(onchain["verified"])
+        self.assertEqual(onchain["transactions_checked"], len(sigs))
+        self.assertTrue(onchain["reassembled_artifacts"]["lean4"]["matches_local_artifact"])
+
         # Tampering or dropping a chunk must fail cleanly
-        if len(lean_t3["chunks"]) > 1:
+        if len(lean_memo["chunks"]) > 1:
             with self.assertRaises(ValueError):
-                inscribe_agent.verify_and_reassemble_memo_chunks(lean_t3["chunks"][:-1])
-        tampered = list(lean_t3["chunks"])
+                inscribe_agent.verify_and_reassemble_memo_chunks(lean_memo["chunks"][:-1])
+        tampered = list(lean_memo["chunks"])
         bad = dict(tampered[0])
         bad["memo_utf8"] = bad["memo_utf8"][:-2] + ("AA" if not bad["memo_utf8"].endswith("AA") else "BB")
         tampered[0] = bad

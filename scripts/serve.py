@@ -32,7 +32,7 @@ from evidence import ROOT, recent_funding
 from exploit_scorecard import score_exploit
 from graph_engine import auto_trace, build_hylo_case, expand_node_graph, export_mermaid, export_obsidian_canvas
 from impersonator import inspect_view_as, simulate_solana_tx
-from inscribe_agent import broadcast_signed_memo_tx, build_inscription_manifest, build_unsigned_memo_tx
+from inscribe_agent import broadcast_signed_memo_tx, build_inscription_manifest, build_unsigned_memo_tx, verify_onchain_inscription
 from incident_intake import (
     discover_protocol,
     extract_document_leads,
@@ -240,6 +240,8 @@ class Handler(SimpleHTTPRequestHandler):
                     adapter_sha256=(query.get("adapter_sha256") or "").strip() or None,
                     adapter_size_mb=float(query.get("adapter_mb", "180") or "180"),
                 )
+            elif path.path == "/api/agent/inscription-verify":
+                data = verify_onchain_inscription(query.get("signatures") or query.get("signature") or "")
             elif path.path == "/api/bridge":
                 blocks = None
                 if "first" in query or "last" in query:

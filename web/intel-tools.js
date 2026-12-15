@@ -1382,34 +1382,44 @@
   });
 
   /* ========================================================================
-     11. SOLANA AGENT INSCRIPTION PACKAGER (Tier 2 Arweave/Irys + Tier 3 Memo v2)
+     11. SOLANA ON-CHAIN INSCRIPTION (SPL Memo v2 + Arweave/Irys)
      ======================================================================== */
   async function loadInscriptionManifest() {
     if (!localServer) { showStatus("#inscribe-status", "Start scripts/serve.py locally."); return; }
     const out = el("inscribe-result");
-    showStatus("#inscribe-status", "Computing SHA-256 digests, Tier 2 Irys/Arweave manifest, and Tier 3 Solana Memo v2 chunks…");
+    showStatus("#inscribe-status", "Computing SHA-256 digests, Arweave/Irys manifest, and Solana SPL Memo v2 chunks…");
     try {
       const data = await query("/api/agent/inscription-manifest");
       out.replaceChildren();
-      const t2 = data.tier2_arweave_irys || {};
-      const t3 = data.tier3_solana_memo_raw || {};
+      const irys = data.arweave_irys || {};
+      const memoRaw = data.solana_memo_raw || {};
       const arts = data.artifacts || {};
 
       const kpis = element("div", undefined, "kpi-strip");
       kpis.append(
-        metricCard("Tier 2 · Irys / Arweave (SOL)", `~$${t2.estimated_storage_usd ?? 1.8}`, "LoRA weights + Lean kernel + Memo pointer"),
-        metricCard("Tier 3 · Solana Memo v2 Raw", `${t3.total_transactions ?? 0} txs`, `~${t3.estimated_base_fee_sol ?? 0} SOL base fees`),
-        metricCard("Lossless Round-Trip", t3.roundtrip_verified ? "VERIFIED ✓" : "CHECK", "zlib + Base64 + SHA-256"),
+        metricCard("Arweave / Irys (SOL)", `~$${irys.estimated_storage_usd ?? 1.8}`, "LoRA weights + Lean kernel + Memo pointer"),
+        metricCard("SPL Memo v2 · Raw Bytes", `${memoRaw.total_transactions ?? 0} txs`, `~${memoRaw.estimated_base_fee_sol ?? 0} SOL base fees`),
+        metricCard("Lossless Round-Trip", memoRaw.roundtrip_verified ? "VERIFIED ✓" : "CHECK", "zlib + Base64 + SHA-256"),
         metricCard("Lean 4 Kernel", `${arts.lean_kernel?.size_bytes ?? 0} B`, `sha256:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}…`),
       );
       out.append(kpis);
 
       const kvGrid = element("div", undefined, "intel-kv-grid");
+      const memoProgCard = kvCard("SPL Memo v2 Program (Mainnet)", "");
+      const memoProgVal = memoProgCard.querySelector(".intel-kv-value") || memoProgCard.lastElementChild;
+      if (memoProgVal) {
+        memoProgVal.replaceChildren(
+          sourceLink(
+            data.memo_program_url || `https://explorer.solana.com/address/${data.memo_program}`,
+            `${short(data.memo_program || "")} ↗`,
+          ),
+        );
+      }
       kvGrid.append(
         kvCard("Manifest SHA-256", short(data.manifest_sha256 || "")),
-        kvCard("Memo v2 Program", short(data.memo_program || "")),
-        kvCard("Lean Kernel Chunks", `${t3.lean_kernel?.chunk_count ?? 0} tx (${t3.lean_kernel?.compressed_bytes ?? 0} B zlib)`),
-        kvCard("Anadu Brain Spec Chunks", `${t3.brain_spec?.chunk_count ?? 0} tx (${arts.brain_spec?.tool_count ?? 0} tools)`),
+        memoProgCard,
+        kvCard("Lean Kernel Chunks", `${memoRaw.lean_kernel?.chunk_count ?? 0} tx (${memoRaw.lean_kernel?.compressed_bytes ?? 0} B zlib)`),
+        kvCard("Anadu Brain Spec Chunks", `${memoRaw.brain_spec?.chunk_count ?? 0} tx (${arts.brain_spec?.tool_count ?? 0} tools)`),
       );
       out.append(kvGrid);
 
@@ -1460,26 +1470,26 @@
             return;
           }
         }
-        showStatus("#inscribe-status", `Successfully inscribed ${frames.length} Memo v2 transaction(s) on Solana mainnet.`);
+        showStatus("#inscribe-status", `Successfully inscribed ${frames.length} SPL Memo v2 transaction(s) on Solana mainnet.`);
       }
 
       const anchorBtn = element("button", "Sign & Inscribe Anchor Memo (1 tx)", "btn primary xs");
       anchorBtn.type = "button";
-      anchorBtn.setAttribute("data-tip", "Sign 1 Solana Memo v2 tx (~0.000005 SOL) anchoring Anadu's SHA-256 manifest + Lean 4 digest on mainnet");
+      anchorBtn.setAttribute("data-tip", "Sign 1 Solana SPL Memo v2 tx (~0.000005 SOL) anchoring Anadu's SHA-256 manifest + Lean 4 digest on mainnet");
       anchorBtn.addEventListener("click", async () => {
         anchorBtn.disabled = true;
         try {
-          const anchorMemo = `CB2|anadu|${String(data.manifest_sha256 || "").slice(0, 16)}|lean:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}|tools:${arts.brain_spec?.tool_count || 28}|t3:${t3.total_transactions || 17}tx`;
+          const anchorMemo = `CB2|anadu|${String(data.manifest_sha256 || "").slice(0, 16)}|lean:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}|tools:${arts.brain_spec?.tool_count || 28}|txs:${memoRaw.total_transactions || 17}`;
           await inscribeFrames([{ label: "Anchor 1/1", memo: anchorMemo }], "Manifest Anchor");
         } finally {
           anchorBtn.disabled = false;
         }
       });
 
-      const leanChunks = t3.lean_kernel?.chunks || [];
+      const leanChunks = memoRaw.lean_kernel?.chunks || [];
       const leanBtn = element("button", `Inscribe Lean 4 Kernel (${leanChunks.length} txs)`, "btn secondary xs");
       leanBtn.type = "button";
-      leanBtn.setAttribute("data-tip", "Inscribe the full compressed proofs/Casebook.lean source directly onto Solana mainnet via Memo v2");
+      leanBtn.setAttribute("data-tip", "Inscribe the full compressed proofs/Casebook.lean source directly onto Solana mainnet via SPL Memo v2");
       leanBtn.addEventListener("click", async () => {
         leanBtn.disabled = true;
         try {
@@ -1492,33 +1502,80 @@
         }
       });
 
-      const dlT2 = element("button", "Download Tier 2 Manifest (.json)", "btn ghost xs");
-      dlT2.type = "button";
-      dlT2.addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(t2, null, 2)], { type: "application/json;charset=utf-8" });
+      const dlIrys = element("button", "Download Arweave Manifest (.json)", "btn ghost xs");
+      dlIrys.type = "button";
+      dlIrys.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(irys, null, 2)], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "anadu-tier2-irys-manifest.json";
+        a.download = "anadu-arweave-irys-manifest.json";
         document.body.append(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        window.Casebook?.toast?.("Downloaded Tier 2 Irys/Arweave manifest");
+        window.Casebook?.toast?.("Downloaded Arweave/Irys manifest");
       });
-      const cpT3 = element("button", "Copy Tier 3 Memo Frames", "btn ghost xs");
-      cpT3.type = "button";
-      cpT3.addEventListener("click", () => {
+      const cpMemo = element("button", "Copy SPL Memo v2 Frames", "btn ghost xs");
+      cpMemo.type = "button";
+      cpMemo.addEventListener("click", () => {
         const allFrames = [
-          ...(t3.lean_kernel?.chunks || []).map(c => c.memo_utf8),
-          ...(t3.brain_spec?.chunks || []).map(c => c.memo_utf8),
+          ...(memoRaw.lean_kernel?.chunks || []).map(c => c.memo_utf8),
+          ...(memoRaw.brain_spec?.chunks || []).map(c => c.memo_utf8),
         ].join("\n");
-        window.Casebook?.copyText?.(allFrames, `Copied ${t3.total_transactions} Solana Memo v2 frames`);
+        window.Casebook?.copyText?.(allFrames, `Copied ${memoRaw.total_transactions} Solana SPL Memo v2 frames`);
       });
-      actions.append(anchorBtn, leanBtn, dlT2, cpT3);
+      actions.append(anchorBtn, leanBtn, dlIrys, cpMemo);
       out.append(actions, txLogWrap);
 
-      const previewFrames = (t3.lean_kernel?.chunks || []).slice(0, 3);
+      // Live Solana Mainnet Inscription Verifier (zero simulation — queries finalized RPC directly)
+      const verifyBox = element("form", undefined, "inline-form");
+      verifyBox.style.marginTop = "14px";
+      const sigInput = document.createElement("input");
+      sigInput.type = "text";
+      sigInput.placeholder = "Verify on-chain: paste finalized Solana tx signature(s), comma-separated…";
+      sigInput.setAttribute("aria-label", "Solana transaction signature(s) to verify");
+      sigInput.style.flex = "1";
+      const verifyBtn = element("button", "Verify On-Chain", "btn secondary xs");
+      verifyBtn.type = "submit";
+      verifyBox.append(sigInput, verifyBtn);
+      const verifyOut = element("div", undefined, "stack");
+      verifyOut.style.marginTop = "8px";
+
+      verifyBox.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const sigs = sigInput.value.trim();
+        if (!sigs) { showStatus("#inscribe-status", "Paste one or more finalized Solana mainnet tx signatures."); return; }
+        verifyBtn.disabled = true;
+        showStatus("#inscribe-status", "Fetching finalized SPL Memo v2 transaction(s) directly from Solana mainnet RPC…");
+        try {
+          const res = await query("/api/agent/inscription-verify", { signatures: sigs });
+          verifyOut.replaceChildren();
+          const summary = element("div", undefined, "head-actions");
+          summary.append(
+            badge(res.verified ? "ON-CHAIN MATCH VERIFIED ✓" : "ON-CHAIN MEMO DECODED", res.verified ? "ok" : "warn"),
+            element("span", `${res.transactions_checked} finalized Solana tx(s) checked`, "muted xs"),
+          );
+          const { container, body } = makeTable(["Signature", "Slot", "Signer", "On-Chain SPL Memo v2"]);
+          for (const tx of res.transactions || []) {
+            const tr = element("tr");
+            cell(tr, sourceLink(tx.explorer_url, `${short(tx.signature)} ↗`), "mono xs");
+            cell(tr, String(tx.slot ?? "—"), "mono numeric");
+            cell(tr, short(tx.signer || "—"), "mono xs");
+            cell(tr, (tx.memos || []).join(" · ").slice(0, 88), "mono xs");
+            body.append(tr);
+          }
+          verifyOut.append(summary, container);
+          showStatus("#inscribe-status", res.verified ? "On-chain Solana inscription matches local Lean 4 & manifest digests." : "Decoded finalized SPL Memo v2 transaction(s) from Solana mainnet.");
+        } catch (err) {
+          showStatus("#inscribe-status", err.message);
+        } finally {
+          verifyBtn.disabled = false;
+        }
+      });
+      out.append(element("h4", "Verify Finalized Solana Inscription (Live Mainnet RPC)", "small-heading"), verifyBox, verifyOut);
+
+      const previewFrames = (memoRaw.lean_kernel?.chunks || []).slice(0, 3);
       if (previewFrames.length) {
         const { container, body } = makeTable(["Frame", "Kind", "Bytes", "Memo UTF-8 Preview"]);
         for (const fr of previewFrames) {
@@ -1529,7 +1586,7 @@
           cell(tr, String(fr.memo_utf8 || "").slice(0, 76) + "…", "mono xs");
           body.append(tr);
         }
-        out.append(element("h4", "Tier 3 Solana Memo v2 Frame Preview (Lean 4 Kernel)", "small-heading"), container);
+        out.append(element("h4", "SPL Memo v2 Frame Preview (Lean 4 Kernel)", "small-heading"), container);
       }
 
       out.append(element("p", data.note || "", "muted xs"), rawDetails(data));

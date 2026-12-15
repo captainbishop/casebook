@@ -63,65 +63,59 @@
     const actionsEl = el("profile-header-actions");
 
     if (nameEl) {
-      nameEl.textContent = prof.display_name || (isAuth ? `Analyst ${short(wallet)}` : "Local Workspace Analyst");
+      nameEl.textContent = prof.display_name || (isAuth ? short(wallet) : "Local Workspace");
     }
     if (handleEl) {
       const bits = [];
       if (prof.handle) bits.push(`@${prof.handle}`);
       if (prof.focus) bits.push(prof.focus);
-      handleEl.textContent = bits.join(" · ") || (isAuth ? "Solana Ed25519 verified profile" : "Connect a Solana wallet to sync across sessions");
+      if (isAuth) bits.push(short(wallet));
+      handleEl.textContent = bits.join(" · ") || "Local session · Connect wallet to sync";
     }
     if (bioEl) {
-      bioEl.textContent = prof.bio || (isAuth
-        ? "All Anadu threads, flow canvases, private labels, watchlists, and signed #case proof bundles tied to this wallet."
-        : "Your local investigations are saved below. Connect Phantom, Solflare, Jupiter, Backpack, or OKX to claim them into your permanent wallet profile.");
+      const bioText = String(prof.bio || "").trim();
+      bioEl.textContent = bioText;
+      bioEl.hidden = !bioText;
     }
     if (walletEl) {
-      walletEl.textContent = isAuth ? wallet : "Local browser workspace (not yet linked to a wallet)";
+      walletEl.textContent = isAuth ? wallet : "";
+      walletEl.hidden = !isAuth;
     }
     if (badgesEl) {
       badgesEl.replaceChildren();
       if (isAuth) {
-        badgesEl.append(
-          badge("Ed25519 Verified", "ok"),
-          badge(session?.provider || "Solana Wallet", "info"),
-        );
+        badgesEl.append(badge(session?.provider || "Verified", "ok"));
       } else {
-        badgesEl.append(badge("Local Session", "warn"));
-      }
-      if (counts.signed_bundles > 0) {
-        badgesEl.append(badge(`${counts.signed_bundles} Signed Proof${counts.signed_bundles > 1 ? "s" : ""}`, "ok"));
+        badgesEl.append(badge("Local", "neutral"));
       }
     }
     if (actionsEl) {
       actionsEl.replaceChildren();
       if (isAuth) {
-        const editBtn = element("button", "Edit Profile", "btn secondary xs");
+        const editBtn = element("button", "Edit", "btn ghost xs");
         editBtn.type = "button";
         editBtn.addEventListener("click", () => {
           const panel = el("profile-edit-panel");
           if (panel) panel.hidden = !panel.hidden;
         });
-        const copyBtn = element("button", "Copy Address", "btn ghost xs");
+        const copyBtn = element("button", "Copy", "btn ghost xs");
         copyBtn.type = "button";
         copyBtn.addEventListener("click", () => window.Casebook?.copyText?.(wallet, "Copied Solana wallet address"));
-        const expLink = sourceLink(`https://explorer.solana.com/address/${wallet}`, "Explorer ↗");
-        expLink.className = "btn ghost xs";
         const discBtn = element("button", "Disconnect", "btn ghost xs");
         discBtn.type = "button";
         discBtn.addEventListener("click", () => window.CasebookAuth?.disconnectWallet?.());
-        actionsEl.append(editBtn, copyBtn, expLink, discBtn);
+        actionsEl.append(editBtn, copyBtn, discBtn);
       } else {
-        const connBtn = element("button", "Connect Solana Wallet", "btn primary compact");
-        connBtn.type = "button";
-        connBtn.addEventListener("click", () => window.CasebookAuth?.openWalletModal?.());
-        const editBtn = element("button", "Edit Local Profile", "btn ghost xs");
+        const editBtn = element("button", "Edit", "btn ghost xs");
         editBtn.type = "button";
         editBtn.addEventListener("click", () => {
           const panel = el("profile-edit-panel");
           if (panel) panel.hidden = !panel.hidden;
         });
-        actionsEl.append(connBtn, editBtn);
+        const connBtn = element("button", "Connect Wallet", "btn primary xs");
+        connBtn.type = "button";
+        connBtn.addEventListener("click", () => window.CasebookAuth?.openWalletModal?.());
+        actionsEl.append(editBtn, connBtn);
       }
     }
 
@@ -134,24 +128,23 @@
       form.elements.bio.value = prof.bio || "";
     }
 
-    // 4 KPI Cards
+    // Minimalist hairline stat bar
     const kpiEl = el("profile-kpis");
     if (kpiEl) {
       kpiEl.replaceChildren();
-      const mkKpi = (lbl, val, sub) => {
-        const card = element("div", undefined, "kpi-card");
-        card.append(
-          element("span", lbl, "kpi-label"),
-          element("strong", String(val), "kpi-value mono"),
-          element("span", sub, "kpi-sub"),
+      const mkStat = (lbl, val) => {
+        const item = element("div", undefined, "profile-stat-item");
+        item.append(
+          element("span", String(val), "profile-stat-num"),
+          element("span", lbl, "profile-stat-label"),
         );
-        return card;
+        return item;
       };
       kpiEl.append(
-        mkKpi("Anadu Threads", counts.threads ?? 0, `${counts.total_messages ?? 0} messages · ${counts.total_evidence ?? 0} receipts`),
-        mkKpi("Proof Bundles", counts.bundles ?? 0, `${counts.signed_bundles ?? 0} Ed25519 signed`),
-        mkKpi("Saved Canvases & Labels", `${counts.cases ?? 0} / ${counts.labels ?? 0}`, "Flow graphs & private tags"),
-        mkKpi("Watchlists", counts.watchlists ?? 0, "Monitored addresses"),
+        mkStat("Threads", counts.threads ?? 0),
+        mkStat("Proofs", counts.bundles ?? 0),
+        mkStat("Canvases", counts.cases ?? 0),
+        mkStat("Watchlists", counts.watchlists ?? 0),
       );
     }
 
@@ -171,86 +164,82 @@
       out.append(element("p", msg, "desk-note"));
     };
 
+    const makeRow = (tone, title, meta, actionLabel, onClick) => {
+      const row = element("div", undefined, "profile-row");
+      const main = element("div", undefined, "profile-row-main");
+      const titleWrap = element("div", undefined, "profile-row-title");
+      titleWrap.append(element("span", undefined, `profile-dot ${tone}`), element("strong", title));
+      main.append(titleWrap, element("div", meta, "mono xs muted"));
+      const btn = element("button", actionLabel, "btn ghost xs");
+      btn.type = "button";
+      btn.addEventListener("click", onClick);
+      row.append(main, btn);
+      return row;
+    };
+
     if (activeTab === "all") {
       const items = lastProfileData.activity || [];
       if (!items.length) {
-        addEmpty("No activity recorded yet. Start an investigation in Anadu, save a Flow Canvas, or publish a proof bundle to populate your profile timeline.");
+        addEmpty("No past activity yet.");
         return;
       }
       for (const item of items) {
-        const row = element("div", undefined, "case-list-row");
-        const left = element("div");
-        const top = element("div", undefined, "head-actions");
         const tone = item.kind === "bundle" ? (item.signed ? "ok" : "info")
           : item.kind === "thread" ? "info"
-          : item.kind === "case" ? "neutral"
-          : item.kind === "watchlist" ? "warn" : "neutral";
-        top.append(badge(item.badge || item.kind, tone), element("strong", item.title, "small"));
-        left.append(top, element("div", `${item.subtitle} · ${fmtRelTime(item.timestamp)}`, "mono xs muted"));
-        const act = element("button", item.kind === "bundle" ? "Verify ↗" : item.kind === "thread" ? "Resume →" : item.kind === "case" ? "Open Canvas →" : "Inspect →", "btn secondary xs");
-        act.type = "button";
-        act.addEventListener("click", () => {
-          if (item.kind === "thread") {
-            selectView("investigate");
-            window.Casebook?.loadAnaduThread?.(item.id);
-          } else if (item.kind === "bundle") {
-            window.Casebook?.openPublishedCase?.(item.id);
-          } else if (item.kind === "case") {
-            selectView("investigate");
-            window.CasebookGraph?.loadCase?.(item.id);
-          } else {
-            window.Casebook?.openWallet?.(item.id);
-          }
-        });
-        row.append(left, act);
-        out.append(row);
+          : item.kind === "watchlist" ? "warn" : "";
+        const label = item.kind === "bundle" ? "Verify →" : item.kind === "thread" ? "Resume →" : item.kind === "case" ? "Open →" : "Inspect →";
+        out.append(makeRow(
+          tone,
+          item.title,
+          `${item.badge || item.kind} · ${item.subtitle} · ${fmtRelTime(item.timestamp)}`,
+          label,
+          () => {
+            if (item.kind === "thread") {
+              selectView("investigate");
+              window.Casebook?.loadAnaduThread?.(item.id);
+            } else if (item.kind === "bundle") {
+              window.Casebook?.openPublishedCase?.(item.id);
+            } else if (item.kind === "case") {
+              selectView("investigate");
+              window.CasebookGraph?.loadCase?.(item.id);
+            } else {
+              window.Casebook?.openWallet?.(item.id);
+            }
+          },
+        ));
       }
       return;
     }
 
     if (activeTab === "threads") {
       const threads = lastProfileData.threads || [];
-      if (!threads.length) { addEmpty("No saved Anadu threads yet. Prompt Anadu to begin your first investigation."); return; }
+      if (!threads.length) { addEmpty("No saved Anadu threads yet."); return; }
       for (const t of threads) {
-        const row = element("div", undefined, "case-list-row");
-        const left = element("div");
-        left.append(
-          element("strong", t.title, "small"),
-          element("div", `${t.message_count} messages · ${t.evidence_count} receipts · ${t.node_count} nodes · ${fmtRelTime(t.updated_at)}`, "mono xs muted"),
-        );
-        const acts = element("div", undefined, "head-actions");
-        const openBtn = element("button", "Resume in Anadu →", "btn primary xs");
-        openBtn.type = "button";
-        openBtn.addEventListener("click", () => {
-          selectView("investigate");
-          window.Casebook?.loadAnaduThread?.(t.id);
-        });
-        acts.append(openBtn);
-        row.append(left, acts);
-        out.append(row);
+        out.append(makeRow(
+          "info",
+          t.title,
+          `${t.message_count} msgs · ${t.evidence_count} receipts · ${t.node_count} nodes · ${fmtRelTime(t.updated_at)}`,
+          "Resume →",
+          () => {
+            selectView("investigate");
+            window.Casebook?.loadAnaduThread?.(t.id);
+          },
+        ));
       }
       return;
     }
 
     if (activeTab === "bundles") {
       const bundles = lastProfileData.bundles || [];
-      if (!bundles.length) { addEmpty("No published proof bundles yet. Generate a Forensic Dossier in Anadu and click Publish Proof Bundle."); return; }
+      if (!bundles.length) { addEmpty("No published proof bundles yet."); return; }
       for (const b of bundles) {
-        const row = element("div", undefined, "case-list-row");
-        const left = element("div");
-        const top = element("div", undefined, "head-actions");
-        top.append(element("strong", b.title, "small"), badge(b.signed ? "Ed25519 Signed" : "SHA-256 Verified", b.signed ? "ok" : "info"));
-        left.append(top, element("div", `${b.receipt_count} receipts · ${b.proof_count} Lean 4 · sha256:${String(b.bundle_sha256 || "").slice(0, 12)}… · ${fmtRelTime(b.created_at)}`, "mono xs muted"));
-        const acts = element("div", undefined, "head-actions");
-        const viewBtn = element("button", "Verify & View ↗", "btn primary xs");
-        viewBtn.type = "button";
-        viewBtn.addEventListener("click", () => window.Casebook?.openPublishedCase?.(b.bundle_id));
-        const cpBtn = element("button", "Copy Link", "btn ghost xs");
-        cpBtn.type = "button";
-        cpBtn.addEventListener("click", () => window.Casebook?.copyText?.(window.CasebookBundles?.shareUrlFor?.(b.bundle_id), "Copied shareable proof bundle URL"));
-        acts.append(viewBtn, cpBtn);
-        row.append(left, acts);
-        out.append(row);
+        out.append(makeRow(
+          b.signed ? "ok" : "info",
+          b.title,
+          `${b.signed ? "Ed25519 Signed" : "SHA-256"} · ${b.receipt_count} receipts · ${b.proof_count} Lean 4 · ${fmtRelTime(b.created_at)}`,
+          "Verify →",
+          () => window.Casebook?.openPublishedCase?.(b.bundle_id),
+        ));
       }
       return;
     }
@@ -258,61 +247,43 @@
     if (activeTab === "cases") {
       const cases = lastProfileData.cases || [];
       const labels = lastProfileData.labels || [];
-      if (!cases.length && !labels.length) { addEmpty("No saved flow canvases or private entity labels yet."); return; }
-      if (cases.length) {
-        out.append(element("h4", `Saved Flow Canvases (${cases.length})`, "small-heading"));
-        for (const c of cases) {
-          const row = element("div", undefined, "case-list-row");
-          const left = element("div");
-          left.append(
-            element("strong", c.title, "small"),
-            element("div", `${c.node_count} nodes · ${c.edge_count} edges · ${c.item_count} evidence items · ${fmtRelTime(c.updated_at)}`, "mono xs muted"),
-          );
-          const openBtn = element("button", "Open Canvas →", "btn secondary xs");
-          openBtn.type = "button";
-          openBtn.addEventListener("click", () => {
+      if (!cases.length && !labels.length) { addEmpty("No saved canvases or labels yet."); return; }
+      for (const c of cases) {
+        out.append(makeRow(
+          "",
+          c.title,
+          `${c.node_count} nodes · ${c.edge_count} edges · ${fmtRelTime(c.updated_at)}`,
+          "Open →",
+          () => {
             selectView("investigate");
             window.CasebookGraph?.loadCase?.(c.id);
-          });
-          row.append(left, openBtn);
-          out.append(row);
-        }
+          },
+        ));
       }
-      if (labels.length) {
-        out.append(element("h4", `Private Entity Labels (${labels.length})`, "small-heading"));
-        const { container, body } = makeTable(["Label", "Address", "Category", "Note"]);
-        for (const lb of labels) {
-          const tr = element("tr");
-          cell(tr, lb.name);
-          const aBtn = monoNode("button", short(lb.address), "data-link");
-          aBtn.type = "button";
-          aBtn.addEventListener("click", () => window.Casebook?.openWallet?.(lb.address));
-          cell(tr, aBtn);
-          cell(tr, badge(lb.category || "custom", "neutral"));
-          cell(tr, lb.note || "—", "xs muted");
-          body.append(tr);
-        }
-        out.append(container);
+      for (const lb of labels) {
+        out.append(makeRow(
+          "info",
+          `${lb.name} (${short(lb.address)})`,
+          `${lb.category || "label"}${lb.note ? ` · ${lb.note}` : ""}`,
+          "Inspect →",
+          () => window.Casebook?.openWallet?.(lb.address),
+        ));
       }
       return;
     }
 
     if (activeTab === "watchlists") {
       const watchlists = lastProfileData.watchlists || [];
-      if (!watchlists.length) { addEmpty("No addresses on your watchlist yet."); return; }
-      const { container, body } = makeTable(["Label", "Address", "List", "Action"]);
+      if (!watchlists.length) { addEmpty("No watched addresses yet."); return; }
       for (const w of watchlists) {
-        const tr = element("tr");
-        cell(tr, w.label || "—");
-        cell(tr, short(w.address), "mono xs");
-        cell(tr, badge(w.list_name || "Default", "info"));
-        const btn = element("button", "Inspect →", "btn ghost xs");
-        btn.type = "button";
-        btn.addEventListener("click", () => window.Casebook?.openWallet?.(w.address));
-        cell(tr, btn);
-        body.append(tr);
+        out.append(makeRow(
+          "warn",
+          w.label || short(w.address),
+          `${short(w.address)} · ${w.list_name || "Default"}`,
+          "Inspect →",
+          () => window.Casebook?.openWallet?.(w.address),
+        ));
       }
-      out.append(container);
     }
   }
 
