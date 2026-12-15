@@ -477,7 +477,7 @@ function paintCoverage() {
     output.append(container, element("p", report.definition, "desk-note"));
   }
   const rows = [
-    ["Autonomous Investigation Agent (Anadu)", "Multi-chain tool loop (28 live tools), multi-format case file & screenshot intake, auto-assembled interactive Case Graphs, and 14/14 blind live mainnet verification.", "Live · /api/anadu-chat"],
+    ["Autonomous Investigation Agent (Anadu)", "Multi-chain tool loop (29 live tools incl. CoinGecko Onchain), multi-format case file & screenshot intake, auto-assembled interactive Case Graphs, and 14/14 blind live mainnet verification.", "Live · /api/anadu-chat"],
     ["Solana Trench & Team-Bundle Scanner", "Pump.fun, PumpSwap, Raydium & SPL launch scanner detecting slot-0 team bundles, Jito tips, shared SOL funder rings, Token-2022 traps, CEX links & Lean 4 bundle sum proofs.", "Live · /api/trench-scan"],
     ["Law-Enforcement & Exchange Freeze Dossiers", "Automated CEX hot-wallet & 1-hop deposit-sweep extraction, ZachXBT-style freeze target tables, Ed25519-signed proof bundles (#case/<id>), and SHA-256 receipt lockers.", "Live · /api/anadu-report & /api/bundles"],
     ["Solana On-Chain Inscription", "Non-custodial packager and live mainnet verifier for Solana SPL Memo v2 raw-bytes inscriptions (Casebook.lean + Anadu brain spec) and Arweave/Irys permanent-storage manifests paid in SOL.", "Live · /api/agent/inscription-manifest"],
@@ -490,7 +490,7 @@ function paintCoverage() {
     ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans & tx dry-run simulation.", "Live · /api/pnl & /api/impersonator"],
     ["Forensic SQL & Market Replay", "Read-only SQLite SQL over live indexed wallet_transfers, programs, cases & fills, plus Lean-verified Spot/Perps/Prediction replays.", "Live · /api/sql/run & /api/replay"],
     ["Incident Intake, Identity & Snapshots", "Multi-format document & OCR screenshot intake, DefiLlama/GitHub protocol discovery, X post extraction, .sol/.eth resolution, RDAP/DoH/ASN telemetry & local SHA-256 webpage snapshots.", "Live · /api/incident/* & /api/native-osint/*"],
-    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 113/113 tests verified"],
+    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 114/114 tests verified"],
   ];
   const matrix = find("#capability-rows");
   matrix.replaceChildren();

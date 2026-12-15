@@ -564,9 +564,9 @@ def trench_scan_mint(mint, *, rpc_fn=None, funding_fn=None, verify_lean=True,
 
     cex_targets = detect_cex_freeze_targets(early_edges)
 
-    # 8. Live CoinGecko Onchain market, FDV & DEX pool liquidity check (best-effort within budget)
+    # 8. Live CoinGecko Onchain market, FDV & DEX pool liquidity check (always run on live scans)
     cg_market = None
-    if rpc_fn is None and time.monotonic() < deadline - 1.0:
+    if rpc_fn is None:
         try:
             cg_market = coingecko_token_intel(mint_str)
             if cg_market.get("status") == "ok":

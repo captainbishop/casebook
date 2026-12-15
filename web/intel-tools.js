@@ -1508,7 +1508,7 @@
       anchorBtn.addEventListener("click", async () => {
         anchorBtn.disabled = true;
         try {
-          const anchorMemo = `CB2|anadu|${String(data.manifest_sha256 || "").slice(0, 16)}|lean:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}|tools:${arts.brain_spec?.tool_count || 28}|txs:${memoRaw.total_transactions || 17}`;
+          const anchorMemo = `CB2|anadu|${String(data.manifest_sha256 || "").slice(0, 16)}|lean:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}|tools:${arts.brain_spec?.tool_count || 29}|txs:${memoRaw.total_transactions || 17}`;
           await inscribeFrames([{ label: "Anchor 1/1", memo: anchorMemo }], "Manifest Anchor");
         } finally {
           anchorBtn.disabled = false;

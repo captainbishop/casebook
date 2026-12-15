@@ -62,9 +62,13 @@ The **Home** front door puts global search, live Solana and Ethereum mainnet tel
 
 ![Casebook Anadu workspace with live flow canvas](docs/investigate.png)
 
-**Explorer** opens on live Solana Mainnet and Ethereum Mainnet blocks plus live CoinGecko prices, with a single smart lookup bar that routes wallets, transactions, programs, PDAs, `.sol` names, and `.eth` names automatically.
+**Explorer** opens on live Solana Mainnet and Ethereum Mainnet blocks plus live CoinGecko API prices, with a single smart lookup bar that routes wallets, transactions, programs, PDAs, `.sol` names, and `.eth` names automatically.
 
 ![Casebook Explorer live Solana and Ethereum network pulse](docs/terminal.png)
+
+**Trench & Rugger + CoinGecko Onchain** pairs Solana slot-0 team-bundle and authority checks with live CoinGecko Onchain USD price, DEX pool liquidity, FDV, 24h volume, and automated thin-liquidity risk signals.
+
+![Casebook Solana Trench scanner with live CoinGecko Onchain market and liquidity panel](docs/trench-coingecko.png)
 
 ## Anadu and verified forensics
 
@@ -87,14 +91,14 @@ If Lean is not installed locally, Casebook reports `lean_available: false` and k
 
 Forensic reports and exchange freeze dossiers face a classic auditability challenge: GitHub repositories can be force-pushed, hosted servers can go offline, and AI system prompts or verification scripts can be quietly edited after a verdict is published. Casebook solves this by allowing investigators to **inscribe Anadu's specification and Lean 4 math kernel directly onto Solana mainnet** (`Tools -> Benchmarks -> Solana On-Chain Inscription`).
 
-- **1-tx Anchor Memo (`~0.000005 SOL`):** Writes a permanent, timestamped SHA-256 commitment of Anadu's 28-tool brain specification, `proofs/Casebook.lean`, and LoRA manifest into Solana mainnet history via Solana Labs' official SPL Memo v2 program (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`). Anyone can verify years later which exact investigator and theorem kernel existed at that block height.
+- **1-tx Anchor Memo (`~0.000005 SOL`):** Writes a permanent, timestamped SHA-256 commitment of Anadu's 29-tool brain specification, `proofs/Casebook.lean`, and LoRA manifest into Solana mainnet history via Solana Labs' official SPL Memo v2 program (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`). Anyone can verify years later which exact investigator and theorem kernel existed at that block height.
 - **Direct SPL Memo v2 Lean 4 kernel inscription (`6` txs / `~0.00003 SOL`, or `17` txs / `~0.000085 SOL` with brain spec):** Compresses the full source code of `proofs/Casebook.lean` with `zlib` + Base64 into `<= 500`-byte `CB3` SPL Memo v2 frames with deterministic lossless SHA-256 round-trip verification. Even if GitHub or any server disappears, anyone can pull those transactions from Solana mainnet, reassemble `Casebook.lean` byte-for-byte, and re-verify any `.casebook.json` proof bundle from scratch.
 - **Arweave / Irys permanent weight storage (paid in SOL):** Packages the full upload manifest and tags for storing Anadu's `~180 MB` LoRA weights permanently on Arweave/Irys (paid in SOL) and anchoring the permanent `ar://` pointer inside a Solana SPL Memo v2 transaction.
 - **Non-custodial wallet signing & live on-chain verification:** Casebook never holds private keys. `POST /api/agent/inscription-tx` builds an unsigned SPL Memo v2 transaction for your connected wallet (`Phantom`, `Solflare`, `Jupiter`, `Backpack`, `OKX`, or Wallet Standard) to review and sign, `POST /api/agent/inscription-broadcast` strictly rejects any non-Memo instruction, and `GET /api/agent/inscription-verify` reads finalized Solana mainnet transactions directly over RPC to confirm on-chain digests. [Inscription packager](scripts/inscribe_agent.py)
 
 ### Training and blind mainnet benchmarks
 
-Anadu uses a rank-16 LoRA adapter (`14,254,080` trainable parameters, verified Round 8 tensor SHA-256 `4e0fe3d0f993ae8e31b5f1d1312014a3919a2d2e00c7520c4745348f3aa555f9`) fine-tuned on the pinned `Qwen4-35B-A3B` (`UD-IQ2_XXS`) checkpoint on single NVIDIA T4 (16 GB) and NVIDIA L40S (48 GB) GPUs. All training dialogues use fingerprinted keys disjoint from every blind mainnet evaluation case. A Round 10 candidate trained on 180 expanded-curriculum dialogues passed 11/11 evaluated live mainnet cases but failed the protocol-regression gate (`2/3` early regressions), so Round 8 remains the promoted production checkpoint paired with the 28-tool generalist runtime and per-turn Lean 4 verification loop. For interactive streaming, the verified adapter converts via exact block-diagonal fusion into native CUDA `llama.cpp` format (`16,384`-token context, ~1.5s warm first token and ~48 tok/s on one NVIDIA L4 24 GB GPU). [Training details and reproduction](model/qwen4/README.md) · [Protocol benchmark](model/protocol-benchmark/README.md)
+Anadu uses a rank-16 LoRA adapter (`14,254,080` trainable parameters, verified Round 8 tensor SHA-256 `4e0fe3d0f993ae8e31b5f1d1312014a3919a2d2e00c7520c4745348f3aa555f9`) fine-tuned on the pinned `Qwen4-35B-A3B` (`UD-IQ2_XXS`) checkpoint on single NVIDIA T4 (16 GB) and NVIDIA L40S (48 GB) GPUs. All training dialogues use fingerprinted keys disjoint from every blind mainnet evaluation case. A Round 10 candidate trained on 180 expanded-curriculum dialogues passed 11/11 evaluated live mainnet cases but failed the protocol-regression gate (`2/3` early regressions), so Round 8 remains the promoted production checkpoint paired with the 29-tool generalist runtime and per-turn Lean 4 verification loop. For interactive streaming, the verified adapter converts via exact block-diagonal fusion into native CUDA `llama.cpp` format (`16,384`-token context, ~1.5s warm first token and ~48 tok/s on one NVIDIA L4 24 GB GPU). [Training details and reproduction](model/qwen4/README.md) · [Protocol benchmark](model/protocol-benchmark/README.md)
 
 | Benchmark | Cases | Base Qwen4 | Anadu adapter |
 | --- | ---: | ---: | ---: |
