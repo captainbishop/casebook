@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050506'/%3E%3Cpath d='M7 11l18-4v3.5L7 14.5zm0 6.2l14-3.1v3.5L7 20.7zm0 6.1l10-2.2v3.5L7 26.8z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261215q">
+  <link rel="stylesheet" href="styles.css?v=20261215s">
   <link rel="stylesheet" href="investigate.css?v=20261214d">
   <script src="training-data.js?v=20261214b" defer></script>
   <script src="reference-data.js?v=20261214b" defer></script>
   <script src="funding-example.js?v=20261214b" defer></script>
   <script src="market.js?v=20261214b" defer></script>
   <script src="app.js?v=20261215q" defer></script>
-  <script src="wallet-auth.js?v=20261215a" defer></script>
+  <script src="wallet-auth.js?v=20261215r" defer></script>
   <script src="investigate.js?v=20261215q" defer></script>
   <script src="protocols.js?v=20261215p" defer></script>
   <script src="cases-graph.js?v=20261215k" defer></script>
@@ -135,7 +135,7 @@
             <div class="hero-metrics" aria-label="Platform capabilities">
               <div><strong>6 Chains</strong>Live RPC</div>
               <span class="hero-metric-sep" aria-hidden="true"></span>
-              <div><strong>20 Tools</strong>Anadu Agent</div>
+              <div><strong>28 Tools</strong>Anadu Agent</div>
               <span class="hero-metric-sep" aria-hidden="true"></span>
               <div><strong>Lean 4.36</strong>Checked Math</div>
             </div>
@@ -227,19 +227,39 @@
             </div>
           </div>
 
-          <!-- Monochrome Protocol & Chain Coverage Marquee -->
+          <!-- Official Protocol & Chain Coverage Logo Marquee -->
           <div class="hero-marquee-band">
             <div class="hero-marquee-label">Supported mainnets, bridges, and decoders</div>
             <div class="marquee-viewport">
               <div class="marquee-track">
-                <span>Solana Mainnet</span><span>Ethereum</span><span>Arbitrum</span><span>Base</span>
-                <span>Bitcoin</span><span>Tron</span><span>Lean 4.36.0</span><span>Circle CCTP V2</span>
-                <span>Mayan Swift</span><span>Relay Protocol</span><span>deBridge DLN</span><span>Socket V3</span>
-                <span>Anchor IDL</span><span>Token-2022</span><span>Solana Name Service</span><span>ENS</span>
-                <span>Solana Mainnet</span><span>Ethereum</span><span>Arbitrum</span><span>Base</span>
-                <span>Bitcoin</span><span>Tron</span><span>Lean 4.36.0</span><span>Circle CCTP V2</span>
-                <span>Mayan Swift</span><span>Relay Protocol</span><span>deBridge DLN</span><span>Socket V3</span>
-                <span>Anchor IDL</span><span>Token-2022</span><span>Solana Name Service</span><span>ENS</span>
+                <span class="marquee-logo-item"><img src="logos/solana.png" alt="" width="20" height="20"><span>Solana</span></span>
+                <span class="marquee-logo-item"><img src="logos/ethereum.png" alt="" width="20" height="20"><span>Ethereum</span></span>
+                <span class="marquee-logo-item"><img src="logos/arbitrum.png" alt="" width="20" height="20"><span>Arbitrum</span></span>
+                <span class="marquee-logo-item"><img src="logos/base.svg" alt="" width="20" height="20"><span>Base</span></span>
+                <span class="marquee-logo-item"><img src="logos/bitcoin.png" alt="" width="20" height="20"><span>Bitcoin</span></span>
+                <span class="marquee-logo-item"><img src="logos/tron.png" alt="" width="20" height="20"><span>Tron</span></span>
+                <span class="marquee-logo-item"><img src="logos/lean4.png" alt="" width="20" height="20"><span>Lean 4.36</span></span>
+                <span class="marquee-logo-item"><img src="logos/circle.png" alt="" width="20" height="20"><span>Circle CCTP</span></span>
+                <span class="marquee-logo-item"><img src="logos/mayan.png" alt="" width="20" height="20"><span>Mayan Swift</span></span>
+                <span class="marquee-logo-item"><img src="logos/relay.png" alt="" width="20" height="20"><span>Relay</span></span>
+                <span class="marquee-logo-item"><img src="logos/debridge.png" alt="" width="20" height="20"><span>deBridge</span></span>
+                <span class="marquee-logo-item"><img src="logos/socket.png" alt="" width="20" height="20"><span>Socket</span></span>
+                <span class="marquee-logo-item"><img src="logos/pumpswap.png" alt="" width="20" height="20"><span>PumpSwap</span></span>
+                <span class="marquee-logo-item"><img src="logos/ens.svg" alt="" width="20" height="20"><span>ENS</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/solana.png" alt="" width="20" height="20"><span>Solana</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/ethereum.png" alt="" width="20" height="20"><span>Ethereum</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/arbitrum.png" alt="" width="20" height="20"><span>Arbitrum</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/base.svg" alt="" width="20" height="20"><span>Base</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/bitcoin.png" alt="" width="20" height="20"><span>Bitcoin</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/tron.png" alt="" width="20" height="20"><span>Tron</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/lean4.png" alt="" width="20" height="20"><span>Lean 4.36</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/circle.png" alt="" width="20" height="20"><span>Circle CCTP</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/mayan.png" alt="" width="20" height="20"><span>Mayan Swift</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/relay.png" alt="" width="20" height="20"><span>Relay</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/debridge.png" alt="" width="20" height="20"><span>deBridge</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/socket.png" alt="" width="20" height="20"><span>Socket</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/pumpswap.png" alt="" width="20" height="20"><span>PumpSwap</span></span>
+                <span class="marquee-logo-item" aria-hidden="true"><img src="logos/ens.svg" alt="" width="20" height="20"><span>ENS</span></span>
               </div>
             </div>
           </div>
@@ -1745,6 +1765,24 @@
           <button type="button" id="onboarding-back" class="btn ghost compact" hidden>Back</button>
           <button type="button" id="onboarding-next" class="btn primary compact">Next</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Solana Wallet Connect Selector Modal -->
+  <div id="wallet-modal-backdrop" class="modal-backdrop" hidden>
+    <div class="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+      <div class="wallet-modal-head">
+        <div>
+          <span class="overline">SOLANA SIGN-IN · ED25519</span>
+          <h2 id="wallet-modal-title">Connect Wallet</h2>
+        </div>
+        <button type="button" id="wallet-modal-close" class="btn ghost xs" aria-label="Close wallet dialog">✕</button>
+      </div>
+      <p class="muted xs" style="padding:0 20px 12px">Select a Solana wallet to sign an off-chain Ed25519 session challenge. Read-only — no transactions or gas fees.</p>
+      <div id="wallet-modal-list" class="wallet-modal-list"></div>
+      <div class="wallet-modal-foot">
+        <span class="mono xs muted">Off-chain Ed25519 · Wallet-scoped threads &amp; proof bundles</span>
       </div>
     </div>
   </div>
