@@ -485,7 +485,7 @@ function paintCoverage() {
     ["Cost-Basis PnL & Delegate Audit", "FIFO/LIFO/AVG realized & unrealized PnL with missing-basis warnings, Lean 4 cent check, CSV export, plus read-only SPL delegate scans & tx dry-run simulation.", "Live · /api/pnl & /api/impersonator"],
     ["Forensic SQL & Market Replay", "Read-only SQLite SQL over live indexed wallet_transfers, programs, cases & fills, plus Lean-verified Spot/Perps/Prediction replays.", "Live · /api/sql/run & /api/replay"],
     ["Incident Intake, Identity & Snapshots", "Multi-format document & OCR screenshot intake, DefiLlama/GitHub protocol discovery, X post extraction, .sol/.eth resolution, RDAP/DoH/ASN telemetry & local SHA-256 webpage snapshots.", "Live · /api/incident/* & /api/native-osint/*"],
-    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 111/111 tests verified"],
+    ["Formal Proof Kernel (Lean 4.36.0)", "Compiled native Lean checker verifying lamport conservation, slot chronology, signed sums, mint supply burns, bundled sums, PnL & replay flows.", "Live · 112/112 tests verified"],
   ];
   const matrix = find("#capability-rows");
   matrix.replaceChildren();

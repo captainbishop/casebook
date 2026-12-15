@@ -32,7 +32,7 @@ from evidence import ROOT, recent_funding
 from exploit_scorecard import score_exploit
 from graph_engine import auto_trace, build_hylo_case, expand_node_graph, export_mermaid, export_obsidian_canvas
 from impersonator import inspect_view_as, simulate_solana_tx
-from inscribe_agent import build_inscription_manifest
+from inscribe_agent import broadcast_signed_memo_tx, build_inscription_manifest, build_unsigned_memo_tx
 from incident_intake import (
     discover_protocol,
     extract_document_leads,
@@ -526,6 +526,11 @@ class Handler(SimpleHTTPRequestHandler):
                 data = save_osint_record(body)
             elif path.path == "/api/simulate":
                 data = simulate_solana_tx(body.get("tx_base64", ""))
+            elif path.path == "/api/agent/inscription-tx":
+                owner = resolve_wallet_from_headers(self.headers)
+                data = build_unsigned_memo_tx(body.get("payer") or owner or "", body.get("memo_utf8", ""))
+            elif path.path == "/api/agent/inscription-broadcast":
+                data = broadcast_signed_memo_tx(body.get("signed_tx_base64", ""))
             elif path.path == "/api/graph/expand":
                 data = expand_node_graph(
                     body.get("address", ""), chain=body.get("chain", "solana"),

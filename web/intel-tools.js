@@ -1415,7 +1415,84 @@
 
       const actions = element("div", undefined, "head-actions");
       actions.style.marginTop = "10px";
-      const dlT2 = element("button", "Download Tier 2 Manifest (.json)", "btn primary xs");
+      const txLogWrap = element("div", undefined, "stack");
+      txLogWrap.id = "inscribe-tx-log";
+      txLogWrap.style.marginTop = "10px";
+
+      async function inscribeFrames(frames, label) {
+        const wallet = window.CasebookAuth?.getWallet?.();
+        if (!wallet) {
+          window.CasebookAuth?.openWalletModal?.();
+          showStatus("#inscribe-status", "Connect your Solana wallet first, then click Sign & Inscribe again.");
+          return;
+        }
+        txLogWrap.replaceChildren();
+        const { container, body } = makeTable(["Frame", "Status", "Solana Mainnet Receipt"]);
+        txLogWrap.append(element("h4", `On-Chain Inscription Receipts (${label})`, "small-heading"), container);
+
+        for (let i = 0; i < frames.length; i++) {
+          const item = frames[i];
+          const tr = element("tr");
+          cell(tr, item.label, "mono xs");
+          const stCell = element("td");
+          stCell.append(badge("Building tx…", "info"));
+          const linkCell = element("td", "—", "mono xs");
+          tr.append(stCell, linkCell);
+          body.append(tr);
+          try {
+            showStatus("#inscribe-status", `Preparing ${item.label} (${i + 1}/${frames.length}) — approve in your wallet…`);
+            const txResp = await fetch("/api/agent/inscription-tx", {
+              method: "POST",
+              headers: (window.CasebookAuth?.authHeaders || (h => h))({ "Content-Type": "application/json", Accept: "application/json" }),
+              body: JSON.stringify({ payer: wallet, memo_utf8: item.memo }),
+            });
+            const txData = await txResp.json();
+            if (!txResp.ok) throw new Error(txData.error || "Failed to build unsigned Memo tx.");
+            stCell.replaceChildren(badge("Awaiting wallet…", "warn"));
+            const sent = await window.CasebookAuth.signAndSendMemoTx(txData.unsigned_tx_base64);
+            stCell.replaceChildren(badge("Inscribed ✓", "ok"));
+            linkCell.replaceChildren(sourceLink(sent.explorer_url, `${short(sent.signature)} ↗`));
+            window.Casebook?.toast?.(`Inscribed ${item.label} on Solana mainnet!`);
+          } catch (err) {
+            stCell.replaceChildren(badge("Stopped", "bad"));
+            linkCell.textContent = err?.message || "Cancelled";
+            showStatus("#inscribe-status", err?.message || "Inscription stopped.");
+            return;
+          }
+        }
+        showStatus("#inscribe-status", `Successfully inscribed ${frames.length} Memo v2 transaction(s) on Solana mainnet.`);
+      }
+
+      const anchorBtn = element("button", "Sign & Inscribe Anchor Memo (1 tx)", "btn primary xs");
+      anchorBtn.type = "button";
+      anchorBtn.setAttribute("data-tip", "Sign 1 Solana Memo v2 tx (~0.000005 SOL) anchoring Anadu's SHA-256 manifest + Lean 4 digest on mainnet");
+      anchorBtn.addEventListener("click", async () => {
+        anchorBtn.disabled = true;
+        try {
+          const anchorMemo = `CB2|anadu|${String(data.manifest_sha256 || "").slice(0, 16)}|lean:${String(arts.lean_kernel?.sha256 || "").slice(0, 12)}|tools:${arts.brain_spec?.tool_count || 28}|t3:${t3.total_transactions || 17}tx`;
+          await inscribeFrames([{ label: "Anchor 1/1", memo: anchorMemo }], "Manifest Anchor");
+        } finally {
+          anchorBtn.disabled = false;
+        }
+      });
+
+      const leanChunks = t3.lean_kernel?.chunks || [];
+      const leanBtn = element("button", `Inscribe Lean 4 Kernel (${leanChunks.length} txs)`, "btn secondary xs");
+      leanBtn.type = "button";
+      leanBtn.setAttribute("data-tip", "Inscribe the full compressed proofs/Casebook.lean source directly onto Solana mainnet via Memo v2");
+      leanBtn.addEventListener("click", async () => {
+        leanBtn.disabled = true;
+        try {
+          await inscribeFrames(
+            leanChunks.map(c => ({ label: `Lean ${c.index}/${c.total}`, memo: c.memo_utf8 })),
+            "Lean 4 Kernel Raw Bytes",
+          );
+        } finally {
+          leanBtn.disabled = false;
+        }
+      });
+
+      const dlT2 = element("button", "Download Tier 2 Manifest (.json)", "btn ghost xs");
       dlT2.type = "button";
       dlT2.addEventListener("click", () => {
         const blob = new Blob([JSON.stringify(t2, null, 2)], { type: "application/json;charset=utf-8" });
@@ -1429,7 +1506,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         window.Casebook?.toast?.("Downloaded Tier 2 Irys/Arweave manifest");
       });
-      const cpT3 = element("button", "Copy Tier 3 Memo Frames", "btn secondary xs");
+      const cpT3 = element("button", "Copy Tier 3 Memo Frames", "btn ghost xs");
       cpT3.type = "button";
       cpT3.addEventListener("click", () => {
         const allFrames = [
@@ -1438,11 +1515,8 @@
         ].join("\n");
         window.Casebook?.copyText?.(allFrames, `Copied ${t3.total_transactions} Solana Memo v2 frames`);
       });
-      const cpPtr = element("button", "Copy Tier 2 Pointer Memo", "btn ghost xs");
-      cpPtr.type = "button";
-      cpPtr.addEventListener("click", () => window.Casebook?.copyText?.(t2.pointer_memo_template || "", "Copied Tier 2 Solana Memo pointer"));
-      actions.append(dlT2, cpT3, cpPtr);
-      out.append(actions);
+      actions.append(anchorBtn, leanBtn, dlT2, cpT3);
+      out.append(actions, txLogWrap);
 
       const previewFrames = (t3.lean_kernel?.chunks || []).slice(0, 3);
       if (previewFrames.length) {

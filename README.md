@@ -10,7 +10,7 @@
   <a href="#what-you-can-do-today"><img src="https://img.shields.io/badge/Multi--chain-SOL%20%2B%20EVM%20%2B%20BTC%20%2B%20Tron-394149?style=flat-square" alt="Multi-chain Solana, EVM, Bitcoin, and Tron"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Bridges-CCTP%20%2B%20Relay%20%2B%20Mayan%20%2B%20deBridge%20%2B%20Socket-394149?style=flat-square" alt="Five bridge protocols"></a>
   <a href="#what-each-integration-does"><img src="https://img.shields.io/badge/Pricing-CoinGecko%20%2B%20GeckoTerminal-246047?style=flat-square" alt="CoinGecko and GeckoTerminal pricing"></a>
-  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-111%20passing-246047?style=flat-square" alt="111 passing tests"></a>
+  <a href="#test-and-verify"><img src="https://img.shields.io/badge/Tests-112%20passing-246047?style=flat-square" alt="112 passing tests"></a>
 </p>
 
 <p align="center">
@@ -176,7 +176,7 @@ Run the automated test suite from the repository root (works without deployment 
 .\.venv\Scripts\python.exe -m unittest discover -s test
 ```
 
-All 111 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
+All 112 unit tests pass with Lean 4 enabled. You can also verify the pinned training dataset hashes and live mainnet benchmark preflight:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/train_qwen4.py verify-data
@@ -198,7 +198,7 @@ All 111 unit tests pass with Lean 4 enabled. You can also verify the pinned trai
 | [scripts/](scripts/) | Local API server, Anadu agent, forensic engines, training and benchmark CLI |
 | [proofs/](proofs/) | Pinned Lean 4.36.0 toolchain and formal verification theorems (`Casebook.lean`) |
 | [model/](model/) | Frozen market replay fills, protocol benchmarks, case artifacts, and Qwen4 training records |
-| [test/](test/) | 111 unit and Lean 4 integration tests covering every engine |
+| [test/](test/) | 112 unit and Lean 4 integration tests covering every engine |
 | [docs/](docs/) | Banner, architecture diagrams, live UI captures, architecture spec, and product design |
 
 ## License

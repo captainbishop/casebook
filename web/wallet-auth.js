@@ -26,6 +26,35 @@
     return btoa(bin);
   }
 
+  function base64ToBytes(b64) {
+    const bin = atob(String(b64 || ""));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  function bytesToBase58(bytes) {
+    if (!bytes || !bytes.length) return "";
+    const digits = [0];
+    for (let i = 0; i < bytes.length; i++) {
+      let carry = bytes[i];
+      for (let j = 0; j < digits.length; j++) {
+        carry += digits[j] << 8;
+        digits[j] = carry % 58;
+        carry = (carry / 58) | 0;
+      }
+      while (carry > 0) {
+        digits.push(carry % 58);
+        carry = (carry / 58) | 0;
+      }
+    }
+    let out = "";
+    for (let i = 0; i < bytes.length && bytes[i] === 0; i++) out += "1";
+    for (let i = digits.length - 1; i >= 0; i--) out += B58_ALPHABET[digits[i]];
+    return out;
+  }
+
   // Listen for Solana Wallet Standard registrations (Jupiter, Phantom, Solflare, Backpack, etc.)
   function registerStandardWallet(wallet) {
     if (!wallet || !wallet.name || !wallet.features) return;
@@ -64,6 +93,32 @@
         });
         const first = Array.isArray(out) ? out[0] : out;
         return { signature: first?.signature || first };
+      },
+      async signAndSendTransactionBytes(rawBytes) {
+        const acct = this._account || wallet.accounts?.[0];
+        if (!acct) throw new Error(`${wallet.name} is not connected.`);
+        if (wallet.features["solana:signAndSendTransaction"]) {
+          const out = await wallet.features["solana:signAndSendTransaction"].signAndSendTransaction({
+            account: acct,
+            transaction: rawBytes,
+            chain: "solana:mainnet",
+          });
+          const first = Array.isArray(out) ? out[0] : out;
+          const sigRaw = first?.signature || first;
+          const sigStr = typeof sigRaw === "string" ? sigRaw : bytesToBase58(new Uint8Array(sigRaw));
+          return { signature: sigStr };
+        }
+        if (wallet.features["solana:signTransaction"]) {
+          const out = await wallet.features["solana:signTransaction"].signTransaction({
+            account: acct,
+            transaction: rawBytes,
+            chain: "solana:mainnet",
+          });
+          const first = Array.isArray(out) ? out[0] : out;
+          const signedBytes = new Uint8Array(first?.signedTransaction || first);
+          return { signed_tx_base64: bytesToBase64(signedBytes) };
+        }
+        throw new Error(`${wallet.name} does not expose Solana transaction signing.`);
       },
       async disconnect() {
         try { await wallet.features["standard:disconnect"]?.disconnect?.(); } catch {}
@@ -355,6 +410,52 @@
     return { wallet: pubkey, signature: bytesToBase64(sigBytes), provider: name };
   }
 
+  async function signAndSendMemoTx(unsignedTxBase64) {
+    if (!session?.wallet) {
+      openWalletModal();
+      throw new Error("Connect your Solana wallet first.");
+    }
+    const rawBytes = base64ToBytes(unsignedTxBase64);
+    // Prefer Wallet Standard provider matching the signed-in wallet (supports raw Uint8Array natively across Phantom/Solflare/Jupiter/Backpack/MetaMask)
+    const stdPref = session?.provider ? findStandardByMatch(session.provider) : null;
+    const anyStd = stdPref || (standardWallets.size ? wrapStandardWallet([...standardWallets.values()][0]) : null);
+    let provider = (activeProviderObj?.isStandard ? activeProviderObj : anyStd) || resolveProviderByName(session?.provider)?.provider;
+    if (!provider) {
+      throw new Error("No Solana wallet extension available for signing.");
+    }
+    if (!provider.isConnected) {
+      await provider.connect();
+    }
+    let sig = null;
+    let signedB64 = null;
+    if (typeof provider.signAndSendTransactionBytes === "function") {
+      const res = await provider.signAndSendTransactionBytes(rawBytes);
+      sig = res.signature || null;
+      signedB64 = res.signed_tx_base64 || null;
+    } else if (typeof provider.request === "function") {
+      // Legacy Phantom / Solflare request() fallback accepts base58 serialized transaction message
+      const res = await provider.request({
+        method: "signAndSendTransaction",
+        params: { message: bytesToBase58(rawBytes) },
+      });
+      sig = res?.signature || (typeof res === "string" ? res : null);
+    } else {
+      throw new Error("Your wallet extension did not register Solana Wallet Standard signing. Update Phantom/Solflare or use Wallet Standard.");
+    }
+    if (!sig && signedB64) {
+      const bResp = await fetch("/api/agent/inscription-broadcast", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
+        body: JSON.stringify({ signed_tx_base64: signedB64 }),
+      });
+      const bData = await bResp.json();
+      if (!bResp.ok) throw new Error(bData.error || "Failed to broadcast signed Memo transaction.");
+      sig = bData.signature;
+    }
+    if (!sig) throw new Error("Wallet did not return a transaction signature.");
+    return { signature: sig, explorer_url: `https://explorer.solana.com/tx/${sig}`, provider: session?.provider || "Solana Wallet" };
+  }
+
   async function disconnectWallet() {
     const found = resolveProviderByName(session?.provider);
     try { await found?.provider?.disconnect?.(); } catch {}
@@ -406,6 +507,7 @@
     openWalletModal,
     connectWallet,
     signMessage,
+    signAndSendMemoTx,
     disconnectWallet,
     onAuthChange(fn) {
       listeners.push(fn);

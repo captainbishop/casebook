@@ -16,7 +16,16 @@ import math
 from pathlib import Path
 import zlib
 
-from evidence import ROOT
+from evidence import ROOT, rpc, valid_key
+
+try:
+    from solders.hash import Hash as SolHash
+    from solders.instruction import AccountMeta, Instruction
+    from solders.message import Message
+    from solders.pubkey import Pubkey
+    from solders.transaction import Transaction
+except Exception:  # pragma: no cover
+    SolHash = AccountMeta = Instruction = Message = Pubkey = Transaction = None
 
 MEMO_V2_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
 BASE_TX_FEE_LAMPORTS = 5_000
@@ -238,9 +247,77 @@ def build_inscription_manifest(*, adapter_sha256=None, adapter_size_mb=180.0):
             "brain_spec": brain_memo,
         },
         "note": (
-            "Read-only manifest builder: Casebook never holds private keys or signs transactions automatically. "
-            "Sign Tier 2 Irys uploads or Tier 3 Solana Memo transactions with your own wallet."
+            "Non-custodial inscription builder: Casebook builds unsigned Solana Memo v2 transactions for your connected "
+            "wallet to review and sign directly (Phantom, Solflare, Jupiter, Backpack, OKX, or Wallet Standard)."
         ),
+    }
+
+
+def build_unsigned_memo_tx(payer_pubkey, memo_utf8, *, rpc_fn=None):
+    """Build an unsigned Solana Memo v2 transaction for client-side wallet signing (zero private keys on server)."""
+    if Pubkey is None or Transaction is None:
+        raise RuntimeError("solders is required to build unsigned Solana Memo transactions.")
+    payer_str = str(payer_pubkey or "").strip()
+    if not valid_key(payer_str, 32):
+        raise ValueError("Provide a valid Base58 Solana fee-payer wallet address.")
+    memo_text = str(memo_utf8 or "").strip()
+    memo_bytes = memo_text.encode("utf-8")
+    if not memo_bytes or len(memo_bytes) > MAX_MEMO_BYTES:
+        raise ValueError(f"Memo payload must be between 1 and {MAX_MEMO_BYTES} UTF-8 bytes.")
+
+    call_rpc = rpc_fn or rpc
+    bh_resp = call_rpc("getLatestBlockhash", [{"commitment": "finalized"}])
+    bh_val = (bh_resp or {}).get("value") or {}
+    blockhash_str = bh_val.get("blockhash")
+    if not blockhash_str:
+        raise RuntimeError("Solana RPC did not return a finalized blockhash.")
+
+    payer = Pubkey.from_string(payer_str)
+    memo_prog = Pubkey.from_string(MEMO_V2_PROGRAM)
+    ix = Instruction(memo_prog, memo_bytes, [AccountMeta(payer, True, True)])
+    msg = Message.new_with_blockhash([ix], payer, SolHash.from_string(blockhash_str))
+    tx = Transaction.new_unsigned(msg)
+    raw_tx = bytes(tx)
+    return {
+        "payer": payer_str,
+        "memo_program": MEMO_V2_PROGRAM,
+        "blockhash": blockhash_str,
+        "last_valid_block_height": bh_val.get("lastValidBlockHeight"),
+        "memo_bytes": len(memo_bytes),
+        "unsigned_tx_base64": base64.b64encode(raw_tx).decode("ascii"),
+    }
+
+
+def broadcast_signed_memo_tx(signed_tx_base64, *, rpc_fn=None):
+    """Verify a client-signed tx contains strictly Memo v2 instructions, then broadcast to Solana mainnet."""
+    if Transaction is None or Pubkey is None:
+        raise RuntimeError("solders is required to validate signed Solana Memo transactions.")
+    b64 = str(signed_tx_base64 or "").strip()
+    if not b64 or len(b64) > 4096:
+        raise ValueError("Provide a valid signed base64 transaction.")
+    try:
+        raw = base64.b64decode(b64, validate=True)
+        tx = Transaction.from_bytes(raw)
+    except Exception as err:
+        raise ValueError(f"Invalid signed Solana transaction bytes: {err}") from None
+
+    keys = [str(k) for k in tx.message.account_keys]
+    ixs = list(tx.message.instructions)
+    if not ixs:
+        raise ValueError("Signed transaction contains no instructions.")
+    for ix in ixs:
+        prog = keys[ix.program_id_index] if ix.program_id_index < len(keys) else ""
+        if prog != MEMO_V2_PROGRAM:
+            raise ValueError("Inscription broadcast only permits Memo v2 instructions.")
+
+    call_rpc = rpc_fn or rpc
+    sig = call_rpc("sendTransaction", [b64, {"encoding": "base64", "preflightCommitment": "confirmed", "maxRetries": 3}])
+    if not isinstance(sig, str) or not sig:
+        raise RuntimeError("Solana RPC did not return a transaction signature.")
+    return {
+        "signature": sig,
+        "explorer_url": f"https://explorer.solana.com/tx/{sig}",
+        "memo_program": MEMO_V2_PROGRAM,
     }
 
 
